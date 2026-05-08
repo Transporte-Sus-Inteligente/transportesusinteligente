@@ -1,4 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Toaster } from "sonner";
+import { AppShell } from "@/components/AppShell";
 import {
   Outlet,
   Link,
@@ -72,11 +74,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Lovable App" },
-      { name: "description", content: "Lovable Generated Project" },
-      { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Lovable App" },
-      { property: "og:description", content: "Lovable Generated Project" },
+      { title: "Transporte de Pacientes — Secretaria Municipal de Saúde" },
+      { name: "description", content: "Sistema de agendamento e gestão de transporte de pacientes da Secretaria Municipal de Saúde." },
+      { name: "author", content: "Secretaria Municipal de Saúde" },
+      { property: "og:title", content: "Transporte de Pacientes — Saúde Municipal" },
+      { property: "og:description", content: "Agendamento, agenda diária, base de dados e relatórios de transporte de pacientes." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "twitter:site", content: "@Lovable" },
@@ -113,7 +115,10 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <Outlet />
+      <AppShell>
+        <Outlet />
+      </AppShell>
+      <Toaster richColors position="top-right" />
     </QueryClientProvider>
   );
 }
