@@ -1,0 +1,203 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
+import { atualizarAgendamento, cancelarAgendamento, listarAgendamentos, STATUS_LIST, type Agendamento, type StatusAgendamento } from "@/lib/agendamentos";
+import { exportarExcel } from "@/lib/exporters";
+import { PageHeader } from "@/components/AppShell";
+import { StatusBadge } from "@/components/StatusBadge";
+import { Download, Pencil, X, Save } from "lucide-react";
+
+export const Route = createFileRoute("/base")({
+  head: () => ({
+    meta: [
+      { title: "Base de Dados — Transporte de Pacientes" },
+      { name: "description", content: "Tabela completa com todos os agendamentos registrados." },
+    ],
+  }),
+  component: BaseDados,
+});
+
+function BaseDados() {
+  const qc = useQueryClient();
+  const { data: rows = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
+
+  const [data, setData] = useState("");
+  const [paciente, setPaciente] = useState("");
+  const [municipio, setMunicipio] = useState("");
+  const [unidade, setUnidade] = useState("");
+  const [procedimento, setProcedimento] = useState("");
+  const [status, setStatus] = useState<StatusAgendamento | "">("");
+  const [editing, setEditing] = useState<Agendamento | null>(null);
+
+  const filtered = useMemo(() => rows.filter((r) =>
+    (!data || r.data_viagem === data) &&
+    (!paciente || r.nome_paciente.toLowerCase().includes(paciente.toLowerCase())) &&
+    (!municipio || r.municipio_destino.toLowerCase().includes(municipio.toLowerCase())) &&
+    (!unidade || r.unidade_destino.toLowerCase().includes(unidade.toLowerCase())) &&
+    (!procedimento || r.procedimento.toLowerCase().includes(procedimento.toLowerCase())) &&
+    (!status || r.status === status)
+  ), [rows, data, paciente, municipio, unidade, procedimento, status]);
+
+  async function onCancel(r: Agendamento) {
+    if (!confirm(`Cancelar agendamento de ${r.nome_paciente}? O registro será mantido com status Cancelado.`)) return;
+    try {
+      await cancelarAgendamento(r.id);
+      qc.invalidateQueries({ queryKey: ["agendamentos"] });
+      toast.success("Agendamento cancelado.");
+    } catch (e) { toast.error((e as Error).message); }
+  }
+
+  return (
+    <>
+      <PageHeader
+        title="Base de Dados"
+        description={`${filtered.length} de ${rows.length} agendamentos`}
+        actions={
+          <button onClick={() => exportarExcel(filtered)} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-success text-success-foreground text-sm font-semibold hover:opacity-90">
+            <Download className="h-4 w-4" /> Exportar Excel
+          </button>
+        }
+      />
+      <div className="p-8 space-y-5">
+        <div className="rounded-xl border bg-card p-4 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+          <input type="date" value={data} onChange={(e) => setData(e.target.value)} className="filter" />
+          <input placeholder="Paciente" value={paciente} onChange={(e) => setPaciente(e.target.value)} className="filter" />
+          <input placeholder="Município" value={municipio} onChange={(e) => setMunicipio(e.target.value)} className="filter" />
+          <input placeholder="Unidade" value={unidade} onChange={(e) => setUnidade(e.target.value)} className="filter" />
+          <input placeholder="Procedimento" value={procedimento} onChange={(e) => setProcedimento(e.target.value)} className="filter" />
+          <select value={status} onChange={(e) => setStatus(e.target.value as never)} className="filter">
+            <option value="">Todos os status</option>
+            {STATUS_LIST.map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
+        </div>
+
+        <div className="rounded-xl border bg-card overflow-hidden shadow-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
+                <tr>
+                  <th className="text-left px-4 py-3">Data</th>
+                  <th className="text-left px-4 py-3">Hora</th>
+                  <th className="text-left px-4 py-3">Paciente</th>
+                  <th className="text-left px-4 py-3">CNS / CPF</th>
+                  <th className="text-left px-4 py-3">Município</th>
+                  <th className="text-left px-4 py-3">Unidade</th>
+                  <th className="text-left px-4 py-3">Procedimento</th>
+                  <th className="text-left px-4 py-3">Status</th>
+                  <th className="px-4 py-3"></th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.length === 0 && (
+                  <tr><td colSpan={9} className="px-4 py-12 text-center text-muted-foreground">Nenhum agendamento encontrado.</td></tr>
+                )}
+                {filtered.map((r) => (
+                  <tr key={r.id} className="border-t hover:bg-muted/30">
+                    <td className="px-4 py-3 whitespace-nowrap font-mono text-xs">{formatBR(r.data_viagem)}</td>
+                    <td className="px-4 py-3 font-mono text-xs">{r.horario_procedimento.slice(0, 5)}</td>
+                    <td className="px-4 py-3 font-medium">{r.nome_paciente}</td>
+                    <td className="px-4 py-3 text-xs text-muted-foreground">{r.cns}<br/>{r.cpf}</td>
+                    <td className="px-4 py-3">{r.municipio_destino}</td>
+                    <td className="px-4 py-3">{r.unidade_destino}</td>
+                    <td className="px-4 py-3">{r.procedimento}</td>
+                    <td className="px-4 py-3"><StatusBadge status={r.status} /></td>
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                      <button onClick={() => setEditing(r)} className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded hover:bg-primary-soft text-primary">
+                        <Pencil className="h-3.5 w-3.5" /> Editar
+                      </button>
+                      {r.status !== "Cancelado" && (
+                        <button onClick={() => onCancel(r)} className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded hover:bg-destructive/10 text-destructive ml-1">
+                          <X className="h-3.5 w-3.5" /> Cancelar
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      {editing && <EditDialog row={editing} onClose={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["agendamentos"] }); }} />}
+
+      <style>{`
+        .filter { height:2.25rem; padding:0 0.625rem; border:1px solid var(--color-border); border-radius:0.375rem; font-size:0.8125rem; background:var(--color-background); outline:none; }
+        .filter:focus { border-color: var(--color-primary); box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-primary) 15%, transparent); }
+      `}</style>
+    </>
+  );
+}
+
+function EditDialog({ row, onClose }: { row: Agendamento; onClose: () => void }) {
+  const [form, setForm] = useState<Agendamento>(row);
+  const [saving, setSaving] = useState(false);
+
+  function set<K extends keyof Agendamento>(k: K, v: Agendamento[K]) {
+    setForm((s) => ({ ...s, [k]: v }));
+  }
+
+  async function save() {
+    setSaving(true);
+    try {
+      await atualizarAgendamento(row.id, form);
+      toast.success("Agendamento atualizado.");
+      onClose();
+    } catch (e) { toast.error((e as Error).message); }
+    finally { setSaving(false); }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/40 grid place-items-center p-4" onClick={onClose}>
+      <div className="bg-card rounded-xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        <header className="px-6 py-4 border-b flex items-center justify-between">
+          <h2 className="font-semibold">Editar agendamento</h2>
+          <button onClick={onClose} className="p-1 hover:bg-muted rounded"><X className="h-4 w-4" /></button>
+        </header>
+        <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+          <Lbl label="Paciente"><input className="i" value={form.nome_paciente} onChange={(e) => set("nome_paciente", e.target.value)} /></Lbl>
+          <Lbl label="Telefone"><input className="i" value={form.telefone} onChange={(e) => set("telefone", e.target.value)} /></Lbl>
+          <Lbl label="Data"><input type="date" className="i" value={form.data_viagem} onChange={(e) => set("data_viagem", e.target.value)} /></Lbl>
+          <Lbl label="Horário"><input type="time" className="i" value={form.horario_procedimento.slice(0, 5)} onChange={(e) => set("horario_procedimento", e.target.value)} /></Lbl>
+          <Lbl label="Município"><input className="i" value={form.municipio_destino} onChange={(e) => set("municipio_destino", e.target.value)} /></Lbl>
+          <Lbl label="Unidade"><input className="i" value={form.unidade_destino} onChange={(e) => set("unidade_destino", e.target.value)} /></Lbl>
+          <Lbl label="Procedimento"><input className="i" value={form.procedimento} onChange={(e) => set("procedimento", e.target.value)} /></Lbl>
+          <Lbl label="Status">
+            <select className="i" value={form.status} onChange={(e) => set("status", e.target.value as StatusAgendamento)}>
+              {STATUS_LIST.map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+          </Lbl>
+          <Lbl label="Observações" full>
+            <textarea className="i min-h-20" value={form.observacoes ?? ""} onChange={(e) => set("observacoes", e.target.value)} />
+          </Lbl>
+        </div>
+        <footer className="px-6 py-4 border-t flex justify-end gap-2">
+          <button onClick={onClose} className="h-9 px-4 rounded-lg border text-sm">Cancelar</button>
+          <button onClick={save} disabled={saving} className="h-9 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold inline-flex items-center gap-2">
+            <Save className="h-4 w-4" />{saving ? "Salvando…" : "Salvar"}
+          </button>
+        </footer>
+        <style>{`
+          .i { width:100%; height:2.25rem; padding:0 0.625rem; border:1px solid var(--color-border); border-radius:0.375rem; font-size:0.875rem; background:var(--color-background); outline:none; }
+          textarea.i { padding:0.5rem 0.625rem; height:auto; }
+          .i:focus { border-color: var(--color-primary); }
+        `}</style>
+      </div>
+    </div>
+  );
+}
+
+function Lbl({ label, children, full }: { label: string; children: React.ReactNode; full?: boolean }) {
+  return (
+    <label className={`block ${full ? "md:col-span-2" : ""}`}>
+      <span className="block text-xs font-medium text-muted-foreground mb-1">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+function formatBR(iso: string) {
+  const [y, m, d] = iso.split("-");
+  return `${d}/${m}/${y}`;
+}
