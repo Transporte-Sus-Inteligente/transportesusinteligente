@@ -14,7 +14,110 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      agendamentos: {
+        Row: {
+          atualizado_por: string | null
+          cns: string
+          cpf: string
+          created_at: string
+          criado_por: string | null
+          data_viagem: string
+          horario_procedimento: string
+          id: string
+          municipio_destino: string
+          necessita_acompanhante: boolean
+          nome_acompanhante: string | null
+          nome_paciente: string
+          observacoes: string | null
+          procedimento: string
+          status: Database["public"]["Enums"]["agendamento_status"]
+          telefone: string
+          unidade_destino: string
+          unidade_solicitante: string
+          updated_at: string
+        }
+        Insert: {
+          atualizado_por?: string | null
+          cns: string
+          cpf: string
+          created_at?: string
+          criado_por?: string | null
+          data_viagem: string
+          horario_procedimento: string
+          id?: string
+          municipio_destino: string
+          necessita_acompanhante?: boolean
+          nome_acompanhante?: string | null
+          nome_paciente: string
+          observacoes?: string | null
+          procedimento: string
+          status?: Database["public"]["Enums"]["agendamento_status"]
+          telefone: string
+          unidade_destino: string
+          unidade_solicitante: string
+          updated_at?: string
+        }
+        Update: {
+          atualizado_por?: string | null
+          cns?: string
+          cpf?: string
+          created_at?: string
+          criado_por?: string | null
+          data_viagem?: string
+          horario_procedimento?: string
+          id?: string
+          municipio_destino?: string
+          necessita_acompanhante?: boolean
+          nome_acompanhante?: string | null
+          nome_paciente?: string
+          observacoes?: string | null
+          procedimento?: string
+          status?: Database["public"]["Enums"]["agendamento_status"]
+          telefone?: string
+          unidade_destino?: string
+          unidade_solicitante?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      historico_alteracoes: {
+        Row: {
+          acao: string
+          agendamento_id: string
+          created_at: string
+          dados_anteriores: Json | null
+          dados_novos: Json | null
+          id: string
+          usuario_responsavel: string
+        }
+        Insert: {
+          acao: string
+          agendamento_id: string
+          created_at?: string
+          dados_anteriores?: Json | null
+          dados_novos?: Json | null
+          id?: string
+          usuario_responsavel: string
+        }
+        Update: {
+          acao?: string
+          agendamento_id?: string
+          created_at?: string
+          dados_anteriores?: Json | null
+          dados_novos?: Json | null
+          id?: string
+          usuario_responsavel?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "historico_alteracoes_agendamento_id_fkey"
+            columns: ["agendamento_id"]
+            isOneToOne: false
+            referencedRelation: "agendamentos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -23,7 +126,12 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
-      [_ in never]: never
+      agendamento_status:
+        | "Agendado"
+        | "Confirmado"
+        | "Realizado"
+        | "Faltou"
+        | "Cancelado"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +258,14 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      agendamento_status: [
+        "Agendado",
+        "Confirmado",
+        "Realizado",
+        "Faltou",
+        "Cancelado",
+      ],
+    },
   },
 } as const
