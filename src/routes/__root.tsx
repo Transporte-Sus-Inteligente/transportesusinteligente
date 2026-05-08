@@ -77,11 +77,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: "Transporte de Pacientes — Secretaria Municipal de Saúde" },
       { name: "description", content: "Sistema de agendamento e gestão de transporte de pacientes da Secretaria Municipal de Saúde." },
       { name: "author", content: "Secretaria Municipal de Saúde" },
-      { property: "og:title", content: "Transporte de Pacientes — Saúde Municipal" },
-      { property: "og:description", content: "Agendamento, agenda diária, base de dados e relatórios de transporte de pacientes." },
+      { property: "og:title", content: "Transporte de Pacientes — Secretaria Municipal de Saúde" },
+      { property: "og:description", content: "Sistema de agendamento e gestão de transporte de pacientes da Secretaria Municipal de Saúde." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "twitter:site", content: "@Lovable" },
+      { name: "twitter:title", content: "Transporte de Pacientes — Secretaria Municipal de Saúde" },
+      { name: "twitter:description", content: "Sistema de agendamento e gestão de transporte de pacientes da Secretaria Municipal de Saúde." },
+      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/c7ba9c86-f7dc-4628-b0c6-dcd25f38b71b/id-preview-d6ab99b3--07366cca-6179-4800-81e2-40c6f3e66656.lovable.app-1778269291610.png" },
+      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/c7ba9c86-f7dc-4628-b0c6-dcd25f38b71b/id-preview-d6ab99b3--07366cca-6179-4800-81e2-40c6f3e66656.lovable.app-1778269291610.png" },
     ],
     links: [
       {
