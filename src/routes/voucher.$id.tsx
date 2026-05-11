@@ -59,38 +59,38 @@ function VoucherPage() {
       </div>
 
       <style>{`
-        @page { size: A4 portrait; margin: 10mm; }
+        @page { size: A4 portrait; margin: 8mm; }
         body { background: #f1f5f9; }
         .voucher-page {
-          width: 190mm;
-          min-height: 277mm;
+          width: 194mm;
+          height: 281mm;
           margin: 0 auto;
           background: white;
-          padding: 0;
           display: flex;
           flex-direction: column;
         }
         .voucher-divider {
           border-top: 2px dashed #94a3b8;
-          margin: 4mm 0;
+          margin: 2mm 0;
           position: relative;
+          flex-shrink: 0;
         }
         .voucher-divider::before {
           content: "✂  recorte aqui";
           position: absolute;
           left: 50%;
-          top: -10px;
+          top: -9px;
           transform: translateX(-50%);
           background: white;
           padding: 0 8px;
-          font-size: 10px;
+          font-size: 9px;
           color: #64748b;
         }
-        .voucher-copy { padding: 6mm 8mm; flex: 1; }
+        .voucher-copy { padding: 4mm 6mm; flex: 1; display: flex; flex-direction: column; overflow: hidden; }
         @media print {
           .no-print { display: none !important; }
           body { background: white; }
-          .voucher-page { box-shadow: none; margin: 0; width: 100%; }
+          .voucher-page { box-shadow: none; margin: 0; width: 100%; height: auto; }
         }
         @media screen {
           .voucher-page { box-shadow: 0 4px 24px rgba(0,0,0,0.1); margin-top: 24px; margin-bottom: 24px; }
