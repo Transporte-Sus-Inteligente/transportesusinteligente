@@ -6,7 +6,7 @@ import { atualizarAgendamento, cancelarAgendamento, listarAgendamentos, STATUS_L
 import { exportarExcel } from "@/lib/exporters";
 import { PageHeader } from "@/components/AppShell";
 import { StatusBadge } from "@/components/StatusBadge";
-import { Download, Pencil, X, Save } from "lucide-react";
+import { Download, Pencil, X, Save, Printer } from "lucide-react";
 
 export const Route = createFileRoute("/base")({
   head: () => ({
