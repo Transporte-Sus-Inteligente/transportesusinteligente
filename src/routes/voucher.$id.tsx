@@ -113,18 +113,18 @@ function VoucherCopy({
 }) {
   return (
     <div className="voucher-copy" style={{ fontFamily: "system-ui, sans-serif", color: "#0f172a" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", borderBottom: "2px solid #1e40af", paddingBottom: "4px" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", borderBottom: "2px solid #1e40af", paddingBottom: "3px" }}>
         <div>
-          <div style={{ fontSize: "9px", letterSpacing: "1.5px", color: "#475569", textTransform: "uppercase" }}>
-            Secretaria Municipal de Saúde
+          <div style={{ fontSize: "8px", letterSpacing: "1.2px", color: "#475569", textTransform: "uppercase" }}>
+            Secretaria Municipal de Saúde · Barra do Piraí
           </div>
-          <div style={{ fontSize: "14px", fontWeight: 700, marginTop: "2px" }}>
+          <div style={{ fontSize: "13px", fontWeight: 700, marginTop: "1px" }}>
             Voucher de Transporte de Pacientes
           </div>
         </div>
         <div style={{ textAlign: "right" }}>
-          <div style={{ fontSize: "9px", color: "#475569", textTransform: "uppercase" }}>{via}</div>
-          <div style={{ fontSize: "13px", fontWeight: 700, fontFamily: "monospace", color: "#1e40af", marginTop: "2px" }}>
+          <div style={{ fontSize: "8px", color: "#475569", textTransform: "uppercase" }}>{via}</div>
+          <div style={{ fontSize: "12px", fontWeight: 700, fontFamily: "monospace", color: "#1e40af", marginTop: "1px" }}>
             Nº {numero}
           </div>
         </div>
@@ -145,26 +145,28 @@ function VoucherCopy({
       <Section title="Dados da Viagem">
         <Field label="Data da viagem" value={formatarDataBR(data.data_viagem)} />
         <Field label="Horário do procedimento" value={data.horario_procedimento.slice(0, 5)} />
+        <Field label="Horário de saída" value={data.horario_saida ? data.horario_saida.slice(0, 5) : "—"} />
         <Field label="Município de destino" value={data.municipio_destino} />
+        <Field label="Local de saída" value={data.local_saida || "—"} wide />
         <Field label="Unidade de destino" value={data.unidade_destino} wide />
         <Field label="Procedimento" value={data.procedimento} wide />
         <Field label="Unidade solicitante" value={data.unidade_solicitante} wide />
       </Section>
 
       {data.observacoes && (
-        <div style={{ marginTop: "4px", fontSize: "10px" }}>
+        <div style={{ marginTop: "3px", fontSize: "9px" }}>
           <strong>Observações:</strong> {data.observacoes}
         </div>
       )}
 
       {comAssinatura && (
-        <div style={{ marginTop: "8mm", display: "flex", justifyContent: "space-between", gap: "10mm" }}>
+        <div style={{ marginTop: "auto", paddingTop: "6mm", display: "flex", justifyContent: "space-between", gap: "10mm" }}>
           <SignatureLine label="Assinatura do Paciente / Responsável" />
           <SignatureLine label="Servidor Responsável" />
         </div>
       )}
 
-      <div style={{ marginTop: "4mm", fontSize: "8px", color: "#64748b", textAlign: "center", borderTop: "1px solid #e2e8f0", paddingTop: "3px" }}>
+      <div style={{ marginTop: "2mm", fontSize: "7px", color: "#64748b", textAlign: "center", borderTop: "1px solid #e2e8f0", paddingTop: "2px" }}>
         Apresente este voucher no embarque · Emitido em {new Date().toLocaleString("pt-BR")}
       </div>
     </div>
