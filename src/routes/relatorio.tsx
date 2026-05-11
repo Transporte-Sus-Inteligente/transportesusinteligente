@@ -58,7 +58,7 @@ function Relatorio() {
       <div className="p-8 print-area">
         <div className="max-w-5xl mx-auto bg-card rounded-xl border shadow-sm p-10 print:shadow-none print:border-0 print:p-0">
           <header className="border-b pb-4 mb-6">
-            <p className="text-xs uppercase tracking-widest text-muted-foreground">Secretaria Municipal de Saúde</p>
+            <p className="text-xs uppercase tracking-widest text-muted-foreground">Secretaria Municipal de Saúde · Barra do Piraí</p>
             <h1 className="text-2xl font-bold mt-1">Relatório de Transporte de Pacientes</h1>
             <p className="text-sm text-muted-foreground mt-1">Data: <strong>{formatarDataBR(data)}</strong> · Total: {filtrados.length} pacientes</p>
           </header>

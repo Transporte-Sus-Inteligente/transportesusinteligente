@@ -19,6 +19,7 @@ const empty: AgendamentoInsert = {
   nome_paciente: "", cns: "", cpf: "", telefone: "",
   data_viagem: new Date().toISOString().slice(0, 10),
   horario_procedimento: "08:00",
+  horario_saida: "06:00", local_saida: "",
   municipio_destino: "", unidade_destino: "", procedimento: "",
   unidade_solicitante: "", necessita_acompanhante: false,
   nome_acompanhante: "", observacoes: "", status: "Agendado",
@@ -84,6 +85,12 @@ function NovoAgendamento() {
           </Field>
           <Field label="Unidade solicitante" required>
             <input className="input" required value={form.unidade_solicitante} onChange={(e) => set("unidade_solicitante", e.target.value)} />
+          </Field>
+          <Field label="Horário de saída do transporte" required>
+            <input type="time" className="input" required value={form.horario_saida ?? ""} onChange={(e) => set("horario_saida", e.target.value)} />
+          </Field>
+          <Field label="Local de saída do transporte" required full>
+            <input className="input" required value={form.local_saida ?? ""} onChange={(e) => set("local_saida", e.target.value)} placeholder="Ex.: Garagem da Secretaria de Saúde" />
           </Field>
         </Section>
 

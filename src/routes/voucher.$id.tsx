@@ -59,38 +59,38 @@ function VoucherPage() {
       </div>
 
       <style>{`
-        @page { size: A4 portrait; margin: 10mm; }
+        @page { size: A4 portrait; margin: 8mm; }
         body { background: #f1f5f9; }
         .voucher-page {
-          width: 190mm;
-          min-height: 277mm;
+          width: 194mm;
+          height: 281mm;
           margin: 0 auto;
           background: white;
-          padding: 0;
           display: flex;
           flex-direction: column;
         }
         .voucher-divider {
           border-top: 2px dashed #94a3b8;
-          margin: 4mm 0;
+          margin: 2mm 0;
           position: relative;
+          flex-shrink: 0;
         }
         .voucher-divider::before {
           content: "✂  recorte aqui";
           position: absolute;
           left: 50%;
-          top: -10px;
+          top: -9px;
           transform: translateX(-50%);
           background: white;
           padding: 0 8px;
-          font-size: 10px;
+          font-size: 9px;
           color: #64748b;
         }
-        .voucher-copy { padding: 6mm 8mm; flex: 1; }
+        .voucher-copy { padding: 4mm 6mm; flex: 1; display: flex; flex-direction: column; overflow: hidden; }
         @media print {
           .no-print { display: none !important; }
           body { background: white; }
-          .voucher-page { box-shadow: none; margin: 0; width: 100%; }
+          .voucher-page { box-shadow: none; margin: 0; width: 100%; height: auto; }
         }
         @media screen {
           .voucher-page { box-shadow: 0 4px 24px rgba(0,0,0,0.1); margin-top: 24px; margin-bottom: 24px; }
@@ -113,18 +113,18 @@ function VoucherCopy({
 }) {
   return (
     <div className="voucher-copy" style={{ fontFamily: "system-ui, sans-serif", color: "#0f172a" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", borderBottom: "2px solid #1e40af", paddingBottom: "4px" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", borderBottom: "2px solid #1e40af", paddingBottom: "3px" }}>
         <div>
-          <div style={{ fontSize: "9px", letterSpacing: "1.5px", color: "#475569", textTransform: "uppercase" }}>
-            Secretaria Municipal de Saúde
+          <div style={{ fontSize: "8px", letterSpacing: "1.2px", color: "#475569", textTransform: "uppercase" }}>
+            Secretaria Municipal de Saúde · Barra do Piraí
           </div>
-          <div style={{ fontSize: "14px", fontWeight: 700, marginTop: "2px" }}>
+          <div style={{ fontSize: "13px", fontWeight: 700, marginTop: "1px" }}>
             Voucher de Transporte de Pacientes
           </div>
         </div>
         <div style={{ textAlign: "right" }}>
-          <div style={{ fontSize: "9px", color: "#475569", textTransform: "uppercase" }}>{via}</div>
-          <div style={{ fontSize: "13px", fontWeight: 700, fontFamily: "monospace", color: "#1e40af", marginTop: "2px" }}>
+          <div style={{ fontSize: "8px", color: "#475569", textTransform: "uppercase" }}>{via}</div>
+          <div style={{ fontSize: "12px", fontWeight: 700, fontFamily: "monospace", color: "#1e40af", marginTop: "1px" }}>
             Nº {numero}
           </div>
         </div>
@@ -145,26 +145,28 @@ function VoucherCopy({
       <Section title="Dados da Viagem">
         <Field label="Data da viagem" value={formatarDataBR(data.data_viagem)} />
         <Field label="Horário do procedimento" value={data.horario_procedimento.slice(0, 5)} />
+        <Field label="Horário de saída" value={data.horario_saida ? data.horario_saida.slice(0, 5) : "—"} />
         <Field label="Município de destino" value={data.municipio_destino} />
+        <Field label="Local de saída" value={data.local_saida || "—"} wide />
         <Field label="Unidade de destino" value={data.unidade_destino} wide />
         <Field label="Procedimento" value={data.procedimento} wide />
         <Field label="Unidade solicitante" value={data.unidade_solicitante} wide />
       </Section>
 
       {data.observacoes && (
-        <div style={{ marginTop: "4px", fontSize: "10px" }}>
+        <div style={{ marginTop: "3px", fontSize: "9px" }}>
           <strong>Observações:</strong> {data.observacoes}
         </div>
       )}
 
       {comAssinatura && (
-        <div style={{ marginTop: "8mm", display: "flex", justifyContent: "space-between", gap: "10mm" }}>
+        <div style={{ marginTop: "auto", paddingTop: "6mm", display: "flex", justifyContent: "space-between", gap: "10mm" }}>
           <SignatureLine label="Assinatura do Paciente / Responsável" />
           <SignatureLine label="Servidor Responsável" />
         </div>
       )}
 
-      <div style={{ marginTop: "4mm", fontSize: "8px", color: "#64748b", textAlign: "center", borderTop: "1px solid #e2e8f0", paddingTop: "3px" }}>
+      <div style={{ marginTop: "2mm", fontSize: "7px", color: "#64748b", textAlign: "center", borderTop: "1px solid #e2e8f0", paddingTop: "2px" }}>
         Apresente este voucher no embarque · Emitido em {new Date().toLocaleString("pt-BR")}
       </div>
     </div>
@@ -173,11 +175,11 @@ function VoucherCopy({
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div style={{ marginTop: "4mm" }}>
-      <div style={{ fontSize: "9px", fontWeight: 700, color: "#1e40af", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "2px" }}>
+    <div style={{ marginTop: "2.5mm" }}>
+      <div style={{ fontSize: "8px", fontWeight: 700, color: "#1e40af", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "1px" }}>
         {title}
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "3px 8px", border: "1px solid #cbd5e1", padding: "4px 6px", borderRadius: "3px" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "2px 8px", border: "1px solid #cbd5e1", padding: "3px 6px", borderRadius: "3px" }}>
         {children}
       </div>
     </div>
