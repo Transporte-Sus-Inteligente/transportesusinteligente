@@ -23,7 +23,9 @@ export type Database = {
           criado_por: string | null
           data_viagem: string
           horario_procedimento: string
+          horario_saida: string | null
           id: string
+          local_saida: string | null
           municipio_destino: string
           necessita_acompanhante: boolean
           nome_acompanhante: string | null
@@ -44,7 +46,9 @@ export type Database = {
           criado_por?: string | null
           data_viagem: string
           horario_procedimento: string
+          horario_saida?: string | null
           id?: string
+          local_saida?: string | null
           municipio_destino: string
           necessita_acompanhante?: boolean
           nome_acompanhante?: string | null
@@ -65,7 +69,9 @@ export type Database = {
           criado_por?: string | null
           data_viagem?: string
           horario_procedimento?: string
+          horario_saida?: string | null
           id?: string
+          local_saida?: string | null
           municipio_destino?: string
           necessita_acompanhante?: boolean
           nome_acompanhante?: string | null
