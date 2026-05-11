@@ -175,11 +175,11 @@ function VoucherCopy({
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div style={{ marginTop: "4mm" }}>
-      <div style={{ fontSize: "9px", fontWeight: 700, color: "#1e40af", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "2px" }}>
+    <div style={{ marginTop: "2.5mm" }}>
+      <div style={{ fontSize: "8px", fontWeight: 700, color: "#1e40af", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "1px" }}>
         {title}
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "3px 8px", border: "1px solid #cbd5e1", padding: "4px 6px", borderRadius: "3px" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "2px 8px", border: "1px solid #cbd5e1", padding: "3px 6px", borderRadius: "3px" }}>
         {children}
       </div>
     </div>
