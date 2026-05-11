@@ -86,6 +86,12 @@ function NovoAgendamento() {
           <Field label="Unidade solicitante" required>
             <input className="input" required value={form.unidade_solicitante} onChange={(e) => set("unidade_solicitante", e.target.value)} />
           </Field>
+          <Field label="Horário de saída do transporte" required>
+            <input type="time" className="input" required value={form.horario_saida ?? ""} onChange={(e) => set("horario_saida", e.target.value)} />
+          </Field>
+          <Field label="Local de saída do transporte" required full>
+            <input className="input" required value={form.local_saida ?? ""} onChange={(e) => set("local_saida", e.target.value)} placeholder="Ex.: Garagem da Secretaria de Saúde" />
+          </Field>
         </Section>
 
         <Section title="Acompanhante e observações">
