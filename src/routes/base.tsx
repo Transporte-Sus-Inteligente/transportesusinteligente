@@ -6,7 +6,7 @@ import { atualizarAgendamento, cancelarAgendamento, listarAgendamentos, STATUS_L
 import { exportarExcel } from "@/lib/exporters";
 import { PageHeader } from "@/components/AppShell";
 import { StatusBadge } from "@/components/StatusBadge";
-import { Download, Pencil, X, Save } from "lucide-react";
+import { Download, Pencil, X, Save, Printer } from "lucide-react";
 
 export const Route = createFileRoute("/base")({
   head: () => ({
@@ -103,7 +103,14 @@ function BaseDados() {
                     <td className="px-4 py-3">{r.procedimento}</td>
                     <td className="px-4 py-3"><StatusBadge status={r.status} /></td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
-                      <button onClick={() => setEditing(r)} className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded hover:bg-primary-soft text-primary">
+                      <button
+                        onClick={() => window.open(`/voucher/${r.id}`, "_blank")}
+                        className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded hover:bg-muted text-foreground"
+                        title="Imprimir voucher"
+                      >
+                        <Printer className="h-3.5 w-3.5" /> Voucher
+                      </button>
+                      <button onClick={() => setEditing(r)} className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded hover:bg-primary-soft text-primary ml-1">
                         <Pencil className="h-3.5 w-3.5" /> Editar
                       </button>
                       {r.status !== "Cancelado" && (

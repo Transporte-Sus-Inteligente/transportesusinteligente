@@ -14,6 +14,7 @@ import { Route as NovoRouteImport } from './routes/novo'
 import { Route as BaseRouteImport } from './routes/base'
 import { Route as AgendaRouteImport } from './routes/agenda'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as VoucherIdRouteImport } from './routes/voucher.$id'
 
 const RelatorioRoute = RelatorioRouteImport.update({
   id: '/relatorio',
@@ -40,6 +41,11 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const VoucherIdRoute = VoucherIdRouteImport.update({
+  id: '/voucher/$id',
+  path: '/voucher/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -47,6 +53,7 @@ export interface FileRoutesByFullPath {
   '/base': typeof BaseRoute
   '/novo': typeof NovoRoute
   '/relatorio': typeof RelatorioRoute
+  '/voucher/$id': typeof VoucherIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -54,6 +61,7 @@ export interface FileRoutesByTo {
   '/base': typeof BaseRoute
   '/novo': typeof NovoRoute
   '/relatorio': typeof RelatorioRoute
+  '/voucher/$id': typeof VoucherIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -62,13 +70,21 @@ export interface FileRoutesById {
   '/base': typeof BaseRoute
   '/novo': typeof NovoRoute
   '/relatorio': typeof RelatorioRoute
+  '/voucher/$id': typeof VoucherIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/agenda' | '/base' | '/novo' | '/relatorio'
+  fullPaths: '/' | '/agenda' | '/base' | '/novo' | '/relatorio' | '/voucher/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/agenda' | '/base' | '/novo' | '/relatorio'
-  id: '__root__' | '/' | '/agenda' | '/base' | '/novo' | '/relatorio'
+  to: '/' | '/agenda' | '/base' | '/novo' | '/relatorio' | '/voucher/$id'
+  id:
+    | '__root__'
+    | '/'
+    | '/agenda'
+    | '/base'
+    | '/novo'
+    | '/relatorio'
+    | '/voucher/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -77,6 +93,7 @@ export interface RootRouteChildren {
   BaseRoute: typeof BaseRoute
   NovoRoute: typeof NovoRoute
   RelatorioRoute: typeof RelatorioRoute
+  VoucherIdRoute: typeof VoucherIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -116,6 +133,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/voucher/$id': {
+      id: '/voucher/$id'
+      path: '/voucher/$id'
+      fullPath: '/voucher/$id'
+      preLoaderRoute: typeof VoucherIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -125,6 +149,7 @@ const rootRouteChildren: RootRouteChildren = {
   BaseRoute: BaseRoute,
   NovoRoute: NovoRoute,
   RelatorioRoute: RelatorioRoute,
+  VoucherIdRoute: VoucherIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
