@@ -32,7 +32,7 @@ export function exportarExcel(rows: Agendamento[], nome = "agendamentos") {
 export function gerarRelatorioPDF(rows: Agendamento[], dataRef: string) {
   const doc = new jsPDF({ orientation: "landscape" });
   doc.setFontSize(14);
-  doc.text("Secretaria Municipal de Saúde", 14, 15);
+  doc.text("Secretaria Municipal de Saúde · Barra do Piraí", 14, 15);
   doc.setFontSize(11);
   doc.text(`Relatório de Transporte de Pacientes — ${formatarDataBR(dataRef)}`, 14, 22);
 
