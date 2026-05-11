@@ -19,6 +19,7 @@ const empty: AgendamentoInsert = {
   nome_paciente: "", cns: "", cpf: "", telefone: "",
   data_viagem: new Date().toISOString().slice(0, 10),
   horario_procedimento: "08:00",
+  horario_saida: "06:00", local_saida: "",
   municipio_destino: "", unidade_destino: "", procedimento: "",
   unidade_solicitante: "", necessita_acompanhante: false,
   nome_acompanhante: "", observacoes: "", status: "Agendado",
