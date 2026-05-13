@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { listarAgendamentos } from "@/lib/agendamentos";
+import { getAcompanhantes, listarAgendamentos } from "@/lib/agendamentos";
 import { PageHeader } from "@/components/AppShell";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useState } from "react";
+import { Truck } from "lucide-react";
 
 export const Route = createFileRoute("/agenda")({
   head: () => ({
@@ -23,6 +24,11 @@ function AgendaDiaria() {
     .filter((r) => r.data_viagem === data)
     .sort((a, b) => a.horario_procedimento.localeCompare(b.horario_procedimento));
 
+  const totalPacientes = filtrados.filter((r) => r.status !== "Cancelado").length;
+  const totalAcomp = filtrados
+    .filter((r) => r.status !== "Cancelado")
+    .reduce((s, r) => s + getAcompanhantes(r).length, 0);
+
   const grupos = new Map<string, Map<string, typeof filtrados>>();
   for (const r of filtrados) {
     if (!grupos.has(r.municipio_destino)) grupos.set(r.municipio_destino, new Map());
@@ -35,7 +41,7 @@ function AgendaDiaria() {
     <>
       <PageHeader
         title="Agenda Diária"
-        description="Visualize os pacientes agrupados por município, unidade e horário."
+        description={`${totalPacientes} pacientes · ${totalAcomp} acompanhantes · ${totalPacientes + totalAcomp} passageiros`}
         actions={
           <input type="date" value={data} onChange={(e) => setData(e.target.value)}
             className="h-10 rounded-lg border bg-card px-3 text-sm" />
@@ -63,26 +69,38 @@ function AgendaDiaria() {
                     <tr>
                       <th className="text-left px-5 py-2 w-20">Horário</th>
                       <th className="text-left px-5 py-2">Paciente</th>
+                      <th className="text-left px-5 py-2 w-16">Idade</th>
                       <th className="text-left px-5 py-2">Procedimento</th>
-                      <th className="text-left px-5 py-2">Acompanhante</th>
+                      <th className="text-left px-5 py-2 w-16">Acomp.</th>
+                      <th className="text-left px-5 py-2">Transporte</th>
                       <th className="text-left px-5 py-2 w-32">Status</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {lista.map((r) => (
-                      <tr key={r.id} className="border-t">
-                        <td className="px-5 py-3 font-mono">{r.horario_procedimento.slice(0, 5)}</td>
-                        <td className="px-5 py-3">
-                          <div className="font-medium">{r.nome_paciente}</div>
-                          <div className="text-xs text-muted-foreground">CNS {r.cns} · {r.telefone}</div>
-                        </td>
-                        <td className="px-5 py-3">{r.procedimento}</td>
-                        <td className="px-5 py-3">
-                          {r.necessita_acompanhante ? (r.nome_acompanhante || "Sim") : "—"}
-                        </td>
-                        <td className="px-5 py-3"><StatusBadge status={r.status} /></td>
-                      </tr>
-                    ))}
+                    {lista.map((r) => {
+                      const acomp = getAcompanhantes(r);
+                      return (
+                        <tr key={r.id} className="border-t">
+                          <td className="px-5 py-3 font-mono">{r.horario_procedimento.slice(0, 5)}</td>
+                          <td className="px-5 py-3">
+                            <div className="font-medium">{r.nome_paciente}</div>
+                            <div className="text-xs text-muted-foreground">CPF {r.cpf} · {r.telefone}</div>
+                          </td>
+                          <td className="px-5 py-3 text-xs tabular-nums">{r.idade !== null ? r.idade : "—"}</td>
+                          <td className="px-5 py-3">{r.procedimento}</td>
+                          <td className="px-5 py-3 tabular-nums">{acomp.length}</td>
+                          <td className="px-5 py-3 text-xs">
+                            {r.veiculo || r.veiculo_placa || r.motorista_nome ? (
+                              <span className="inline-flex items-center gap-1 text-success">
+                                <Truck className="h-3.5 w-3.5" />
+                                {[r.veiculo_placa, r.motorista_nome].filter(Boolean).join(" · ") || "✓"}
+                              </span>
+                            ) : <span className="text-muted-foreground">—</span>}
+                          </td>
+                          <td className="px-5 py-3"><StatusBadge status={r.status} /></td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
