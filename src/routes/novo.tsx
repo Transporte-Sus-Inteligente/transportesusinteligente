@@ -1,9 +1,12 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { criarAgendamento, STATUS_LIST, type AgendamentoInsert } from "@/lib/agendamentos";
+import {
+  criarAgendamento, STATUS_LIST, RACA_COR_LIST, calcularIdade,
+  type AgendamentoInsert, type Acompanhante, type ContatoEmergencia,
+} from "@/lib/agendamentos";
 import { PageHeader } from "@/components/AppShell";
-import { Save } from "lucide-react";
+import { Save, Plus, Trash2 } from "lucide-react";
 
 export const Route = createFileRoute("/novo")({
   head: () => ({
@@ -17,28 +20,58 @@ export const Route = createFileRoute("/novo")({
 
 const empty: AgendamentoInsert = {
   nome_paciente: "", cns: "", cpf: "", telefone: "",
+  cep: "", raca_cor: "", data_nascimento: "",
   data_viagem: new Date().toISOString().slice(0, 10),
   horario_procedimento: "08:00",
   horario_saida: "06:00", local_saida: "",
   municipio_destino: "", unidade_destino: "", procedimento: "",
   unidade_solicitante: "", necessita_acompanhante: false,
   nome_acompanhante: "", observacoes: "", status: "Agendado",
+  acompanhantes: [],
+  contato_emergencia: { nome: "", telefone: "", vinculo: "" },
 };
 
 function NovoAgendamento() {
   const [form, setForm] = useState<AgendamentoInsert>(empty);
+  const [acomp, setAcomp] = useState<Acompanhante[]>([]);
+  const [emerg, setEmerg] = useState<ContatoEmergencia>({ nome: "", telefone: "", vinculo: "" });
   const [saving, setSaving] = useState(false);
   const nav = useNavigate();
+
+  const idade = useMemo(() => calcularIdade(form.data_nascimento), [form.data_nascimento]);
 
   function set<K extends keyof AgendamentoInsert>(k: K, v: AgendamentoInsert[K]) {
     setForm((s) => ({ ...s, [k]: v }));
   }
 
+  function addAcompanhante() {
+    if (acomp.length >= 3) return;
+    setAcomp((s) => [...s, { nome: "", cpf: "", telefone: "", vinculo: "", observacao: "" }]);
+  }
+  function updateAcomp(i: number, patch: Partial<Acompanhante>) {
+    setAcomp((s) => s.map((a, idx) => idx === i ? { ...a, ...patch } : a));
+  }
+  function removeAcomp(i: number) {
+    setAcomp((s) => s.filter((_, idx) => idx !== i));
+  }
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!form.cpf?.trim()) { toast.error("CPF é obrigatório."); return; }
     setSaving(true);
     try {
-      await criarAgendamento(form);
+      const acompanhantesValidos = acomp.filter((a) => a.nome.trim());
+      const payload: AgendamentoInsert = {
+        ...form,
+        cns: form.cns?.trim() || null,
+        acompanhantes: acompanhantesValidos as never,
+        contato_emergencia: emerg.nome.trim() ? (emerg as never) : null,
+        necessita_acompanhante: acompanhantesValidos.length > 0,
+        nome_acompanhante: acompanhantesValidos[0]?.nome || null,
+        raca_cor: form.raca_cor || null,
+        data_nascimento: form.data_nascimento || null,
+      };
+      await criarAgendamento(payload);
       toast.success("Agendamento salvo com sucesso!");
       nav({ to: "/agenda" });
     } catch (err) {
@@ -53,17 +86,44 @@ function NovoAgendamento() {
       <PageHeader title="Novo Agendamento" description="Preencha os dados do paciente e da viagem." />
       <form onSubmit={onSubmit} className="p-8 space-y-6 max-w-5xl">
         <Section title="Dados do paciente">
-          <Field label="Nome do paciente" required>
+          <Field label="Nome do paciente" required full>
             <input className="input" required value={form.nome_paciente} onChange={(e) => set("nome_paciente", e.target.value)} />
-          </Field>
-          <Field label="CNS" required>
-            <input className="input" required value={form.cns} onChange={(e) => set("cns", e.target.value)} />
           </Field>
           <Field label="CPF" required>
             <input className="input" required value={form.cpf} onChange={(e) => set("cpf", e.target.value)} />
           </Field>
+          <Field label="CNS (opcional)">
+            <input className="input" value={form.cns ?? ""} onChange={(e) => set("cns", e.target.value)} />
+          </Field>
           <Field label="Telefone" required>
             <input className="input" required value={form.telefone} onChange={(e) => set("telefone", e.target.value)} />
+          </Field>
+          <Field label="CEP">
+            <input className="input" value={form.cep ?? ""} onChange={(e) => set("cep", e.target.value)} placeholder="00000-000" />
+          </Field>
+          <Field label="Data de nascimento">
+            <input type="date" className="input" value={form.data_nascimento ?? ""} onChange={(e) => set("data_nascimento", e.target.value)} />
+          </Field>
+          <Field label="Idade (calculada)">
+            <input className="input bg-muted/60" value={idade !== null ? `${idade} anos` : "—"} readOnly />
+          </Field>
+          <Field label="Raça/Cor" full>
+            <select className="input" value={form.raca_cor ?? ""} onChange={(e) => set("raca_cor", e.target.value)}>
+              <option value="">— selecione —</option>
+              {RACA_COR_LIST.map((r) => <option key={r} value={r}>{r}</option>)}
+            </select>
+          </Field>
+        </Section>
+
+        <Section title="Contato de emergência">
+          <Field label="Nome do contato">
+            <input className="input" value={emerg.nome} onChange={(e) => setEmerg((s) => ({ ...s, nome: e.target.value }))} />
+          </Field>
+          <Field label="Telefone">
+            <input className="input" value={emerg.telefone} onChange={(e) => setEmerg((s) => ({ ...s, telefone: e.target.value }))} />
+          </Field>
+          <Field label="Grau de parentesco / vínculo" full>
+            <input className="input" value={emerg.vinculo ?? ""} onChange={(e) => setEmerg((s) => ({ ...s, vinculo: e.target.value }))} placeholder="Ex.: Filho(a), Cônjuge, Amigo(a)" />
           </Field>
         </Section>
 
@@ -94,23 +154,37 @@ function NovoAgendamento() {
           </Field>
         </Section>
 
-        <Section title="Acompanhante e observações">
-          <Field label="Necessita acompanhante?">
-            <div className="flex items-center gap-4 h-10">
-              <label className="flex items-center gap-2 text-sm">
-                <input type="radio" checked={form.necessita_acompanhante === true} onChange={() => set("necessita_acompanhante", true)} />
-                Sim
-              </label>
-              <label className="flex items-center gap-2 text-sm">
-                <input type="radio" checked={form.necessita_acompanhante === false} onChange={() => set("necessita_acompanhante", false)} />
-                Não
-              </label>
-            </div>
-          </Field>
-          <Field label="Nome do acompanhante">
-            <input className="input" value={form.nome_acompanhante ?? ""} disabled={!form.necessita_acompanhante}
-              onChange={(e) => set("nome_acompanhante", e.target.value)} />
-          </Field>
+        <Section title="Acompanhantes (até 3)">
+          <div className="md:col-span-2 space-y-3">
+            {acomp.length === 0 && (
+              <p className="text-xs text-muted-foreground">Nenhum acompanhante registrado.</p>
+            )}
+            {acomp.map((a, i) => (
+              <div key={i} className="rounded-lg border bg-muted/30 p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-primary">Acompanhante {i + 1}</span>
+                  <button type="button" onClick={() => removeAcomp(i)} className="text-destructive text-xs inline-flex items-center gap-1 hover:underline">
+                    <Trash2 className="h-3.5 w-3.5" /> Remover
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  <input className="input" placeholder="Nome completo" value={a.nome} onChange={(e) => updateAcomp(i, { nome: e.target.value })} />
+                  <input className="input" placeholder="CPF" value={a.cpf ?? ""} onChange={(e) => updateAcomp(i, { cpf: e.target.value })} />
+                  <input className="input" placeholder="Telefone" value={a.telefone ?? ""} onChange={(e) => updateAcomp(i, { telefone: e.target.value })} />
+                  <input className="input" placeholder="Vínculo / parentesco" value={a.vinculo ?? ""} onChange={(e) => updateAcomp(i, { vinculo: e.target.value })} />
+                  <input className="input md:col-span-2" placeholder="Observação" value={a.observacao ?? ""} onChange={(e) => updateAcomp(i, { observacao: e.target.value })} />
+                </div>
+              </div>
+            ))}
+            {acomp.length < 3 && (
+              <button type="button" onClick={addAcompanhante} className="inline-flex items-center gap-2 text-sm text-primary hover:underline">
+                <Plus className="h-4 w-4" /> Adicionar acompanhante
+              </button>
+            )}
+          </div>
+        </Section>
+
+        <Section title="Status e observações">
           <Field label="Status do agendamento">
             <select className="input" value={form.status ?? "Agendado"} onChange={(e) => set("status", e.target.value as never)}>
               {STATUS_LIST.map((s) => <option key={s} value={s}>{s}</option>)}
@@ -122,7 +196,7 @@ function NovoAgendamento() {
         </Section>
 
         <div className="flex justify-end gap-3 pt-2">
-          <button type="button" onClick={() => setForm(empty)} className="btn-ghost">Limpar</button>
+          <button type="button" onClick={() => { setForm(empty); setAcomp([]); setEmerg({ nome:"", telefone:"", vinculo:"" }); }} className="btn-ghost">Limpar</button>
           <button type="submit" disabled={saving} className="btn-primary">
             <Save className="h-4 w-4" /> {saving ? "Salvando…" : "Salvar Agendamento"}
           </button>

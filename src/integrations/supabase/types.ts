@@ -16,73 +16,106 @@ export type Database = {
     Tables: {
       agendamentos: {
         Row: {
+          acompanhantes: Json
           atualizado_por: string | null
-          cns: string
+          cep: string | null
+          cns: string | null
+          contato_emergencia: Json | null
           cpf: string
           created_at: string
           criado_por: string | null
+          data_nascimento: string | null
           data_viagem: string
           horario_procedimento: string
           horario_saida: string | null
           id: string
+          idade: number | null
           local_saida: string | null
+          motorista_nome: string | null
+          motorista_telefone: string | null
           municipio_destino: string
           necessita_acompanhante: boolean
           nome_acompanhante: string | null
           nome_paciente: string
+          observacao_viagem: string | null
           observacoes: string | null
           procedimento: string
+          raca_cor: string | null
           status: Database["public"]["Enums"]["agendamento_status"]
           telefone: string
           unidade_destino: string
           unidade_solicitante: string
           updated_at: string
+          veiculo: string | null
+          veiculo_placa: string | null
         }
         Insert: {
+          acompanhantes?: Json
           atualizado_por?: string | null
-          cns: string
+          cep?: string | null
+          cns?: string | null
+          contato_emergencia?: Json | null
           cpf: string
           created_at?: string
           criado_por?: string | null
+          data_nascimento?: string | null
           data_viagem: string
           horario_procedimento: string
           horario_saida?: string | null
           id?: string
+          idade?: number | null
           local_saida?: string | null
+          motorista_nome?: string | null
+          motorista_telefone?: string | null
           municipio_destino: string
           necessita_acompanhante?: boolean
           nome_acompanhante?: string | null
           nome_paciente: string
+          observacao_viagem?: string | null
           observacoes?: string | null
           procedimento: string
+          raca_cor?: string | null
           status?: Database["public"]["Enums"]["agendamento_status"]
           telefone: string
           unidade_destino: string
           unidade_solicitante: string
           updated_at?: string
+          veiculo?: string | null
+          veiculo_placa?: string | null
         }
         Update: {
+          acompanhantes?: Json
           atualizado_por?: string | null
-          cns?: string
+          cep?: string | null
+          cns?: string | null
+          contato_emergencia?: Json | null
           cpf?: string
           created_at?: string
           criado_por?: string | null
+          data_nascimento?: string | null
           data_viagem?: string
           horario_procedimento?: string
           horario_saida?: string | null
           id?: string
+          idade?: number | null
           local_saida?: string | null
+          motorista_nome?: string | null
+          motorista_telefone?: string | null
           municipio_destino?: string
           necessita_acompanhante?: boolean
           nome_acompanhante?: string | null
           nome_paciente?: string
+          observacao_viagem?: string | null
           observacoes?: string | null
           procedimento?: string
+          raca_cor?: string | null
           status?: Database["public"]["Enums"]["agendamento_status"]
           telefone?: string
           unidade_destino?: string
           unidade_solicitante?: string
           updated_at?: string
+          veiculo?: string | null
+          veiculo_placa?: string | null
         }
         Relationships: []
       }

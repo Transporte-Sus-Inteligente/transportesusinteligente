@@ -2,14 +2,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import type { Agendamento } from "@/lib/agendamentos";
+import { getAcompanhantes, getContatoEmergencia, type Agendamento } from "@/lib/agendamentos";
 import { formatarDataBR } from "@/lib/exporters";
 import { Printer } from "lucide-react";
 
 export const Route = createFileRoute("/voucher/$id")({
-  head: () => ({
-    meta: [{ title: "Voucher de Transporte" }],
-  }),
+  head: () => ({ meta: [{ title: "Voucher de Transporte" }] }),
   component: VoucherPage,
 });
 
@@ -18,11 +16,7 @@ function VoucherPage() {
   const { data, isLoading } = useQuery({
     queryKey: ["agendamento", id],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("agendamentos")
-        .select("*")
-        .eq("id", id)
-        .single();
+      const { data, error } = await supabase.from("agendamentos").select("*").eq("id", id).single();
       if (error) throw error;
       return data as Agendamento;
     },
@@ -44,10 +38,7 @@ function VoucherPage() {
   return (
     <>
       <div className="no-print fixed top-4 right-4 z-50 flex gap-2">
-        <button
-          onClick={() => window.print()}
-          className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold shadow"
-        >
+        <button onClick={() => window.print()} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold shadow">
           <Printer className="h-4 w-4" /> Imprimir
         </button>
       </div>
@@ -61,56 +52,23 @@ function VoucherPage() {
       <style>{`
         @page { size: A4 portrait; margin: 8mm; }
         body { background: #f1f5f9; }
-        .voucher-page {
-          width: 194mm;
-          height: 281mm;
-          margin: 0 auto;
-          background: white;
-          display: flex;
-          flex-direction: column;
-        }
-        .voucher-divider {
-          border-top: 2px dashed #94a3b8;
-          margin: 2mm 0;
-          position: relative;
-          flex-shrink: 0;
-        }
-        .voucher-divider::before {
-          content: "✂  recorte aqui";
-          position: absolute;
-          left: 50%;
-          top: -9px;
-          transform: translateX(-50%);
-          background: white;
-          padding: 0 8px;
-          font-size: 9px;
-          color: #64748b;
-        }
+        .voucher-page { width: 194mm; height: 281mm; margin: 0 auto; background: white; display: flex; flex-direction: column; }
+        .voucher-divider { border-top: 2px dashed #94a3b8; margin: 2mm 0; position: relative; flex-shrink: 0; }
+        .voucher-divider::before { content: "✂  recorte aqui"; position: absolute; left: 50%; top: -9px; transform: translateX(-50%); background: white; padding: 0 8px; font-size: 9px; color: #64748b; }
         .voucher-copy { padding: 4mm 6mm; flex: 1; display: flex; flex-direction: column; overflow: hidden; }
-        @media print {
-          .no-print { display: none !important; }
-          body { background: white; }
-          .voucher-page { box-shadow: none; margin: 0; width: 100%; height: auto; }
-        }
-        @media screen {
-          .voucher-page { box-shadow: 0 4px 24px rgba(0,0,0,0.1); margin-top: 24px; margin-bottom: 24px; }
-        }
+        @media print { .no-print { display: none !important; } body { background: white; } .voucher-page { box-shadow: none; margin: 0; width: 100%; height: auto; } }
+        @media screen { .voucher-page { box-shadow: 0 4px 24px rgba(0,0,0,0.1); margin-top: 24px; margin-bottom: 24px; } }
       `}</style>
     </>
   );
 }
 
-function VoucherCopy({
-  data,
-  numero,
-  via,
-  comAssinatura,
-}: {
-  data: Agendamento;
-  numero: string;
-  via: string;
-  comAssinatura?: boolean;
+function VoucherCopy({ data, numero, via, comAssinatura }: {
+  data: Agendamento; numero: string; via: string; comAssinatura?: boolean;
 }) {
+  const acomp = getAcompanhantes(data);
+  const emerg = getContatoEmergencia(data);
+
   return (
     <div className="voucher-copy" style={{ fontFamily: "system-ui, sans-serif", color: "#0f172a" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", borderBottom: "2px solid #1e40af", paddingBottom: "3px" }}>
@@ -132,14 +90,12 @@ function VoucherCopy({
 
       <Section title="Dados do Paciente">
         <Field label="Nome" value={data.nome_paciente} wide />
-        <Field label="CNS" value={data.cns} />
         <Field label="CPF" value={data.cpf} />
+        <Field label="CNS" value={data.cns ?? "—"} />
+        <Field label="Idade" value={data.idade !== null && data.idade !== undefined ? `${data.idade} anos` : "—"} />
         <Field label="Telefone" value={data.telefone} />
-        <Field
-          label="Acompanhante"
-          value={data.necessita_acompanhante ? data.nome_acompanhante || "Sim" : "Não"}
-          wide
-        />
+        <Field label="CEP" value={data.cep ?? "—"} />
+        <Field label="Raça/Cor" value={data.raca_cor ?? "—"} />
       </Section>
 
       <Section title="Dados da Viagem">
@@ -153,14 +109,48 @@ function VoucherCopy({
         <Field label="Unidade solicitante" value={data.unidade_solicitante} wide />
       </Section>
 
+      {(data.veiculo || data.veiculo_placa || data.motorista_nome) && (
+        <Section title="Transporte">
+          <Field label="Veículo" value={data.veiculo ?? "—"} />
+          <Field label="Placa" value={data.veiculo_placa ?? "—"} />
+          <Field label="Motorista" value={data.motorista_nome ?? "—"} />
+          <Field label="Tel. motorista" value={data.motorista_telefone ?? "—"} />
+        </Section>
+      )}
+
+      {acomp.length > 0 && (
+        <div style={{ marginTop: "2.5mm" }}>
+          <div style={{ fontSize: "8px", fontWeight: 700, color: "#1e40af", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "1px" }}>
+            Acompanhantes ({acomp.length})
+          </div>
+          <div style={{ border: "1px solid #cbd5e1", padding: "3px 6px", borderRadius: "3px", fontSize: "9px" }}>
+            {acomp.map((a, i) => (
+              <div key={i} style={{ marginBottom: "1px" }}>
+                <strong>{i + 1}. {a.nome}</strong>
+                {a.vinculo ? ` · ${a.vinculo}` : ""}
+                {a.cpf ? ` · CPF ${a.cpf}` : ""}
+                {a.telefone ? ` · ${a.telefone}` : ""}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {emerg && (
+        <div style={{ marginTop: "2mm", fontSize: "9px" }}>
+          <strong style={{ color: "#1e40af" }}>Emergência:</strong> {emerg.nome}
+          {emerg.vinculo ? ` (${emerg.vinculo})` : ""} · {emerg.telefone}
+        </div>
+      )}
+
       {data.observacoes && (
-        <div style={{ marginTop: "3px", fontSize: "9px" }}>
+        <div style={{ marginTop: "2mm", fontSize: "9px" }}>
           <strong>Observações:</strong> {data.observacoes}
         </div>
       )}
 
       {comAssinatura && (
-        <div style={{ marginTop: "auto", paddingTop: "6mm", display: "flex", justifyContent: "space-between", gap: "10mm" }}>
+        <div style={{ marginTop: "auto", paddingTop: "5mm", display: "flex", justifyContent: "space-between", gap: "10mm" }}>
           <SignatureLine label="Assinatura do Paciente / Responsável" />
           <SignatureLine label="Servidor Responsável" />
         </div>

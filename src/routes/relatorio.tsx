@@ -1,10 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { listarAgendamentos } from "@/lib/agendamentos";
-import { gerarRelatorioPDF, formatarDataBR } from "@/lib/exporters";
+import { getAcompanhantes, listarAgendamentos } from "@/lib/agendamentos";
+import { gerarRelatorioPDF, formatarDataBR, exportarExcel } from "@/lib/exporters";
 import { PageHeader } from "@/components/AppShell";
-import { Printer, FileDown } from "lucide-react";
+import { Printer, FileDown, Download } from "lucide-react";
 
 export const Route = createFileRoute("/relatorio")({
   head: () => ({
@@ -28,6 +28,10 @@ function Relatorio() {
       a.horario_procedimento.localeCompare(b.horario_procedimento)
     );
 
+  const totalPacientes = filtrados.length;
+  const totalAcomp = filtrados.reduce((s, r) => s + getAcompanhantes(r).length, 0);
+  const totalPassageiros = totalPacientes + totalAcomp;
+
   const grupos = new Map<string, Map<string, typeof filtrados>>();
   for (const r of filtrados) {
     if (!grupos.has(r.municipio_destino)) grupos.set(r.municipio_destino, new Map());
@@ -40,13 +44,16 @@ function Relatorio() {
     <>
       <PageHeader
         title="Relatório de Transporte"
-        description="Página otimizada para impressão e exportação em PDF."
+        description="Página otimizada para impressão e exportação."
         actions={
           <div className="flex gap-2">
             <input type="date" value={data} onChange={(e) => setData(e.target.value)}
               className="h-10 rounded-lg border bg-card px-3 text-sm" />
+            <button onClick={() => exportarExcel(filtrados, `relatorio-${data}`)} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-success text-success-foreground text-sm font-semibold hover:opacity-90">
+              <Download className="h-4 w-4" /> Excel
+            </button>
             <button onClick={() => gerarRelatorioPDF(filtrados, data)} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border text-sm font-semibold hover:bg-muted">
-              <FileDown className="h-4 w-4" /> Baixar PDF
+              <FileDown className="h-4 w-4" /> PDF
             </button>
             <button onClick={() => window.print()} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90">
               <Printer className="h-4 w-4" /> Imprimir
@@ -56,11 +63,16 @@ function Relatorio() {
       />
 
       <div className="p-8 print-area">
-        <div className="max-w-5xl mx-auto bg-card rounded-xl border shadow-sm p-10 print:shadow-none print:border-0 print:p-0">
+        <div className="max-w-6xl mx-auto bg-card rounded-xl border shadow-sm p-10 print:shadow-none print:border-0 print:p-0">
           <header className="border-b pb-4 mb-6">
             <p className="text-xs uppercase tracking-widest text-muted-foreground">Secretaria Municipal de Saúde · Barra do Piraí</p>
             <h1 className="text-2xl font-bold mt-1">Relatório de Transporte de Pacientes</h1>
-            <p className="text-sm text-muted-foreground mt-1">Data: <strong>{formatarDataBR(data)}</strong> · Total: {filtrados.length} pacientes</p>
+            <p className="text-sm text-muted-foreground mt-1">Data: <strong>{formatarDataBR(data)}</strong></p>
+            <div className="grid grid-cols-3 gap-4 mt-4 text-center text-sm">
+              <div className="rounded border p-2"><div className="text-xs text-muted-foreground">Pacientes</div><div className="font-bold text-lg">{totalPacientes}</div></div>
+              <div className="rounded border p-2"><div className="text-xs text-muted-foreground">Acompanhantes</div><div className="font-bold text-lg">{totalAcomp}</div></div>
+              <div className="rounded border p-2 bg-primary/5"><div className="text-xs text-muted-foreground">Total passageiros</div><div className="font-bold text-lg text-primary">{totalPassageiros}</div></div>
+            </div>
           </header>
 
           {filtrados.length === 0 && (
@@ -72,29 +84,46 @@ function Relatorio() {
               <h2 className="text-base font-bold text-primary border-b border-primary/30 pb-1 mb-3">📍 Município: {mun}</h2>
               {[...unidades.entries()].map(([unidade, lista]) => (
                 <div key={unidade} className="mb-4">
-                  <h3 className="text-sm font-semibold mb-2">Unidade: {unidade}</h3>
+                  <h3 className="text-sm font-semibold mb-2">Unidade SUS: {unidade}</h3>
                   <table className="w-full text-xs border">
                     <thead className="bg-muted/60">
                       <tr>
-                        <th className="text-left px-2 py-1.5 border w-16">Hora</th>
+                        <th className="text-left px-2 py-1.5 border w-14">Hora</th>
                         <th className="text-left px-2 py-1.5 border">Paciente</th>
+                        <th className="text-left px-2 py-1.5 border">CPF</th>
+                        <th className="text-left px-2 py-1.5 border w-12">Idade</th>
+                        <th className="text-left px-2 py-1.5 border w-20">CEP</th>
                         <th className="text-left px-2 py-1.5 border">CNS</th>
+                        <th className="text-left px-2 py-1.5 border w-20">Raça/Cor</th>
                         <th className="text-left px-2 py-1.5 border">Procedimento</th>
-                        <th className="text-left px-2 py-1.5 border">Acompanhante</th>
-                        <th className="text-left px-2 py-1.5 border w-20">Telefone</th>
+                        <th className="text-left px-2 py-1.5 border">Acompanhantes</th>
+                        <th className="text-left px-2 py-1.5 border">Veículo / Motorista</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {lista.map((r) => (
-                        <tr key={r.id}>
-                          <td className="px-2 py-1.5 border font-mono">{r.horario_procedimento.slice(0, 5)}</td>
-                          <td className="px-2 py-1.5 border font-medium">{r.nome_paciente}</td>
-                          <td className="px-2 py-1.5 border">{r.cns}</td>
-                          <td className="px-2 py-1.5 border">{r.procedimento}</td>
-                          <td className="px-2 py-1.5 border">{r.necessita_acompanhante ? (r.nome_acompanhante || "Sim") : "—"}</td>
-                          <td className="px-2 py-1.5 border">{r.telefone}</td>
-                        </tr>
-                      ))}
+                      {lista.map((r) => {
+                        const acomp = getAcompanhantes(r);
+                        return (
+                          <tr key={r.id}>
+                            <td className="px-2 py-1.5 border font-mono">{r.horario_procedimento.slice(0, 5)}</td>
+                            <td className="px-2 py-1.5 border font-medium">{r.nome_paciente}</td>
+                            <td className="px-2 py-1.5 border">{r.cpf}</td>
+                            <td className="px-2 py-1.5 border tabular-nums">{r.idade ?? "—"}</td>
+                            <td className="px-2 py-1.5 border">{r.cep ?? "—"}</td>
+                            <td className="px-2 py-1.5 border">{r.cns ?? "—"}</td>
+                            <td className="px-2 py-1.5 border">{r.raca_cor ?? "—"}</td>
+                            <td className="px-2 py-1.5 border">{r.procedimento}</td>
+                            <td className="px-2 py-1.5 border">
+                              {acomp.length === 0 ? "—" : acomp.map((a, i) => (
+                                <div key={i}>{i + 1}. {a.nome}{a.vinculo ? ` (${a.vinculo})` : ""}</div>
+                              ))}
+                            </td>
+                            <td className="px-2 py-1.5 border">
+                              {[r.veiculo, r.veiculo_placa, r.motorista_nome].filter(Boolean).join(" · ") || "—"}
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -104,7 +133,7 @@ function Relatorio() {
 
           <footer className="mt-8 pt-4 border-t text-xs text-muted-foreground flex justify-between">
             <span>Emitido em {new Date().toLocaleString("pt-BR")}</span>
-            <span>Secretaria Municipal de Saúde</span>
+            <span>Secretaria Municipal de Saúde · Barra do Piraí</span>
           </footer>
         </div>
       </div>
