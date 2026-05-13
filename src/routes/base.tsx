@@ -1,12 +1,15 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { atualizarAgendamento, cancelarAgendamento, listarAgendamentos, STATUS_LIST, type Agendamento, type StatusAgendamento } from "@/lib/agendamentos";
-import { exportarExcel } from "@/lib/exporters";
+import {
+  atualizarAgendamento, cancelarAgendamento, listarAgendamentos,
+  STATUS_LIST, type Agendamento, type StatusAgendamento, getAcompanhantes,
+} from "@/lib/agendamentos";
+import { exportarExcel, gerarRelatorioPDF } from "@/lib/exporters";
 import { PageHeader } from "@/components/AppShell";
 import { StatusBadge } from "@/components/StatusBadge";
-import { Download, Pencil, X, Save, Printer } from "lucide-react";
+import { Download, Pencil, X, Save, Printer, Truck, FileDown, CalendarPlus } from "lucide-react";
 
 export const Route = createFileRoute("/base")({
   head: () => ({
@@ -29,10 +32,11 @@ function BaseDados() {
   const [procedimento, setProcedimento] = useState("");
   const [status, setStatus] = useState<StatusAgendamento | "">("");
   const [editing, setEditing] = useState<Agendamento | null>(null);
+  const [transp, setTransp] = useState<Agendamento | null>(null);
 
   const filtered = useMemo(() => rows.filter((r) =>
     (!data || r.data_viagem === data) &&
-    (!paciente || r.nome_paciente.toLowerCase().includes(paciente.toLowerCase())) &&
+    (!paciente || r.nome_paciente.toLowerCase().includes(paciente.toLowerCase()) || r.cpf.includes(paciente)) &&
     (!municipio || r.municipio_destino.toLowerCase().includes(municipio.toLowerCase())) &&
     (!unidade || r.unidade_destino.toLowerCase().includes(unidade.toLowerCase())) &&
     (!procedimento || r.procedimento.toLowerCase().includes(procedimento.toLowerCase())) &&
@@ -40,7 +44,7 @@ function BaseDados() {
   ), [rows, data, paciente, municipio, unidade, procedimento, status]);
 
   async function onCancel(r: Agendamento) {
-    if (!confirm(`Cancelar agendamento de ${r.nome_paciente}? O registro será mantido com status Cancelado.`)) return;
+    if (!confirm(`Cancelar agendamento de ${r.nome_paciente}?`)) return;
     try {
       await cancelarAgendamento(r.id);
       qc.invalidateQueries({ queryKey: ["agendamentos"] });
@@ -54,15 +58,26 @@ function BaseDados() {
         title="Base de Dados"
         description={`${filtered.length} de ${rows.length} agendamentos`}
         actions={
-          <button onClick={() => exportarExcel(filtered)} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-success text-success-foreground text-sm font-semibold hover:opacity-90">
-            <Download className="h-4 w-4" /> Exportar Excel
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <Link to="/novo" className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90">
+              <CalendarPlus className="h-4 w-4" /> Novo
+            </Link>
+            <button onClick={() => exportarExcel(filtered)} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-success text-success-foreground text-sm font-semibold hover:opacity-90">
+              <Download className="h-4 w-4" /> Excel
+            </button>
+            <button
+              onClick={() => gerarRelatorioPDF(filtered, data || new Date().toISOString().slice(0, 10))}
+              className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border text-sm font-semibold hover:bg-muted"
+            >
+              <FileDown className="h-4 w-4" /> PDF
+            </button>
+          </div>
         }
       />
       <div className="p-8 space-y-5">
         <div className="rounded-xl border bg-card p-4 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
           <input type="date" value={data} onChange={(e) => setData(e.target.value)} className="filter" />
-          <input placeholder="Paciente" value={paciente} onChange={(e) => setPaciente(e.target.value)} className="filter" />
+          <input placeholder="Paciente / CPF" value={paciente} onChange={(e) => setPaciente(e.target.value)} className="filter" />
           <input placeholder="Município" value={municipio} onChange={(e) => setMunicipio(e.target.value)} className="filter" />
           <input placeholder="Unidade" value={unidade} onChange={(e) => setUnidade(e.target.value)} className="filter" />
           <input placeholder="Procedimento" value={procedimento} onChange={(e) => setProcedimento(e.target.value)} className="filter" />
@@ -80,10 +95,10 @@ function BaseDados() {
                   <th className="text-left px-4 py-3">Data</th>
                   <th className="text-left px-4 py-3">Hora</th>
                   <th className="text-left px-4 py-3">Paciente</th>
-                  <th className="text-left px-4 py-3">CNS / CPF</th>
-                  <th className="text-left px-4 py-3">Município</th>
-                  <th className="text-left px-4 py-3">Unidade</th>
-                  <th className="text-left px-4 py-3">Procedimento</th>
+                  <th className="text-left px-4 py-3">CPF / Idade</th>
+                  <th className="text-left px-4 py-3">Município / Unidade</th>
+                  <th className="text-left px-4 py-3">Acomp.</th>
+                  <th className="text-left px-4 py-3">Transporte</th>
                   <th className="text-left px-4 py-3">Status</th>
                   <th className="px-4 py-3"></th>
                 </tr>
@@ -92,35 +107,51 @@ function BaseDados() {
                 {filtered.length === 0 && (
                   <tr><td colSpan={9} className="px-4 py-12 text-center text-muted-foreground">Nenhum agendamento encontrado.</td></tr>
                 )}
-                {filtered.map((r) => (
-                  <tr key={r.id} className="border-t hover:bg-muted/30">
-                    <td className="px-4 py-3 whitespace-nowrap font-mono text-xs">{formatBR(r.data_viagem)}</td>
-                    <td className="px-4 py-3 font-mono text-xs">{r.horario_procedimento.slice(0, 5)}</td>
-                    <td className="px-4 py-3 font-medium">{r.nome_paciente}</td>
-                    <td className="px-4 py-3 text-xs text-muted-foreground">{r.cns}<br/>{r.cpf}</td>
-                    <td className="px-4 py-3">{r.municipio_destino}</td>
-                    <td className="px-4 py-3">{r.unidade_destino}</td>
-                    <td className="px-4 py-3">{r.procedimento}</td>
-                    <td className="px-4 py-3"><StatusBadge status={r.status} /></td>
-                    <td className="px-4 py-3 text-right whitespace-nowrap">
-                      <button
-                        onClick={() => window.open(`/voucher/${r.id}`, "_blank")}
-                        className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded hover:bg-muted text-foreground"
-                        title="Imprimir voucher"
-                      >
-                        <Printer className="h-3.5 w-3.5" /> Voucher
-                      </button>
-                      <button onClick={() => setEditing(r)} className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded hover:bg-primary-soft text-primary ml-1">
-                        <Pencil className="h-3.5 w-3.5" /> Editar
-                      </button>
-                      {r.status !== "Cancelado" && (
-                        <button onClick={() => onCancel(r)} className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded hover:bg-destructive/10 text-destructive ml-1">
-                          <X className="h-3.5 w-3.5" /> Cancelar
+                {filtered.map((r) => {
+                  const acomp = getAcompanhantes(r);
+                  const temTransp = !!(r.veiculo || r.veiculo_placa || r.motorista_nome);
+                  return (
+                    <tr key={r.id} className="border-t hover:bg-muted/30">
+                      <td className="px-4 py-3 whitespace-nowrap font-mono text-xs">{formatBR(r.data_viagem)}</td>
+                      <td className="px-4 py-3 font-mono text-xs">{r.horario_procedimento.slice(0, 5)}</td>
+                      <td className="px-4 py-3 font-medium">{r.nome_paciente}</td>
+                      <td className="px-4 py-3 text-xs text-muted-foreground">
+                        {r.cpf}<br/>{r.idade !== null ? `${r.idade} anos` : "—"}
+                      </td>
+                      <td className="px-4 py-3 text-xs">
+                        <div>{r.municipio_destino}</div>
+                        <div className="text-muted-foreground">{r.unidade_destino}</div>
+                      </td>
+                      <td className="px-4 py-3 text-xs tabular-nums">{acomp.length}</td>
+                      <td className="px-4 py-3 text-xs">
+                        {temTransp ? (
+                          <span className="inline-flex items-center gap-1 text-success">
+                            <Truck className="h-3.5 w-3.5" />{r.veiculo_placa || "✓"}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3"><StatusBadge status={r.status} /></td>
+                      <td className="px-4 py-3 text-right whitespace-nowrap">
+                        <button onClick={() => window.open(`/voucher/${r.id}`, "_blank")} className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded hover:bg-muted text-foreground" title="Voucher">
+                          <Printer className="h-3.5 w-3.5" />
                         </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                        <button onClick={() => setTransp(r)} className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded hover:bg-info/10 text-info ml-1" title="Veículo / motorista">
+                          <Truck className="h-3.5 w-3.5" />
+                        </button>
+                        <button onClick={() => setEditing(r)} className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded hover:bg-primary-soft text-primary ml-1" title="Editar">
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        {r.status !== "Cancelado" && (
+                          <button onClick={() => onCancel(r)} className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded hover:bg-destructive/10 text-destructive ml-1" title="Cancelar">
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -128,6 +159,7 @@ function BaseDados() {
       </div>
 
       {editing && <EditDialog row={editing} onClose={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["agendamentos"] }); }} />}
+      {transp && <TransporteDialog row={transp} onClose={() => { setTransp(null); qc.invalidateQueries({ queryKey: ["agendamentos"] }); }} />}
 
       <style>{`
         .filter { height:2.25rem; padding:0 0.625rem; border:1px solid var(--color-border); border-radius:0.375rem; font-size:0.8125rem; background:var(--color-background); outline:none; }
@@ -156,35 +188,85 @@ function EditDialog({ row, onClose }: { row: Agendamento; onClose: () => void })
   }
 
   return (
+    <Modal title="Editar agendamento" onClose={onClose}>
+      <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+        <Lbl label="Paciente"><input className="i" value={form.nome_paciente} onChange={(e) => set("nome_paciente", e.target.value)} /></Lbl>
+        <Lbl label="Telefone"><input className="i" value={form.telefone} onChange={(e) => set("telefone", e.target.value)} /></Lbl>
+        <Lbl label="CPF"><input className="i" value={form.cpf} onChange={(e) => set("cpf", e.target.value)} /></Lbl>
+        <Lbl label="CNS"><input className="i" value={form.cns ?? ""} onChange={(e) => set("cns", e.target.value)} /></Lbl>
+        <Lbl label="CEP"><input className="i" value={form.cep ?? ""} onChange={(e) => set("cep", e.target.value)} /></Lbl>
+        <Lbl label="Data nascimento"><input type="date" className="i" value={form.data_nascimento ?? ""} onChange={(e) => set("data_nascimento", e.target.value)} /></Lbl>
+        <Lbl label="Data"><input type="date" className="i" value={form.data_viagem} onChange={(e) => set("data_viagem", e.target.value)} /></Lbl>
+        <Lbl label="Horário"><input type="time" className="i" value={form.horario_procedimento.slice(0, 5)} onChange={(e) => set("horario_procedimento", e.target.value)} /></Lbl>
+        <Lbl label="Município"><input className="i" value={form.municipio_destino} onChange={(e) => set("municipio_destino", e.target.value)} /></Lbl>
+        <Lbl label="Unidade"><input className="i" value={form.unidade_destino} onChange={(e) => set("unidade_destino", e.target.value)} /></Lbl>
+        <Lbl label="Procedimento"><input className="i" value={form.procedimento} onChange={(e) => set("procedimento", e.target.value)} /></Lbl>
+        <Lbl label="Status">
+          <select className="i" value={form.status} onChange={(e) => set("status", e.target.value as StatusAgendamento)}>
+            {STATUS_LIST.map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
+        </Lbl>
+        <Lbl label="Observações" full>
+          <textarea className="i min-h-20" value={form.observacoes ?? ""} onChange={(e) => set("observacoes", e.target.value)} />
+        </Lbl>
+      </div>
+      <DialogFooter saving={saving} onSave={save} onClose={onClose} />
+    </Modal>
+  );
+}
+
+function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => void }) {
+  const [veiculo, setVeiculo] = useState(row.veiculo ?? "");
+  const [placa, setPlaca] = useState(row.veiculo_placa ?? "");
+  const [motorista, setMotorista] = useState(row.motorista_nome ?? "");
+  const [telMot, setTelMot] = useState(row.motorista_telefone ?? "");
+  const [obs, setObs] = useState(row.observacao_viagem ?? "");
+  const [saving, setSaving] = useState(false);
+
+  async function save() {
+    setSaving(true);
+    try {
+      await atualizarAgendamento(row.id, {
+        veiculo: veiculo || null,
+        veiculo_placa: placa || null,
+        motorista_nome: motorista || null,
+        motorista_telefone: telMot || null,
+        observacao_viagem: obs || null,
+      });
+      toast.success("Dados de transporte atualizados.");
+      onClose();
+    } catch (e) { toast.error((e as Error).message); }
+    finally { setSaving(false); }
+  }
+
+  return (
+    <Modal title="Associar veículo / motorista" onClose={onClose}>
+      <div className="p-6 space-y-4 text-sm">
+        <p className="text-xs text-muted-foreground">Paciente: <strong>{row.nome_paciente}</strong> · {formatBR(row.data_viagem)} · {row.municipio_destino}</p>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <Lbl label="Veículo utilizado"><input className="i" value={veiculo} onChange={(e) => setVeiculo(e.target.value)} placeholder="Ex.: Van Sprinter" /></Lbl>
+          <Lbl label="Placa do veículo"><input className="i" value={placa} onChange={(e) => setPlaca(e.target.value)} placeholder="ABC-1D23" /></Lbl>
+          <Lbl label="Nome do motorista"><input className="i" value={motorista} onChange={(e) => setMotorista(e.target.value)} /></Lbl>
+          <Lbl label="Telefone do motorista"><input className="i" value={telMot} onChange={(e) => setTelMot(e.target.value)} /></Lbl>
+          <Lbl label="Observação da viagem" full>
+            <textarea className="i min-h-20" value={obs} onChange={(e) => setObs(e.target.value)} />
+          </Lbl>
+        </div>
+      </div>
+      <DialogFooter saving={saving} onSave={save} onClose={onClose} />
+    </Modal>
+  );
+}
+
+function Modal({ title, children, onClose }: { title: string; children: React.ReactNode; onClose: () => void }) {
+  return (
     <div className="fixed inset-0 z-50 bg-black/40 grid place-items-center p-4" onClick={onClose}>
       <div className="bg-card rounded-xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <header className="px-6 py-4 border-b flex items-center justify-between">
-          <h2 className="font-semibold">Editar agendamento</h2>
+          <h2 className="font-semibold">{title}</h2>
           <button onClick={onClose} className="p-1 hover:bg-muted rounded"><X className="h-4 w-4" /></button>
         </header>
-        <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-          <Lbl label="Paciente"><input className="i" value={form.nome_paciente} onChange={(e) => set("nome_paciente", e.target.value)} /></Lbl>
-          <Lbl label="Telefone"><input className="i" value={form.telefone} onChange={(e) => set("telefone", e.target.value)} /></Lbl>
-          <Lbl label="Data"><input type="date" className="i" value={form.data_viagem} onChange={(e) => set("data_viagem", e.target.value)} /></Lbl>
-          <Lbl label="Horário"><input type="time" className="i" value={form.horario_procedimento.slice(0, 5)} onChange={(e) => set("horario_procedimento", e.target.value)} /></Lbl>
-          <Lbl label="Município"><input className="i" value={form.municipio_destino} onChange={(e) => set("municipio_destino", e.target.value)} /></Lbl>
-          <Lbl label="Unidade"><input className="i" value={form.unidade_destino} onChange={(e) => set("unidade_destino", e.target.value)} /></Lbl>
-          <Lbl label="Procedimento"><input className="i" value={form.procedimento} onChange={(e) => set("procedimento", e.target.value)} /></Lbl>
-          <Lbl label="Status">
-            <select className="i" value={form.status} onChange={(e) => set("status", e.target.value as StatusAgendamento)}>
-              {STATUS_LIST.map((s) => <option key={s} value={s}>{s}</option>)}
-            </select>
-          </Lbl>
-          <Lbl label="Observações" full>
-            <textarea className="i min-h-20" value={form.observacoes ?? ""} onChange={(e) => set("observacoes", e.target.value)} />
-          </Lbl>
-        </div>
-        <footer className="px-6 py-4 border-t flex justify-end gap-2">
-          <button onClick={onClose} className="h-9 px-4 rounded-lg border text-sm">Cancelar</button>
-          <button onClick={save} disabled={saving} className="h-9 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold inline-flex items-center gap-2">
-            <Save className="h-4 w-4" />{saving ? "Salvando…" : "Salvar"}
-          </button>
-        </footer>
+        {children}
         <style>{`
           .i { width:100%; height:2.25rem; padding:0 0.625rem; border:1px solid var(--color-border); border-radius:0.375rem; font-size:0.875rem; background:var(--color-background); outline:none; }
           textarea.i { padding:0.5rem 0.625rem; height:auto; }
@@ -192,6 +274,17 @@ function EditDialog({ row, onClose }: { row: Agendamento; onClose: () => void })
         `}</style>
       </div>
     </div>
+  );
+}
+
+function DialogFooter({ saving, onSave, onClose }: { saving: boolean; onSave: () => void; onClose: () => void }) {
+  return (
+    <footer className="px-6 py-4 border-t flex justify-end gap-2">
+      <button onClick={onClose} className="h-9 px-4 rounded-lg border text-sm">Cancelar</button>
+      <button onClick={onSave} disabled={saving} className="h-9 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold inline-flex items-center gap-2">
+        <Save className="h-4 w-4" />{saving ? "Salvando…" : "Salvar"}
+      </button>
+    </footer>
   );
 }
 
