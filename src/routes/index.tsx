@@ -1,8 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { listarAgendamentos } from "@/lib/agendamentos";
+import { getAcompanhantes, listarAgendamentos } from "@/lib/agendamentos";
 import { PageHeader } from "@/components/AppShell";
-import { Users, MapPin, Building2, CheckCircle2, XCircle, AlertCircle } from "lucide-react";
+import { Users, MapPin, Building2, CheckCircle2, XCircle, AlertCircle, CalendarPlus, ClipboardList, Truck, UsersRound } from "lucide-react";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -21,10 +21,14 @@ function Dashboard() {
     queryFn: listarAgendamentos,
   });
 
-  const hoje = rows.filter((r) => r.data_viagem === today);
-  const totalHoje = hoje.length;
+  const hoje = rows.filter((r) => r.data_viagem === today && r.status !== "Cancelado");
+  const totalPacientes = hoje.length;
+  const comTransporte = hoje.filter((r) => !!r.veiculo || !!r.veiculo_placa || !!r.motorista_nome).length;
+  const totalAcompanhantes = hoje.reduce((sum, r) => sum + getAcompanhantes(r).length, 0);
+  const totalPassageiros = totalPacientes + totalAcompanhantes;
+
   const confirmados = hoje.filter((r) => r.status === "Confirmado").length;
-  const cancelados = hoje.filter((r) => r.status === "Cancelado").length;
+  const cancelados = rows.filter((r) => r.data_viagem === today && r.status === "Cancelado").length;
   const faltosos = hoje.filter((r) => r.status === "Faltou").length;
 
   const porMunicipio = agrupar(hoje, (r) => r.municipio_destino);
@@ -32,17 +36,42 @@ function Dashboard() {
 
   return (
     <>
-      <PageHeader title="Dashboard" description={`Resumo de hoje — ${formatBR(today)}`} />
+      <PageHeader
+        title="Dashboard"
+        description={`Resumo de hoje — ${formatBR(today)}`}
+        actions={
+          <div className="flex gap-2">
+            <Link to="/novo" className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90">
+              <CalendarPlus className="h-4 w-4" /> Novo Agendamento
+            </Link>
+            <Link to="/agenda" className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border text-sm font-semibold hover:bg-muted">
+              <ClipboardList className="h-4 w-4" /> Agenda
+            </Link>
+          </div>
+        }
+      />
       <div className="p-8 space-y-8">
         {isLoading ? (
           <p className="text-sm text-muted-foreground">Carregando…</p>
         ) : (
           <>
-            <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <Stat icon={Users} label="Pacientes hoje" value={totalHoje} tone="primary" />
-              <Stat icon={CheckCircle2} label="Confirmados" value={confirmados} tone="success" />
-              <Stat icon={AlertCircle} label="Faltosos" value={faltosos} tone="warning" />
-              <Stat icon={XCircle} label="Cancelados" value={cancelados} tone="destructive" />
+            <section>
+              <h2 className="text-xs uppercase tracking-wide text-muted-foreground font-semibold mb-3">Passageiros do dia</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <Stat icon={Users} label="Pacientes agendados" value={totalPacientes} tone="primary" />
+                <Stat icon={Truck} label="Com transporte registrado" value={comTransporte} tone="info" />
+                <Stat icon={UsersRound} label="Acompanhantes" value={totalAcompanhantes} tone="success" />
+                <Stat icon={Users} label="Total de passageiros" value={totalPassageiros} tone="primary" highlight />
+              </div>
+            </section>
+
+            <section>
+              <h2 className="text-xs uppercase tracking-wide text-muted-foreground font-semibold mb-3">Status do dia</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <Stat icon={CheckCircle2} label="Confirmados" value={confirmados} tone="success" />
+                <Stat icon={AlertCircle} label="Faltosos" value={faltosos} tone="warning" />
+                <Stat icon={XCircle} label="Cancelados" value={cancelados} tone="destructive" />
+              </div>
             </section>
 
             <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -62,18 +91,20 @@ function agrupar<T>(rows: T[], key: (r: T) => string) {
   return [...m.entries()].sort((a, b) => b[1] - a[1]);
 }
 
-function Stat({ icon: Icon, label, value, tone }: {
+function Stat({ icon: Icon, label, value, tone, highlight }: {
   icon: React.ComponentType<{ className?: string }>; label: string; value: number;
-  tone: "primary" | "success" | "warning" | "destructive";
+  tone: "primary" | "success" | "warning" | "destructive" | "info";
+  highlight?: boolean;
 }) {
   const tones = {
     primary: "bg-primary-soft text-primary",
     success: "bg-success/10 text-success",
     warning: "bg-warning/15 text-warning-foreground",
     destructive: "bg-destructive/10 text-destructive",
+    info: "bg-info/10 text-info",
   } as const;
   return (
-    <div className="rounded-xl border bg-card p-5 shadow-sm">
+    <div className={`rounded-xl border bg-card p-5 shadow-sm ${highlight ? "ring-2 ring-primary/30" : ""}`}>
       <div className="flex items-start justify-between">
         <div>
           <p className="text-xs uppercase tracking-wide text-muted-foreground font-medium">{label}</p>

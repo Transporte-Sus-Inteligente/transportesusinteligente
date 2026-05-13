@@ -1,28 +1,61 @@
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import type { Agendamento } from "./agendamentos";
+import { getAcompanhantes, type Agendamento } from "./agendamentos";
+
+export function formatarDataBR(iso: string) {
+  const [y, m, d] = iso.split("-");
+  return `${d}/${m}/${y}`;
+}
+
+function acompString(r: Agendamento) {
+  const list = getAcompanhantes(r);
+  if (list.length === 0) return "";
+  return list.map((a, i) => `${i + 1}) ${a.nome}${a.vinculo ? ` (${a.vinculo})` : ""}${a.cpf ? ` CPF ${a.cpf}` : ""}`).join(" | ");
+}
 
 export function exportarExcel(rows: Agendamento[], nome = "agendamentos") {
-  const data = rows.map((r) => ({
-    ID: r.id,
-    Paciente: r.nome_paciente,
-    CNS: r.cns,
-    CPF: r.cpf,
-    Telefone: r.telefone,
-    Data: r.data_viagem,
-    Horário: r.horario_procedimento,
-    "Município destino": r.municipio_destino,
-    "Unidade destino": r.unidade_destino,
-    Procedimento: r.procedimento,
-    "Unidade solicitante": r.unidade_solicitante,
-    Acompanhante: r.necessita_acompanhante ? "Sim" : "Não",
-    "Nome acompanhante": r.nome_acompanhante ?? "",
-    Observações: r.observacoes ?? "",
-    Status: r.status,
-    "Criado por": r.criado_por ?? "",
-    "Criado em": new Date(r.created_at).toLocaleString("pt-BR"),
-  }));
+  const data = rows.map((r) => {
+    const acomp = getAcompanhantes(r);
+    return {
+      "Data viagem": formatarDataBR(r.data_viagem),
+      "Horário": r.horario_procedimento.slice(0, 5),
+      "Município destino": r.municipio_destino,
+      "Unidade SUS destino": r.unidade_destino,
+      "Paciente": r.nome_paciente,
+      "CPF": r.cpf,
+      "Idade": r.idade ?? "",
+      "Data nascimento": r.data_nascimento ? formatarDataBR(r.data_nascimento) : "",
+      "CEP": r.cep ?? "",
+      "CNS": r.cns ?? "",
+      "Raça/Cor": r.raca_cor ?? "",
+      "Telefone": r.telefone,
+      "Procedimento": r.procedimento,
+      "Unidade solicitante": r.unidade_solicitante,
+      "Horário saída": r.horario_saida ? r.horario_saida.slice(0, 5) : "",
+      "Local saída": r.local_saida ?? "",
+      "Acompanhantes": acompString(r),
+      "Nº acompanhantes": acomp.length,
+      "Veículo": r.veiculo ?? "",
+      "Placa": r.veiculo_placa ?? "",
+      "Motorista": r.motorista_nome ?? "",
+      "Tel. motorista": r.motorista_telefone ?? "",
+      "Observação viagem": r.observacao_viagem ?? "",
+      "Observações": r.observacoes ?? "",
+      "Status": r.status,
+    };
+  });
+
+  const totalPacientes = rows.length;
+  const totalAcomp = rows.reduce((s, r) => s + getAcompanhantes(r).length, 0);
+  data.push({} as never);
+  data.push({
+    "Data viagem": "TOTAIS",
+    "Paciente": `${totalPacientes} pacientes`,
+    "Nº acompanhantes": totalAcomp,
+    "Status": `${totalPacientes + totalAcomp} passageiros`,
+  } as never);
+
   const ws = XLSX.utils.json_to_sheet(data);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "Agendamentos");
@@ -36,7 +69,14 @@ export function gerarRelatorioPDF(rows: Agendamento[], dataRef: string) {
   doc.setFontSize(11);
   doc.text(`Relatório de Transporte de Pacientes — ${formatarDataBR(dataRef)}`, 14, 22);
 
-  // Agrupar por município > unidade
+  const totalPacientes = rows.length;
+  const totalAcomp = rows.reduce((s, r) => s + getAcompanhantes(r).length, 0);
+  doc.setFontSize(9);
+  doc.text(
+    `Pacientes: ${totalPacientes}  ·  Acompanhantes: ${totalAcomp}  ·  Total de passageiros: ${totalPacientes + totalAcomp}`,
+    14, 28,
+  );
+
   const grupos = new Map<string, Map<string, Agendamento[]>>();
   for (const r of rows) {
     if (!grupos.has(r.municipio_destino)) grupos.set(r.municipio_destino, new Map());
@@ -45,41 +85,44 @@ export function gerarRelatorioPDF(rows: Agendamento[], dataRef: string) {
     m.get(r.unidade_destino)!.push(r);
   }
 
-  let y = 30;
+  let y = 34;
   for (const [mun, unidades] of grupos) {
-    doc.setFontSize(12);
+    doc.setFontSize(11);
     doc.setTextColor(40, 80, 130);
     doc.text(`Município: ${mun}`, 14, y);
     y += 5;
     for (const [unidade, lista] of unidades) {
-      doc.setFontSize(10);
+      doc.setFontSize(9);
       doc.setTextColor(20);
       doc.text(`Unidade: ${unidade}`, 18, y);
       y += 2;
       autoTable(doc, {
         startY: y,
-        head: [["Horário", "Paciente", "CNS", "Procedimento", "Acomp.", "Status"]],
+        styles: { fontSize: 7, cellPadding: 1.5 },
+        headStyles: { fillColor: [40, 80, 130] },
+        head: [["Hora", "Paciente", "CPF", "Idade", "CEP", "CNS", "Raça/Cor", "Procedimento", "Acomp.", "Veículo / Motorista"]],
         body: lista.map((r) => [
           r.horario_procedimento.slice(0, 5),
           r.nome_paciente,
-          r.cns,
+          r.cpf,
+          r.idade ?? "",
+          r.cep ?? "",
+          r.cns ?? "",
+          r.raca_cor ?? "",
           r.procedimento,
-          r.necessita_acompanhante ? `Sim — ${r.nome_acompanhante ?? ""}` : "Não",
-          r.status,
+          acompString(r) || "—",
+          [r.veiculo, r.veiculo_placa, r.motorista_nome].filter(Boolean).join(" · ") || "—",
         ]),
-        styles: { fontSize: 9 },
-        headStyles: { fillColor: [60, 110, 170] },
-        margin: { left: 18, right: 14 },
       });
-      // @ts-expect-error lastAutoTable
+      // @ts-expect-error lastAutoTable is added by autotable plugin
       y = (doc.lastAutoTable?.finalY ?? y) + 6;
-      if (y > 180) { doc.addPage(); y = 20; }
+      if (y > 190) { doc.addPage(); y = 15; }
     }
   }
-  doc.save(`relatorio-transporte-${dataRef}.pdf`);
-}
 
-export function formatarDataBR(iso: string) {
-  const [y, m, d] = iso.split("-");
-  return `${d}/${m}/${y}`;
+  doc.setFontSize(8);
+  doc.setTextColor(100);
+  doc.text(`Emitido em ${new Date().toLocaleString("pt-BR")}`, 14, 200);
+
+  doc.save(`relatorio-transporte-${dataRef}.pdf`);
 }

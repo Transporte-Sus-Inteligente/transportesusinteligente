@@ -6,9 +6,47 @@ export type AgendamentoInsert = Database["public"]["Tables"]["agendamentos"]["In
 export type AgendamentoUpdate = Database["public"]["Tables"]["agendamentos"]["Update"];
 export type StatusAgendamento = Database["public"]["Enums"]["agendamento_status"];
 
+export type Acompanhante = {
+  nome: string;
+  cpf?: string;
+  telefone?: string;
+  vinculo?: string;
+  observacao?: string;
+};
+
+export type ContatoEmergencia = {
+  nome: string;
+  telefone: string;
+  vinculo?: string;
+};
+
 export const STATUS_LIST: StatusAgendamento[] = [
   "Agendado", "Confirmado", "Realizado", "Faltou", "Cancelado",
 ];
+
+export const RACA_COR_LIST = ["BRANCA", "PRETA", "PARDA", "AMARELA", "CAUCASIANO"] as const;
+export type RacaCor = typeof RACA_COR_LIST[number];
+
+export function calcularIdade(dataNasc?: string | null): number | null {
+  if (!dataNasc) return null;
+  const nasc = new Date(dataNasc);
+  if (isNaN(nasc.getTime())) return null;
+  const hoje = new Date();
+  let idade = hoje.getFullYear() - nasc.getFullYear();
+  const m = hoje.getMonth() - nasc.getMonth();
+  if (m < 0 || (m === 0 && hoje.getDate() < nasc.getDate())) idade--;
+  return idade >= 0 ? idade : null;
+}
+
+export function getAcompanhantes(r: Pick<Agendamento, "acompanhantes">): Acompanhante[] {
+  const arr = (r.acompanhantes as unknown) as Acompanhante[] | null;
+  return Array.isArray(arr) ? arr.filter((a) => a && a.nome) : [];
+}
+
+export function getContatoEmergencia(r: Pick<Agendamento, "contato_emergencia">): ContatoEmergencia | null {
+  const c = r.contato_emergencia as unknown as ContatoEmergencia | null;
+  return c && c.nome ? c : null;
+}
 
 export function getUsuario(): string {
   if (typeof window === "undefined") return "Sistema";
@@ -31,18 +69,25 @@ export async function listarAgendamentos() {
 
 export async function criarAgendamento(input: AgendamentoInsert) {
   const usuario = getUsuario();
-  const payload = { ...input, criado_por: usuario, atualizado_por: usuario };
+  const idade = calcularIdade(input.data_nascimento);
+  const payload = {
+    ...input,
+    idade: idade ?? input.idade ?? null,
+    criado_por: usuario,
+    atualizado_por: usuario,
+  };
 
-  // checa duplicidade
+  // dedup por CPF + data + unidade + horário
   const { data: dup } = await supabase
     .from("agendamentos")
-    .select("id, cns, cpf")
+    .select("id")
+    .eq("cpf", payload.cpf!)
     .eq("data_viagem", payload.data_viagem!)
     .eq("unidade_destino", payload.unidade_destino!)
     .eq("horario_procedimento", payload.horario_procedimento!)
     .neq("status", "Cancelado");
-  if (dup?.some((d) => d.cns === payload.cns || d.cpf === payload.cpf)) {
-    throw new Error("Já existe um agendamento ativo para este paciente nesse horário/unidade.");
+  if (dup && dup.length > 0) {
+    throw new Error("Já existe um agendamento ativo para este CPF nesse horário/unidade.");
   }
 
   const { data, error } = await supabase
@@ -67,9 +112,14 @@ export async function atualizarAgendamento(id: string, patch: AgendamentoUpdate)
   const { data: anterior } = await supabase
     .from("agendamentos").select("*").eq("id", id).single();
 
+  const finalPatch: AgendamentoUpdate = { ...patch, atualizado_por: usuario };
+  if (patch.data_nascimento !== undefined) {
+    finalPatch.idade = calcularIdade(patch.data_nascimento);
+  }
+
   const { data, error } = await supabase
     .from("agendamentos")
-    .update({ ...patch, atualizado_por: usuario })
+    .update(finalPatch)
     .eq("id", id)
     .select()
     .single();
