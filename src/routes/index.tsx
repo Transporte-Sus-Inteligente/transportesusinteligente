@@ -1,7 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { getAcompanhantes, listarAgendamentos } from "@/lib/agendamentos";
 import { PageHeader } from "@/components/AppShell";
+import { DateRangeFilter, formatRangeBR } from "@/components/DateRangeFilter";
 import { Users, MapPin, Building2, CheckCircle2, XCircle, AlertCircle, CalendarPlus, ClipboardList, Truck, UsersRound } from "lucide-react";
 
 export const Route = createFileRoute("/")({
