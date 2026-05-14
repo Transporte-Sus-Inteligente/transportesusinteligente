@@ -58,7 +58,7 @@ function AgendaDiaria() {
       <div className="p-8 space-y-6">
         {filtrados.length === 0 && (
           <div className="rounded-xl border bg-card p-10 text-center text-sm text-muted-foreground">
-            Nenhum agendamento para esta data.
+            Nenhum agendamento neste período.
           </div>
         )}
 
