@@ -18,33 +18,38 @@ export const Route = createFileRoute("/")({
 
 function Dashboard() {
   const today = new Date().toISOString().slice(0, 10);
+  const [inicio, setInicio] = useState(today);
+  const [fim, setFim] = useState(today);
   const { data: rows = [], isLoading } = useQuery({
     queryKey: ["agendamentos"],
     queryFn: listarAgendamentos,
   });
 
-  const hoje = rows.filter((r) => r.data_viagem === today && r.status !== "Cancelado");
-  const totalPacientes = hoje.length;
-  const comTransporte = hoje.filter((r) => !!r.veiculo || !!r.veiculo_placa || !!r.motorista_nome).length;
-  const totalAcompanhantes = hoje.reduce((sum, r) => sum + getAcompanhantes(r).length, 0);
+  const noPeriodo = rows.filter((r) => r.data_viagem >= inicio && r.data_viagem <= fim);
+  const ativos = noPeriodo.filter((r) => r.status !== "Cancelado");
+  const totalPacientes = ativos.length;
+  const comTransporte = ativos.filter((r) => !!r.veiculo || !!r.veiculo_placa || !!r.motorista_nome).length;
+  const totalAcompanhantes = ativos.reduce((sum, r) => sum + getAcompanhantes(r).length, 0);
   const totalPassageiros = totalPacientes + totalAcompanhantes;
 
-  const confirmados = hoje.filter((r) => r.status === "Confirmado").length;
-  const cancelados = rows.filter((r) => r.data_viagem === today && r.status === "Cancelado").length;
-  const faltosos = hoje.filter((r) => r.status === "Faltou").length;
+  const confirmados = ativos.filter((r) => r.status === "Confirmado").length;
+  const cancelados = noPeriodo.filter((r) => r.status === "Cancelado").length;
+  const faltosos = ativos.filter((r) => r.status === "Faltou").length;
 
-  const porMunicipio = agrupar(hoje, (r) => r.municipio_destino);
-  const porUnidade = agrupar(hoje, (r) => r.unidade_destino);
+  const porMunicipio = agrupar(ativos, (r) => r.municipio_destino);
+  const porUnidade = agrupar(ativos, (r) => r.unidade_destino);
+  const isHoje = inicio === today && fim === today;
 
   return (
     <>
       <PageHeader
         title="Dashboard"
-        description={`Resumo de hoje — ${formatBR(today)}`}
+        description={isHoje ? `Resumo de hoje — ${formatRangeBR(inicio, fim)}` : `Período: ${formatRangeBR(inicio, fim)}`}
         actions={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2 items-center">
+            <DateRangeFilter inicio={inicio} fim={fim} onChange={(i, f) => { setInicio(i); setFim(f); }} />
             <Link to="/novo" className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90">
-              <CalendarPlus className="h-4 w-4" /> Novo Agendamento
+              <CalendarPlus className="h-4 w-4" /> Novo
             </Link>
             <Link to="/agenda" className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border text-sm font-semibold hover:bg-muted">
               <ClipboardList className="h-4 w-4" /> Agenda
