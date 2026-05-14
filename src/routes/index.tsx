@@ -1,7 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { getAcompanhantes, listarAgendamentos } from "@/lib/agendamentos";
 import { PageHeader } from "@/components/AppShell";
+import { DateRangeFilter, formatRangeBR } from "@/components/DateRangeFilter";
 import { Users, MapPin, Building2, CheckCircle2, XCircle, AlertCircle, CalendarPlus, ClipboardList, Truck, UsersRound } from "lucide-react";
 
 export const Route = createFileRoute("/")({
@@ -16,33 +18,38 @@ export const Route = createFileRoute("/")({
 
 function Dashboard() {
   const today = new Date().toISOString().slice(0, 10);
+  const [inicio, setInicio] = useState(today);
+  const [fim, setFim] = useState(today);
   const { data: rows = [], isLoading } = useQuery({
     queryKey: ["agendamentos"],
     queryFn: listarAgendamentos,
   });
 
-  const hoje = rows.filter((r) => r.data_viagem === today && r.status !== "Cancelado");
-  const totalPacientes = hoje.length;
-  const comTransporte = hoje.filter((r) => !!r.veiculo || !!r.veiculo_placa || !!r.motorista_nome).length;
-  const totalAcompanhantes = hoje.reduce((sum, r) => sum + getAcompanhantes(r).length, 0);
+  const noPeriodo = rows.filter((r) => r.data_viagem >= inicio && r.data_viagem <= fim);
+  const ativos = noPeriodo.filter((r) => r.status !== "Cancelado");
+  const totalPacientes = ativos.length;
+  const comTransporte = ativos.filter((r) => !!r.veiculo || !!r.veiculo_placa || !!r.motorista_nome).length;
+  const totalAcompanhantes = ativos.reduce((sum, r) => sum + getAcompanhantes(r).length, 0);
   const totalPassageiros = totalPacientes + totalAcompanhantes;
 
-  const confirmados = hoje.filter((r) => r.status === "Confirmado").length;
-  const cancelados = rows.filter((r) => r.data_viagem === today && r.status === "Cancelado").length;
-  const faltosos = hoje.filter((r) => r.status === "Faltou").length;
+  const confirmados = ativos.filter((r) => r.status === "Confirmado").length;
+  const cancelados = noPeriodo.filter((r) => r.status === "Cancelado").length;
+  const faltosos = ativos.filter((r) => r.status === "Faltou").length;
 
-  const porMunicipio = agrupar(hoje, (r) => r.municipio_destino);
-  const porUnidade = agrupar(hoje, (r) => r.unidade_destino);
+  const porMunicipio = agrupar(ativos, (r) => r.municipio_destino);
+  const porUnidade = agrupar(ativos, (r) => r.unidade_destino);
+  const isHoje = inicio === today && fim === today;
 
   return (
     <>
       <PageHeader
         title="Dashboard"
-        description={`Resumo de hoje — ${formatBR(today)}`}
+        description={isHoje ? `Resumo de hoje — ${formatRangeBR(inicio, fim)}` : `Período: ${formatRangeBR(inicio, fim)}`}
         actions={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2 items-center">
+            <DateRangeFilter inicio={inicio} fim={fim} onChange={(i, f) => { setInicio(i); setFim(f); }} />
             <Link to="/novo" className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90">
-              <CalendarPlus className="h-4 w-4" /> Novo Agendamento
+              <CalendarPlus className="h-4 w-4" /> Novo
             </Link>
             <Link to="/agenda" className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border text-sm font-semibold hover:bg-muted">
               <ClipboardList className="h-4 w-4" /> Agenda
@@ -56,7 +63,7 @@ function Dashboard() {
         ) : (
           <>
             <section>
-              <h2 className="text-xs uppercase tracking-wide text-muted-foreground font-semibold mb-3">Passageiros do dia</h2>
+              <h2 className="text-xs uppercase tracking-wide text-muted-foreground font-semibold mb-3">Passageiros no período</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <Stat icon={Users} label="Pacientes agendados" value={totalPacientes} tone="primary" />
                 <Stat icon={Truck} label="Com transporte registrado" value={comTransporte} tone="info" />
@@ -66,7 +73,7 @@ function Dashboard() {
             </section>
 
             <section>
-              <h2 className="text-xs uppercase tracking-wide text-muted-foreground font-semibold mb-3">Status do dia</h2>
+              <h2 className="text-xs uppercase tracking-wide text-muted-foreground font-semibold mb-3">Status</h2>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <Stat icon={CheckCircle2} label="Confirmados" value={confirmados} tone="success" />
                 <Stat icon={AlertCircle} label="Faltosos" value={faltosos} tone="warning" />
