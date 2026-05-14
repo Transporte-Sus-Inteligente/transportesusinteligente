@@ -62,7 +62,9 @@ export function exportarExcel(rows: Agendamento[], nome = "agendamentos") {
   XLSX.writeFile(wb, `${nome}-${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
 
-export function gerarRelatorioPDF(rows: Agendamento[], dataRef: string) {
+export function gerarRelatorioPDF(rows: Agendamento[], inicio: string, fim?: string) {
+  const dataRef = inicio;
+  const periodoLabel = !fim || fim === inicio ? formatarDataBR(inicio) : `${formatarDataBR(inicio)} a ${formatarDataBR(fim)}`;
   const doc = new jsPDF({ orientation: "landscape" });
   doc.setFontSize(14);
   doc.text("Secretaria Municipal de Saúde · Barra do Piraí", 14, 15);
