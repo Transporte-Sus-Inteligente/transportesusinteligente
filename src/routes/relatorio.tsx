@@ -18,12 +18,15 @@ export const Route = createFileRoute("/relatorio")({
 });
 
 function Relatorio() {
-  const [data, setData] = useState(new Date().toISOString().slice(0, 10));
+  const hoje = new Date().toISOString().slice(0, 10);
+  const [inicio, setInicio] = useState(hoje);
+  const [fim, setFim] = useState(hoje);
   const { data: rows = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
 
   const filtrados = rows
-    .filter((r) => r.data_viagem === data && r.status !== "Cancelado")
+    .filter((r) => r.data_viagem >= inicio && r.data_viagem <= fim && r.status !== "Cancelado")
     .sort((a, b) =>
+      a.data_viagem.localeCompare(b.data_viagem) ||
       a.municipio_destino.localeCompare(b.municipio_destino) ||
       a.unidade_destino.localeCompare(b.unidade_destino) ||
       a.horario_procedimento.localeCompare(b.horario_procedimento)
@@ -33,27 +36,32 @@ function Relatorio() {
   const totalAcomp = filtrados.reduce((s, r) => s + getAcompanhantes(r).length, 0);
   const totalPassageiros = totalPacientes + totalAcomp;
 
-  const grupos = new Map<string, Map<string, typeof filtrados>>();
+  // Agrupa por data > município > unidade
+  const grupos = new Map<string, Map<string, Map<string, typeof filtrados>>>();
   for (const r of filtrados) {
-    if (!grupos.has(r.municipio_destino)) grupos.set(r.municipio_destino, new Map());
-    const m = grupos.get(r.municipio_destino)!;
+    if (!grupos.has(r.data_viagem)) grupos.set(r.data_viagem, new Map());
+    const dia = grupos.get(r.data_viagem)!;
+    if (!dia.has(r.municipio_destino)) dia.set(r.municipio_destino, new Map());
+    const m = dia.get(r.municipio_destino)!;
     if (!m.has(r.unidade_destino)) m.set(r.unidade_destino, []);
     m.get(r.unidade_destino)!.push(r);
   }
+
+  const periodoLabel = formatRangeBR(inicio, fim);
+  const fileTag = inicio === fim ? inicio : `${inicio}_a_${fim}`;
 
   return (
     <>
       <PageHeader
         title="Relatório de Transporte"
-        description="Página otimizada para impressão e exportação."
+        description="Visualize por dia ou período. Imprima ou exporte."
         actions={
-          <div className="flex gap-2">
-            <input type="date" value={data} onChange={(e) => setData(e.target.value)}
-              className="h-10 rounded-lg border bg-card px-3 text-sm" />
-            <button onClick={() => exportarExcel(filtrados, `relatorio-${data}`)} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-success text-success-foreground text-sm font-semibold hover:opacity-90">
+          <div className="flex flex-wrap gap-2">
+            <DateRangeFilter inicio={inicio} fim={fim} onChange={(i, f) => { setInicio(i); setFim(f); }} />
+            <button onClick={() => exportarExcel(filtrados, `relatorio-${fileTag}`)} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-success text-success-foreground text-sm font-semibold hover:opacity-90">
               <Download className="h-4 w-4" /> Excel
             </button>
-            <button onClick={() => gerarRelatorioPDF(filtrados, data)} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border text-sm font-semibold hover:bg-muted">
+            <button onClick={() => gerarRelatorioPDF(filtrados, inicio, fim)} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border text-sm font-semibold hover:bg-muted">
               <FileDown className="h-4 w-4" /> PDF
             </button>
             <button onClick={() => window.print()} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90">
@@ -68,7 +76,7 @@ function Relatorio() {
           <header className="border-b pb-4 mb-6">
             <p className="text-xs uppercase tracking-widest text-muted-foreground">Secretaria Municipal de Saúde · Barra do Piraí</p>
             <h1 className="text-2xl font-bold mt-1">Relatório de Transporte de Pacientes</h1>
-            <p className="text-sm text-muted-foreground mt-1">Data: <strong>{formatarDataBR(data)}</strong></p>
+            <p className="text-sm text-muted-foreground mt-1">Período: <strong>{periodoLabel}</strong></p>
             <div className="grid grid-cols-3 gap-4 mt-4 text-center text-sm">
               <div className="rounded border p-2"><div className="text-xs text-muted-foreground">Pacientes</div><div className="font-bold text-lg">{totalPacientes}</div></div>
               <div className="rounded border p-2"><div className="text-xs text-muted-foreground">Acompanhantes</div><div className="font-bold text-lg">{totalAcomp}</div></div>
@@ -77,7 +85,7 @@ function Relatorio() {
           </header>
 
           {filtrados.length === 0 && (
-            <p className="text-center text-muted-foreground py-12">Nenhum paciente programado nesta data.</p>
+            <p className="text-center text-muted-foreground py-12">Nenhum paciente programado neste período.</p>
           )}
 
           {[...grupos.entries()].map(([mun, unidades]) => (
