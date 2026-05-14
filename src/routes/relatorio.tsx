@@ -4,6 +4,7 @@ import { useState } from "react";
 import { getAcompanhantes, listarAgendamentos } from "@/lib/agendamentos";
 import { gerarRelatorioPDF, formatarDataBR, exportarExcel } from "@/lib/exporters";
 import { PageHeader } from "@/components/AppShell";
+import { DateRangeFilter, formatRangeBR } from "@/components/DateRangeFilter";
 import { Printer, FileDown, Download } from "lucide-react";
 
 export const Route = createFileRoute("/relatorio")({
