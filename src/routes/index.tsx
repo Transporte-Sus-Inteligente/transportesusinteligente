@@ -63,7 +63,7 @@ function Dashboard() {
         ) : (
           <>
             <section>
-              <h2 className="text-xs uppercase tracking-wide text-muted-foreground font-semibold mb-3">Passageiros do dia</h2>
+              <h2 className="text-xs uppercase tracking-wide text-muted-foreground font-semibold mb-3">Passageiros no período</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <Stat icon={Users} label="Pacientes agendados" value={totalPacientes} tone="primary" />
                 <Stat icon={Truck} label="Com transporte registrado" value={comTransporte} tone="info" />
@@ -73,7 +73,7 @@ function Dashboard() {
             </section>
 
             <section>
-              <h2 className="text-xs uppercase tracking-wide text-muted-foreground font-semibold mb-3">Status do dia</h2>
+              <h2 className="text-xs uppercase tracking-wide text-muted-foreground font-semibold mb-3">Status</h2>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <Stat icon={CheckCircle2} label="Confirmados" value={confirmados} tone="success" />
                 <Stat icon={AlertCircle} label="Faltosos" value={faltosos} tone="warning" />
