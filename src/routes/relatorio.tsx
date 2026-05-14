@@ -88,53 +88,58 @@ function Relatorio() {
             <p className="text-center text-muted-foreground py-12">Nenhum paciente programado neste período.</p>
           )}
 
-          {[...grupos.entries()].map(([mun, unidades]) => (
-            <section key={mun} className="mb-8">
-              <h2 className="text-base font-bold text-primary border-b border-primary/30 pb-1 mb-3">📍 Município: {mun}</h2>
-              {[...unidades.entries()].map(([unidade, lista]) => (
-                <div key={unidade} className="mb-4">
-                  <h3 className="text-sm font-semibold mb-2">Unidade SUS: {unidade}</h3>
-                  <table className="w-full text-xs border">
-                    <thead className="bg-muted/60">
-                      <tr>
-                        <th className="text-left px-2 py-1.5 border w-14">Hora</th>
-                        <th className="text-left px-2 py-1.5 border">Paciente</th>
-                        <th className="text-left px-2 py-1.5 border">CPF</th>
-                        <th className="text-left px-2 py-1.5 border w-12">Idade</th>
-                        <th className="text-left px-2 py-1.5 border w-20">CEP</th>
-                        <th className="text-left px-2 py-1.5 border">CNS</th>
-                        <th className="text-left px-2 py-1.5 border w-20">Raça/Cor</th>
-                        <th className="text-left px-2 py-1.5 border">Procedimento</th>
-                        <th className="text-left px-2 py-1.5 border">Acompanhantes</th>
-                        <th className="text-left px-2 py-1.5 border">Veículo / Motorista</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {lista.map((r) => {
-                        const acomp = getAcompanhantes(r);
-                        return (
-                          <tr key={r.id}>
-                            <td className="px-2 py-1.5 border font-mono">{r.horario_procedimento.slice(0, 5)}</td>
-                            <td className="px-2 py-1.5 border font-medium">{r.nome_paciente}</td>
-                            <td className="px-2 py-1.5 border">{r.cpf}</td>
-                            <td className="px-2 py-1.5 border tabular-nums">{r.idade ?? "—"}</td>
-                            <td className="px-2 py-1.5 border">{r.cep ?? "—"}</td>
-                            <td className="px-2 py-1.5 border">{r.cns ?? "—"}</td>
-                            <td className="px-2 py-1.5 border">{r.raca_cor ?? "—"}</td>
-                            <td className="px-2 py-1.5 border">{r.procedimento}</td>
-                            <td className="px-2 py-1.5 border">
-                              {acomp.length === 0 ? "—" : acomp.map((a, i) => (
-                                <div key={i}>{i + 1}. {a.nome}{a.vinculo ? ` (${a.vinculo})` : ""}</div>
-                              ))}
-                            </td>
-                            <td className="px-2 py-1.5 border">
-                              {[r.veiculo, r.veiculo_placa, r.motorista_nome].filter(Boolean).join(" · ") || "—"}
-                            </td>
+          {[...grupos.entries()].map(([dia, municipios]) => (
+            <section key={dia} className="mb-10">
+              <h2 className="text-base font-bold border-b border-foreground/30 pb-1 mb-3">📅 {formatarDataBR(dia)}</h2>
+              {[...municipios.entries()].map(([mun, unidades]) => (
+                <div key={mun} className="mb-6 ml-2">
+                  <h3 className="text-sm font-bold text-primary mb-2">📍 {mun}</h3>
+                  {[...unidades.entries()].map(([unidade, lista]) => (
+                    <div key={unidade} className="mb-4">
+                      <h4 className="text-sm font-semibold mb-2">Unidade SUS: {unidade}</h4>
+                      <table className="w-full text-xs border">
+                        <thead className="bg-muted/60">
+                          <tr>
+                            <th className="text-left px-2 py-1.5 border w-14">Hora</th>
+                            <th className="text-left px-2 py-1.5 border">Paciente</th>
+                            <th className="text-left px-2 py-1.5 border">CPF</th>
+                            <th className="text-left px-2 py-1.5 border w-12">Idade</th>
+                            <th className="text-left px-2 py-1.5 border w-20">CEP</th>
+                            <th className="text-left px-2 py-1.5 border">CNS</th>
+                            <th className="text-left px-2 py-1.5 border w-20">Raça/Cor</th>
+                            <th className="text-left px-2 py-1.5 border">Procedimento</th>
+                            <th className="text-left px-2 py-1.5 border">Acompanhantes</th>
+                            <th className="text-left px-2 py-1.5 border">Veículo / Motorista</th>
                           </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                        </thead>
+                        <tbody>
+                          {lista.map((r) => {
+                            const acomp = getAcompanhantes(r);
+                            return (
+                              <tr key={r.id}>
+                                <td className="px-2 py-1.5 border font-mono">{r.horario_procedimento.slice(0, 5)}</td>
+                                <td className="px-2 py-1.5 border font-medium">{r.nome_paciente}</td>
+                                <td className="px-2 py-1.5 border">{r.cpf}</td>
+                                <td className="px-2 py-1.5 border tabular-nums">{r.idade ?? "—"}</td>
+                                <td className="px-2 py-1.5 border">{r.cep ?? "—"}</td>
+                                <td className="px-2 py-1.5 border">{r.cns ?? "—"}</td>
+                                <td className="px-2 py-1.5 border">{r.raca_cor ?? "—"}</td>
+                                <td className="px-2 py-1.5 border">{r.procedimento}</td>
+                                <td className="px-2 py-1.5 border">
+                                  {acomp.length === 0 ? "—" : acomp.map((a, i) => (
+                                    <div key={i}>{i + 1}. {a.nome}{a.vinculo ? ` (${a.vinculo})` : ""}</div>
+                                  ))}
+                                </td>
+                                <td className="px-2 py-1.5 border">
+                                  {[r.veiculo, r.veiculo_placa, r.motorista_nome].filter(Boolean).join(" · ") || "—"}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  ))}
                 </div>
               ))}
             </section>
