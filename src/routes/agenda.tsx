@@ -62,58 +62,63 @@ function AgendaDiaria() {
           </div>
         )}
 
-        {[...grupos.entries()].map(([mun, unidades]) => (
-          <section key={mun} className="rounded-xl border bg-card overflow-hidden shadow-sm">
-            <header className="bg-primary/5 border-b px-5 py-3">
-              <h2 className="text-sm font-semibold text-primary">📍 {mun}</h2>
-            </header>
-            {[...unidades.entries()].map(([unidade, lista]) => (
-              <div key={unidade} className="border-b last:border-b-0">
-                <h3 className="px-5 py-2.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground bg-muted/40">
-                  {unidade}
-                </h3>
-                <table className="w-full text-sm">
-                  <thead className="text-xs uppercase text-muted-foreground">
-                    <tr>
-                      <th className="text-left px-5 py-2 w-20">Horário</th>
-                      <th className="text-left px-5 py-2">Paciente</th>
-                      <th className="text-left px-5 py-2 w-16">Idade</th>
-                      <th className="text-left px-5 py-2">Procedimento</th>
-                      <th className="text-left px-5 py-2 w-16">Acomp.</th>
-                      <th className="text-left px-5 py-2">Transporte</th>
-                      <th className="text-left px-5 py-2 w-32">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {lista.map((r) => {
-                      const acomp = getAcompanhantes(r);
-                      return (
-                        <tr key={r.id} className="border-t">
-                          <td className="px-5 py-3 font-mono">{r.horario_procedimento.slice(0, 5)}</td>
-                          <td className="px-5 py-3">
-                            <div className="font-medium">{r.nome_paciente}</div>
-                            <div className="text-xs text-muted-foreground">CPF {r.cpf} · {r.telefone}</div>
-                          </td>
-                          <td className="px-5 py-3 text-xs tabular-nums">{r.idade !== null ? r.idade : "—"}</td>
-                          <td className="px-5 py-3">{r.procedimento}</td>
-                          <td className="px-5 py-3 tabular-nums">{acomp.length}</td>
-                          <td className="px-5 py-3 text-xs">
-                            {r.veiculo || r.veiculo_placa || r.motorista_nome ? (
-                              <span className="inline-flex items-center gap-1 text-success">
-                                <Truck className="h-3.5 w-3.5" />
-                                {[r.veiculo_placa, r.motorista_nome].filter(Boolean).join(" · ") || "✓"}
-                              </span>
-                            ) : <span className="text-muted-foreground">—</span>}
-                          </td>
-                          <td className="px-5 py-3"><StatusBadge status={r.status} /></td>
+        {[...grupos.entries()].map(([dia, municipios]) => (
+          <div key={dia} className="space-y-3">
+            <h2 className="text-sm font-bold text-foreground">📅 {formatRangeBR(dia, dia)}</h2>
+            {[...municipios.entries()].map(([mun, unidades]) => (
+              <section key={mun} className="rounded-xl border bg-card overflow-hidden shadow-sm">
+                <header className="bg-primary/5 border-b px-5 py-3">
+                  <h3 className="text-sm font-semibold text-primary">📍 {mun}</h3>
+                </header>
+                {[...unidades.entries()].map(([unidade, lista]) => (
+                  <div key={unidade} className="border-b last:border-b-0">
+                    <h4 className="px-5 py-2.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground bg-muted/40">
+                      {unidade}
+                    </h4>
+                    <table className="w-full text-sm">
+                      <thead className="text-xs uppercase text-muted-foreground">
+                        <tr>
+                          <th className="text-left px-5 py-2 w-20">Horário</th>
+                          <th className="text-left px-5 py-2">Paciente</th>
+                          <th className="text-left px-5 py-2 w-16">Idade</th>
+                          <th className="text-left px-5 py-2">Procedimento</th>
+                          <th className="text-left px-5 py-2 w-16">Acomp.</th>
+                          <th className="text-left px-5 py-2">Transporte</th>
+                          <th className="text-left px-5 py-2 w-32">Status</th>
                         </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                      </thead>
+                      <tbody>
+                        {lista.map((r) => {
+                          const acomp = getAcompanhantes(r);
+                          return (
+                            <tr key={r.id} className="border-t">
+                              <td className="px-5 py-3 font-mono">{r.horario_procedimento.slice(0, 5)}</td>
+                              <td className="px-5 py-3">
+                                <div className="font-medium">{r.nome_paciente}</div>
+                                <div className="text-xs text-muted-foreground">CPF {r.cpf} · {r.telefone}</div>
+                              </td>
+                              <td className="px-5 py-3 text-xs tabular-nums">{r.idade !== null ? r.idade : "—"}</td>
+                              <td className="px-5 py-3">{r.procedimento}</td>
+                              <td className="px-5 py-3 tabular-nums">{acomp.length}</td>
+                              <td className="px-5 py-3 text-xs">
+                                {r.veiculo || r.veiculo_placa || r.motorista_nome ? (
+                                  <span className="inline-flex items-center gap-1 text-success">
+                                    <Truck className="h-3.5 w-3.5" />
+                                    {[r.veiculo_placa, r.motorista_nome].filter(Boolean).join(" · ") || "✓"}
+                                  </span>
+                                ) : <span className="text-muted-foreground">—</span>}
+                              </td>
+                              <td className="px-5 py-3"><StatusBadge status={r.status} /></td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                ))}
+              </section>
             ))}
-          </section>
+          </div>
         ))}
       </div>
     </>
