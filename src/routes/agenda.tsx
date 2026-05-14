@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/AppShell";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useState } from "react";
 import { Truck } from "lucide-react";
+import { DateRangeFilter, formatRangeBR } from "@/components/DateRangeFilter";
 
 export const Route = createFileRoute("/agenda")({
   head: () => ({
