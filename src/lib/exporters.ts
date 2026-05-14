@@ -69,7 +69,7 @@ export function gerarRelatorioPDF(rows: Agendamento[], inicio: string, fim?: str
   doc.setFontSize(14);
   doc.text("Secretaria Municipal de Saúde · Barra do Piraí", 14, 15);
   doc.setFontSize(11);
-  doc.text(`Relatório de Transporte de Pacientes — ${formatarDataBR(dataRef)}`, 14, 22);
+  doc.text(`Relatório de Transporte de Pacientes — ${periodoLabel}`, 14, 22);
 
   const totalPacientes = rows.length;
   const totalAcomp = rows.reduce((s, r) => s + getAcompanhantes(r).length, 0);
@@ -79,25 +79,33 @@ export function gerarRelatorioPDF(rows: Agendamento[], inicio: string, fim?: str
     14, 28,
   );
 
-  const grupos = new Map<string, Map<string, Agendamento[]>>();
+  // Agrupar por data > município > unidade
+  const grupos = new Map<string, Map<string, Map<string, Agendamento[]>>>();
   for (const r of rows) {
-    if (!grupos.has(r.municipio_destino)) grupos.set(r.municipio_destino, new Map());
-    const m = grupos.get(r.municipio_destino)!;
+    if (!grupos.has(r.data_viagem)) grupos.set(r.data_viagem, new Map());
+    const dia = grupos.get(r.data_viagem)!;
+    if (!dia.has(r.municipio_destino)) dia.set(r.municipio_destino, new Map());
+    const m = dia.get(r.municipio_destino)!;
     if (!m.has(r.unidade_destino)) m.set(r.unidade_destino, []);
     m.get(r.unidade_destino)!.push(r);
   }
 
   let y = 34;
-  for (const [mun, unidades] of grupos) {
-    doc.setFontSize(11);
-    doc.setTextColor(40, 80, 130);
-    doc.text(`Município: ${mun}`, 14, y);
+  for (const [dia, municipios] of grupos) {
+    doc.setFontSize(12);
+    doc.setTextColor(0);
+    doc.text(`Data: ${formatarDataBR(dia)}`, 14, y);
     y += 5;
-    for (const [unidade, lista] of unidades) {
-      doc.setFontSize(9);
-      doc.setTextColor(20);
-      doc.text(`Unidade: ${unidade}`, 18, y);
-      y += 2;
+    for (const [mun, unidades] of municipios) {
+      doc.setFontSize(11);
+      doc.setTextColor(40, 80, 130);
+      doc.text(`Município: ${mun}`, 18, y);
+      y += 5;
+      for (const [unidade, lista] of unidades) {
+        doc.setFontSize(9);
+        doc.setTextColor(20);
+        doc.text(`Unidade: ${unidade}`, 22, y);
+        y += 2;
       autoTable(doc, {
         startY: y,
         styles: { fontSize: 7, cellPadding: 1.5 },
