@@ -127,6 +127,7 @@ export function gerarRelatorioPDF(rows: Agendamento[], inicio: string, fim?: str
       // @ts-expect-error lastAutoTable is added by autotable plugin
       y = (doc.lastAutoTable?.finalY ?? y) + 6;
       if (y > 190) { doc.addPage(); y = 15; }
+      }
     }
   }
 
@@ -134,5 +135,6 @@ export function gerarRelatorioPDF(rows: Agendamento[], inicio: string, fim?: str
   doc.setTextColor(100);
   doc.text(`Emitido em ${new Date().toLocaleString("pt-BR")}`, 14, 200);
 
-  doc.save(`relatorio-transporte-${dataRef}.pdf`);
+  const fileTag = !fim || fim === inicio ? dataRef : `${inicio}_a_${fim}`;
+  doc.save(`relatorio-transporte-${fileTag}.pdf`);
 }
