@@ -18,22 +18,29 @@ export const Route = createFileRoute("/agenda")({
 });
 
 function AgendaDiaria() {
-  const [data, setData] = useState(new Date().toISOString().slice(0, 10));
+  const hoje = new Date().toISOString().slice(0, 10);
+  const [inicio, setInicio] = useState(hoje);
+  const [fim, setFim] = useState(hoje);
   const { data: rows = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
 
   const filtrados = rows
-    .filter((r) => r.data_viagem === data)
-    .sort((a, b) => a.horario_procedimento.localeCompare(b.horario_procedimento));
+    .filter((r) => r.data_viagem >= inicio && r.data_viagem <= fim)
+    .sort((a, b) =>
+      a.data_viagem.localeCompare(b.data_viagem) ||
+      a.horario_procedimento.localeCompare(b.horario_procedimento)
+    );
 
   const totalPacientes = filtrados.filter((r) => r.status !== "Cancelado").length;
   const totalAcomp = filtrados
     .filter((r) => r.status !== "Cancelado")
     .reduce((s, r) => s + getAcompanhantes(r).length, 0);
 
-  const grupos = new Map<string, Map<string, typeof filtrados>>();
+  const grupos = new Map<string, Map<string, Map<string, typeof filtrados>>>();
   for (const r of filtrados) {
-    if (!grupos.has(r.municipio_destino)) grupos.set(r.municipio_destino, new Map());
-    const m = grupos.get(r.municipio_destino)!;
+    if (!grupos.has(r.data_viagem)) grupos.set(r.data_viagem, new Map());
+    const dia = grupos.get(r.data_viagem)!;
+    if (!dia.has(r.municipio_destino)) dia.set(r.municipio_destino, new Map());
+    const m = dia.get(r.municipio_destino)!;
     if (!m.has(r.unidade_destino)) m.set(r.unidade_destino, []);
     m.get(r.unidade_destino)!.push(r);
   }
@@ -41,13 +48,13 @@ function AgendaDiaria() {
   return (
     <>
       <PageHeader
-        title="Agenda Diária"
-        description={`${totalPacientes} pacientes · ${totalAcomp} acompanhantes · ${totalPacientes + totalAcomp} passageiros`}
+        title="Agenda"
+        description={`${formatRangeBR(inicio, fim)} · ${totalPacientes} pacientes · ${totalAcomp} acompanhantes · ${totalPacientes + totalAcomp} passageiros`}
         actions={
-          <input type="date" value={data} onChange={(e) => setData(e.target.value)}
-            className="h-10 rounded-lg border bg-card px-3 text-sm" />
+          <DateRangeFilter inicio={inicio} fim={fim} onChange={(i, f) => { setInicio(i); setFim(f); }} />
         }
       />
+
       <div className="p-8 space-y-6">
         {filtrados.length === 0 && (
           <div className="rounded-xl border bg-card p-10 text-center text-sm text-muted-foreground">
