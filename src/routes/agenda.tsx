@@ -11,7 +11,7 @@ export const Route = createFileRoute("/agenda")({
   head: () => ({
     meta: [
       { title: "Agenda Diária — Transporte de Pacientes" },
-      { name: "description", content: "Lista diária agrupada por município, unidade e horário." },
+      { name: "description", content: "Agenda de transporte agrupada por data, município e unidade de destino." },
     ],
   }),
   component: AgendaDiaria,
