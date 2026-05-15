@@ -25,7 +25,7 @@ const empty: AgendamentoInsert = {
   horario_procedimento: "08:00",
   horario_saida: "06:00", local_saida: "",
   municipio_destino: "", unidade_destino: "", procedimento: "",
-  unidade_solicitante: "", necessita_acompanhante: false,
+  unidade_solicitante: "Não informada", necessita_acompanhante: false,
   nome_acompanhante: "", observacoes: "", status: "Agendado",
   acompanhantes: [],
   contato_emergencia: { nome: "", telefone: "", vinculo: "" },
@@ -142,9 +142,6 @@ function NovoAgendamento() {
           </Field>
           <Field label="Procedimento" required>
             <input className="input" required value={form.procedimento} onChange={(e) => set("procedimento", e.target.value)} />
-          </Field>
-          <Field label="Unidade solicitante" required>
-            <input className="input" required value={form.unidade_solicitante} onChange={(e) => set("unidade_solicitante", e.target.value)} />
           </Field>
           <Field label="Horário de saída do transporte" required>
             <input type="time" className="input" required value={form.horario_saida ?? ""} onChange={(e) => set("horario_saida", e.target.value)} />
