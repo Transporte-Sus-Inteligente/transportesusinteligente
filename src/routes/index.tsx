@@ -55,7 +55,6 @@ function Dashboard() {
   const porMunicipio = useMemo(() => agrupar(ativos, (r) => r.municipio_destino), [ativos]);
   const porUnidade = useMemo(() => agrupar(ativos, (r) => r.unidade_destino), [ativos]);
   const porProcedimento = useMemo(() => agrupar(ativos, (r) => r.procedimento), [ativos]);
-  const porSolicitante = useMemo(() => agrupar(ativos, (r) => r.unidade_solicitante), [ativos]);
   const porRaca = useMemo(() => agrupar(ativos, (r) => r.raca_cor || "Não informada"), [ativos]);
 
   const porIdade = useMemo(() => {
