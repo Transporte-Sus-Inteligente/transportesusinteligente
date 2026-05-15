@@ -18,29 +18,29 @@ export function exportarExcel(rows: Agendamento[], nome = "agendamentos") {
   const data = rows.map((r) => {
     const acomp = getAcompanhantes(r);
     return {
-      "Data viagem": formatarDataBR(r.data_viagem),
+      "Data da viagem": formatarDataBR(r.data_viagem),
       "Horário": r.horario_procedimento.slice(0, 5),
-      "Município destino": r.municipio_destino,
-      "Unidade SUS destino": r.unidade_destino,
+      "Município de destino": r.municipio_destino,
+      "Unidade SUS de destino": r.unidade_destino,
       "Paciente": r.nome_paciente,
       "CPF": r.cpf,
       "Idade": r.idade ?? "",
-      "Data nascimento": r.data_nascimento ? formatarDataBR(r.data_nascimento) : "",
+      "Data de nascimento": r.data_nascimento ? formatarDataBR(r.data_nascimento) : "",
       "CEP": r.cep ?? "",
       "CNS": r.cns ?? "",
       "Raça/Cor": r.raca_cor ?? "",
       "Telefone": r.telefone,
       "Procedimento": r.procedimento,
       "Unidade solicitante": r.unidade_solicitante,
-      "Horário saída": r.horario_saida ? r.horario_saida.slice(0, 5) : "",
-      "Local saída": r.local_saida ?? "",
+      "Horário de saída": r.horario_saida ? r.horario_saida.slice(0, 5) : "",
+      "Local de saída": r.local_saida ?? "",
       "Acompanhantes": acompString(r),
       "Nº acompanhantes": acomp.length,
       "Veículo": r.veiculo ?? "",
       "Placa": r.veiculo_placa ?? "",
       "Motorista": r.motorista_nome ?? "",
-      "Tel. motorista": r.motorista_telefone ?? "",
-      "Observação viagem": r.observacao_viagem ?? "",
+      "Telefone do motorista": r.motorista_telefone ?? "",
+      "Observação da viagem": r.observacao_viagem ?? "",
       "Observações": r.observacoes ?? "",
       "Status": r.status,
     };
@@ -50,7 +50,7 @@ export function exportarExcel(rows: Agendamento[], nome = "agendamentos") {
   const totalAcomp = rows.reduce((s, r) => s + getAcompanhantes(r).length, 0);
   data.push({} as never);
   data.push({
-    "Data viagem": "TOTAIS",
+    "Data da viagem": "TOTAIS",
     "Paciente": `${totalPacientes} pacientes`,
     "Nº acompanhantes": totalAcomp,
     "Status": `${totalPacientes + totalAcomp} passageiros`,

@@ -106,7 +106,6 @@ function VoucherCopy({ data, numero, via, comAssinatura }: {
         <Field label="Local de saída" value={data.local_saida || "—"} wide />
         <Field label="Unidade de destino" value={data.unidade_destino} wide />
         <Field label="Procedimento" value={data.procedimento} wide />
-        <Field label="Unidade solicitante" value={data.unidade_solicitante} wide />
       </Section>
 
       {(data.veiculo || data.veiculo_placa || data.motorista_nome) && (
