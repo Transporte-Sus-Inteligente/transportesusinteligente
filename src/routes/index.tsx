@@ -190,7 +190,6 @@ function Dashboard() {
               <RankCard icon={MapPin} title="Ranking — Municípios de destino" rows={porMunicipio} />
               <RankCard icon={Building2} title="Ranking — Unidades de destino" rows={porUnidade} />
               <RankCard icon={ClipboardList} title="Procedimentos mais agendados" rows={porProcedimento} />
-              <RankCard icon={Building2} title="Unidades solicitantes" rows={porSolicitante} />
               <RankCard icon={Users} title="Pacientes por raça/cor" rows={porRaca} />
             </section>
 
