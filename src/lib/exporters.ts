@@ -50,7 +50,7 @@ export function exportarExcel(rows: Agendamento[], nome = "agendamentos") {
   const totalAcomp = rows.reduce((s, r) => s + getAcompanhantes(r).length, 0);
   data.push({} as never);
   data.push({
-    "Data viagem": "TOTAIS",
+    "Data da viagem": "TOTAIS",
     "Paciente": `${totalPacientes} pacientes`,
     "Nº acompanhantes": totalAcomp,
     "Status": `${totalPacientes + totalAcomp} passageiros`,
