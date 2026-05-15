@@ -107,7 +107,6 @@ function Dashboard() {
     sec("Ranking de Municípios de Destino", ["Município", "Pacientes"], porMunicipio.map(([k, v]) => [k, v]));
     sec("Ranking de Unidades de Destino", ["Unidade", "Pacientes"], porUnidade.map(([k, v]) => [k, v]));
     sec("Ranking de Procedimentos", ["Procedimento", "Pacientes"], porProcedimento.map(([k, v]) => [k, v]));
-    sec("Unidades Solicitantes", ["Unidade", "Pacientes"], porSolicitante.map(([k, v]) => [k, v]));
     sec(
       "Pacientes por Faixa Etária",
       ["Faixa", "Pacientes"],
