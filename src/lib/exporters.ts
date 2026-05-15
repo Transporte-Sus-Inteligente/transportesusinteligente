@@ -39,8 +39,8 @@ export function exportarExcel(rows: Agendamento[], nome = "agendamentos") {
       "Veículo": r.veiculo ?? "",
       "Placa": r.veiculo_placa ?? "",
       "Motorista": r.motorista_nome ?? "",
-      "Tel. motorista": r.motorista_telefone ?? "",
-      "Observação viagem": r.observacao_viagem ?? "",
+      "Telefone do motorista": r.motorista_telefone ?? "",
+      "Observação da viagem": r.observacao_viagem ?? "",
       "Observações": r.observacoes ?? "",
       "Status": r.status,
     };
