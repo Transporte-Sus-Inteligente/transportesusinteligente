@@ -44,7 +44,7 @@ function VoucherPage() {
               <Eye className="h-5 w-5" />
               <h1 className="text-lg font-semibold">Pré-visualização do Voucher</h1>
             </div>
-            <div className="text-xs text-slate-500">80mm × 100mm · Paisagem · Térmica</div>
+            <div className="text-xs text-slate-500">80mm × 100mm · Retrato · Térmica</div>
           </div>
 
           <div className="flex gap-2 mb-6">
@@ -63,10 +63,10 @@ function VoucherPage() {
           </div>
 
           <div className="bg-white shadow-lg rounded p-4 inline-block">
-            <div style={{ width: "100mm", height: "80mm", transform: "scale(2.2)", transformOrigin: "top left" }}>
+            <div style={{ width: "80mm", height: "100mm", transform: "scale(2.4)", transformOrigin: "top left" }}>
               <VoucherTermico data={data} numero={numero} acomp={acomp} reimpressao={reimpressao} />
             </div>
-            <div style={{ width: `${100 * 2.2}mm`, height: `${80 * 2.2}mm` }} />
+            <div style={{ width: `${80 * 2.4}mm`, height: `${100 * 2.4}mm` }} />
           </div>
         </div>
       </div>
@@ -76,7 +76,7 @@ function VoucherPage() {
       </div>
 
       <style>{`
-        @page { size: 100mm 80mm; margin: 0; }
+        @page { size: 80mm 100mm; margin: 0; }
         .print-only { display: none; }
         @media print {
           .no-print { display: none !important; }
@@ -84,6 +84,7 @@ function VoucherPage() {
           html, body { margin: 0; padding: 0; background: white; }
         }
       `}</style>
+
     </>
   );
 }
@@ -100,53 +101,55 @@ function VoucherTermico({
   return (
     <div
       style={{
-        width: "100mm",
-        height: "80mm",
-        padding: "3mm 4mm",
+        width: "80mm",
+        height: "100mm",
+        padding: "3mm",
         boxSizing: "border-box",
         fontFamily: "'Arial Narrow', Arial, sans-serif",
         color: "#000",
         background: "#fff",
         display: "flex",
         flexDirection: "column",
-        fontSize: "9pt",
+        fontSize: "8.5pt",
         lineHeight: 1.15,
         overflow: "hidden",
+        position: "relative",
       }}
     >
       {/* Cabeçalho */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1.5px solid #000", paddingBottom: "1mm" }}>
+      <div style={{ textAlign: "center", borderBottom: "1.5px solid #000", paddingBottom: "1mm" }}>
         <div style={{ fontSize: "12pt", fontWeight: 900, letterSpacing: "0.5px" }}>TRANSPORTE SUS</div>
-        <div style={{ fontSize: "7pt", textAlign: "right", lineHeight: 1.1 }}>
-          <div style={{ fontWeight: 700 }}>Barra do Piraí</div>
-          <div style={{ fontFamily: "monospace" }}>{numero}</div>
+        <div style={{ fontSize: "7pt", display: "flex", justifyContent: "space-between", marginTop: "0.5mm" }}>
+          <span style={{ fontWeight: 700 }}>Barra do Piraí</span>
+          <span style={{ fontFamily: "monospace" }}>{numero}</span>
         </div>
       </div>
 
-      {/* Data e Hora — alto destaque */}
-      <div style={{ display: "flex", gap: "2mm", marginTop: "1.5mm" }}>
-        <div style={{ flex: 1, border: "1.5px solid #000", padding: "1mm 2mm", textAlign: "center" }}>
+      {/* Data e Hora */}
+      <div style={{ display: "flex", gap: "1.5mm", marginTop: "1.5mm" }}>
+        <div style={{ flex: 1, border: "1.5px solid #000", padding: "1mm", textAlign: "center" }}>
           <div style={{ fontSize: "6.5pt", fontWeight: 700, letterSpacing: "0.5px" }}>DATA</div>
-          <div style={{ fontSize: "13pt", fontWeight: 900, lineHeight: 1 }}>{dataBR}</div>
+          <div style={{ fontSize: "12pt", fontWeight: 900, lineHeight: 1 }}>{dataBR}</div>
         </div>
-        <div style={{ flex: 1, border: "1.5px solid #000", padding: "1mm 2mm", textAlign: "center" }}>
+        <div style={{ flex: 1, border: "1.5px solid #000", padding: "1mm", textAlign: "center" }}>
           <div style={{ fontSize: "6.5pt", fontWeight: 700, letterSpacing: "0.5px" }}>HORA</div>
-          <div style={{ fontSize: "13pt", fontWeight: 900, lineHeight: 1 }}>{hora}</div>
+          <div style={{ fontSize: "12pt", fontWeight: 900, lineHeight: 1 }}>{hora}</div>
         </div>
-        {horaSaida && (
-          <div style={{ flex: 1, border: "1px solid #000", padding: "1mm 2mm", textAlign: "center" }}>
-            <div style={{ fontSize: "6.5pt", fontWeight: 700, letterSpacing: "0.5px" }}>SAÍDA</div>
-            <div style={{ fontSize: "11pt", fontWeight: 800, lineHeight: 1 }}>{horaSaida}</div>
-          </div>
-        )}
       </div>
+      {horaSaida && (
+        <div style={{ marginTop: "1mm", fontSize: "8pt", textAlign: "center" }}>
+          <span style={{ fontWeight: 700 }}>SAÍDA: </span>
+          <span style={{ fontSize: "10pt", fontWeight: 900 }}>{horaSaida}</span>
+        </div>
+      )}
+
 
       {/* Passageiro */}
       <div style={{ marginTop: "1.5mm" }}>
         <div style={{ fontSize: "6.5pt", fontWeight: 700, letterSpacing: "0.5px" }}>PASSAGEIRO</div>
         <div
           style={{
-            fontSize: data.nome_paciente.length > 32 ? "11pt" : "13pt",
+            fontSize: data.nome_paciente.length > 28 ? "10pt" : "12pt",
             fontWeight: 900,
             textTransform: "uppercase",
             lineHeight: 1.05,
@@ -162,29 +165,32 @@ function VoucherTermico({
       </div>
 
       {/* Destino */}
-      <div style={{ marginTop: "1.5mm", display: "flex", gap: "2mm", alignItems: "stretch" }}>
-        <div style={{ flex: 1 }}>
-          <div style={{ fontSize: "6.5pt", fontWeight: 700, letterSpacing: "0.5px" }}>DESTINO</div>
-          <div style={{ fontSize: "9pt", fontWeight: 800, lineHeight: 1.15 }}>{data.municipio_destino}</div>
-          <div style={{ fontSize: "8pt", fontWeight: 600, lineHeight: 1.15, wordBreak: "break-word" }}>
-            {data.unidade_destino}
+      <div style={{ marginTop: "1.5mm" }}>
+        <div style={{ fontSize: "6.5pt", fontWeight: 700, letterSpacing: "0.5px" }}>DESTINO</div>
+        <div style={{ display: "flex", gap: "1.5mm", alignItems: "stretch" }}>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: "9pt", fontWeight: 800, lineHeight: 1.15 }}>{data.municipio_destino}</div>
+            <div style={{ fontSize: "7.5pt", fontWeight: 600, lineHeight: 1.15, wordBreak: "break-word" }}>
+              {data.unidade_destino}
+            </div>
+          </div>
+          <div
+            style={{
+              minWidth: "14mm",
+              border: "1.5px solid #000",
+              padding: "0.5mm",
+              textAlign: "center",
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "center",
+            }}
+          >
+            <div style={{ fontSize: "6pt", fontWeight: 700 }}>ACOMP.</div>
+            <div style={{ fontSize: "14pt", fontWeight: 900, lineHeight: 1 }}>{acomp.length}</div>
           </div>
         </div>
-        <div
-          style={{
-            minWidth: "18mm",
-            border: "1.5px solid #000",
-            padding: "1mm",
-            textAlign: "center",
-            display: "flex",
-            flexDirection: "column",
-            justifyContent: "center",
-          }}
-        >
-          <div style={{ fontSize: "6.5pt", fontWeight: 700, letterSpacing: "0.3px" }}>ACOMP.</div>
-          <div style={{ fontSize: "16pt", fontWeight: 900, lineHeight: 1 }}>{acomp.length}</div>
-        </div>
       </div>
+
 
       {/* Acompanhantes */}
       {acomp.length > 0 && (
@@ -215,23 +221,22 @@ function VoucherTermico({
             marginTop: "auto",
             borderTop: "1px dashed #000",
             paddingTop: "1mm",
-            display: "flex",
-            justifyContent: "space-between",
             fontSize: "7.5pt",
-            gap: "2mm",
+            lineHeight: 1.25,
           }}
         >
-          <div style={{ flex: 1 }}>
+          <div>
             <span style={{ fontWeight: 700 }}>Motorista: </span>
             {data.motorista_nome || "—"}
             {data.motorista_telefone ? ` · ${data.motorista_telefone}` : ""}
           </div>
-          <div style={{ flex: 1, textAlign: "right" }}>
+          <div>
             <span style={{ fontWeight: 700 }}>Veículo: </span>
             {[data.veiculo, data.veiculo_placa].filter(Boolean).join(" · ") || "—"}
           </div>
         </div>
       )}
+
 
       {/* Rodapé com flag de reimpressão */}
       {reimpressao && (
