@@ -20,7 +20,8 @@ export const Route = createFileRoute("/novo")({
 
 const empty: AgendamentoInsert = {
   nome_paciente: "", cns: "", cpf: "", telefone: "",
-  cep: "", raca_cor: "", data_nascimento: "",
+  cep: "", logradouro: "", numero: "", bairro: "", cidade: "", estado: "", complemento: "",
+  raca_cor: "", data_nascimento: "",
   data_viagem: new Date().toISOString().slice(0, 10),
   horario_procedimento: "08:00",
   horario_saida: "06:00", local_saida: "",
