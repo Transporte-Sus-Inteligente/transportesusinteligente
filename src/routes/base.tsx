@@ -194,7 +194,34 @@ function EditDialog({ row, onClose }: { row: Agendamento; onClose: () => void })
         <Lbl label="Telefone"><input className="i" value={form.telefone} onChange={(e) => set("telefone", e.target.value)} /></Lbl>
         <Lbl label="CPF"><input className="i" value={form.cpf} onChange={(e) => set("cpf", e.target.value)} /></Lbl>
         <Lbl label="CNS"><input className="i" value={form.cns ?? ""} onChange={(e) => set("cns", e.target.value)} /></Lbl>
-        <Lbl label="CEP"><input className="i" value={form.cep ?? ""} onChange={(e) => set("cep", e.target.value)} /></Lbl>
+        <Lbl label="CEP"><input
+          className="i"
+          value={form.cep ?? ""}
+          onChange={(e) => set("cep", e.target.value)}
+          onBlur={async (e) => {
+            const cep = e.target.value.replace(/\D/g, "");
+            if (cep.length !== 8) return;
+            try {
+              const r = await fetch(`https://viacep.com.br/ws/${cep}/json/`);
+              const j = await r.json();
+              if (j?.erro) return;
+              setForm((s) => ({
+                ...s,
+                logradouro: j.logradouro || s.logradouro || "",
+                bairro: j.bairro || s.bairro || "",
+                cidade: j.localidade || s.cidade || "",
+                estado: j.uf || s.estado || "",
+                complemento: s.complemento || j.complemento || "",
+              }));
+            } catch { /* noop */ }
+          }}
+        /></Lbl>
+        <Lbl label="Logradouro" full><input className="i" value={form.logradouro ?? ""} onChange={(e) => set("logradouro", e.target.value)} /></Lbl>
+        <Lbl label="Número"><input className="i" value={form.numero ?? ""} onChange={(e) => set("numero", e.target.value)} /></Lbl>
+        <Lbl label="Bairro"><input className="i" value={form.bairro ?? ""} onChange={(e) => set("bairro", e.target.value)} /></Lbl>
+        <Lbl label="Cidade"><input className="i" value={form.cidade ?? ""} onChange={(e) => set("cidade", e.target.value)} /></Lbl>
+        <Lbl label="Estado"><input className="i" value={form.estado ?? ""} onChange={(e) => set("estado", e.target.value)} /></Lbl>
+        <Lbl label="Complemento" full><input className="i" value={form.complemento ?? ""} onChange={(e) => set("complemento", e.target.value)} /></Lbl>
         <Lbl label="Data nascimento"><input type="date" className="i" value={form.data_nascimento ?? ""} onChange={(e) => set("data_nascimento", e.target.value)} /></Lbl>
         <Lbl label="Data"><input type="date" className="i" value={form.data_viagem} onChange={(e) => set("data_viagem", e.target.value)} /></Lbl>
         <Lbl label="Horário"><input type="time" className="i" value={form.horario_procedimento.slice(0, 5)} onChange={(e) => set("horario_procedimento", e.target.value)} /></Lbl>
