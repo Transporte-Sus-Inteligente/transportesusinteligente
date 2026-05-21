@@ -100,7 +100,33 @@ function NovoAgendamento() {
             <input className="input" required value={form.telefone} onChange={(e) => set("telefone", e.target.value)} />
           </Field>
           <Field label="CEP">
-            <input className="input" value={form.cep ?? ""} onChange={(e) => set("cep", e.target.value)} placeholder="00000-000" />
+            <input
+              className="input"
+              value={form.cep ?? ""}
+              onChange={(e) => set("cep", e.target.value)}
+              onBlur={async (e) => {
+                const cep = e.target.value.replace(/\D/g, "");
+                if (cep.length !== 8) return;
+                try {
+                  const res = await fetch(`https://viacep.com.br/ws/${cep}/json/`);
+                  const j = await res.json();
+                  if (j.erro) { toast.error("CEP não encontrado."); return; }
+                  setForm((s) => ({
+                    ...s,
+                    cep: `${cep.slice(0,5)}-${cep.slice(5)}`,
+                    logradouro: j.logradouro || s.logradouro,
+                    bairro: j.bairro || s.bairro,
+                    cidade: j.localidade || s.cidade,
+                    estado: j.uf || s.estado,
+                    complemento: s.complemento || j.complemento || "",
+                  }));
+                  toast.success("Endereço preenchido pelo CEP.");
+                } catch {
+                  toast.error("Falha ao consultar CEP.");
+                }
+              }}
+              placeholder="00000-000"
+            />
           </Field>
           <Field label="Logradouro">
             <input className="input" value={form.logradouro ?? ""} onChange={(e) => set("logradouro", e.target.value)} />
