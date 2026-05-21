@@ -20,7 +20,8 @@ export const Route = createFileRoute("/novo")({
 
 const empty: AgendamentoInsert = {
   nome_paciente: "", cns: "", cpf: "", telefone: "",
-  cep: "", raca_cor: "", data_nascimento: "",
+  cep: "", logradouro: "", numero: "", bairro: "", cidade: "", estado: "", complemento: "",
+  raca_cor: "", data_nascimento: "",
   data_viagem: new Date().toISOString().slice(0, 10),
   horario_procedimento: "08:00",
   horario_saida: "06:00", local_saida: "",
@@ -100,6 +101,24 @@ function NovoAgendamento() {
           </Field>
           <Field label="CEP">
             <input className="input" value={form.cep ?? ""} onChange={(e) => set("cep", e.target.value)} placeholder="00000-000" />
+          </Field>
+          <Field label="Logradouro">
+            <input className="input" value={form.logradouro ?? ""} onChange={(e) => set("logradouro", e.target.value)} />
+          </Field>
+          <Field label="Número">
+            <input className="input" value={form.numero ?? ""} onChange={(e) => set("numero", e.target.value)} />
+          </Field>
+          <Field label="Bairro">
+            <input className="input" value={form.bairro ?? ""} onChange={(e) => set("bairro", e.target.value)} />
+          </Field>
+          <Field label="Cidade">
+            <input className="input" value={form.cidade ?? ""} onChange={(e) => set("cidade", e.target.value)} />
+          </Field>
+          <Field label="Estado">
+            <input className="input" value={form.estado ?? ""} onChange={(e) => set("estado", e.target.value)} placeholder="Ex.: RJ" />
+          </Field>
+          <Field label="Complemento" full>
+            <input className="input" value={form.complemento ?? ""} onChange={(e) => set("complemento", e.target.value)} placeholder="Apto, bloco, sala…" />
           </Field>
           <Field label="Data de nascimento">
             <input type="date" className="input" value={form.data_nascimento ?? ""} onChange={(e) => set("data_nascimento", e.target.value)} />

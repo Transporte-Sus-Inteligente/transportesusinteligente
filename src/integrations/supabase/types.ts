@@ -18,25 +18,31 @@ export type Database = {
         Row: {
           acompanhantes: Json
           atualizado_por: string | null
+          bairro: string | null
           cep: string | null
+          cidade: string | null
           cns: string | null
+          complemento: string | null
           contato_emergencia: Json | null
           cpf: string
           created_at: string
           criado_por: string | null
           data_nascimento: string | null
           data_viagem: string
+          estado: string | null
           horario_procedimento: string
           horario_saida: string | null
           id: string
           idade: number | null
           local_saida: string | null
+          logradouro: string | null
           motorista_nome: string | null
           motorista_telefone: string | null
           municipio_destino: string
           necessita_acompanhante: boolean
           nome_acompanhante: string | null
           nome_paciente: string
+          numero: string | null
           observacao_viagem: string | null
           observacoes: string | null
           procedimento: string
@@ -52,25 +58,31 @@ export type Database = {
         Insert: {
           acompanhantes?: Json
           atualizado_por?: string | null
+          bairro?: string | null
           cep?: string | null
+          cidade?: string | null
           cns?: string | null
+          complemento?: string | null
           contato_emergencia?: Json | null
           cpf: string
           created_at?: string
           criado_por?: string | null
           data_nascimento?: string | null
           data_viagem: string
+          estado?: string | null
           horario_procedimento: string
           horario_saida?: string | null
           id?: string
           idade?: number | null
           local_saida?: string | null
+          logradouro?: string | null
           motorista_nome?: string | null
           motorista_telefone?: string | null
           municipio_destino: string
           necessita_acompanhante?: boolean
           nome_acompanhante?: string | null
           nome_paciente: string
+          numero?: string | null
           observacao_viagem?: string | null
           observacoes?: string | null
           procedimento: string
@@ -86,25 +98,31 @@ export type Database = {
         Update: {
           acompanhantes?: Json
           atualizado_por?: string | null
+          bairro?: string | null
           cep?: string | null
+          cidade?: string | null
           cns?: string | null
+          complemento?: string | null
           contato_emergencia?: Json | null
           cpf?: string
           created_at?: string
           criado_por?: string | null
           data_nascimento?: string | null
           data_viagem?: string
+          estado?: string | null
           horario_procedimento?: string
           horario_saida?: string | null
           id?: string
           idade?: number | null
           local_saida?: string | null
+          logradouro?: string | null
           motorista_nome?: string | null
           motorista_telefone?: string | null
           municipio_destino?: string
           necessita_acompanhante?: boolean
           nome_acompanhante?: string | null
           nome_paciente?: string
+          numero?: string | null
           observacao_viagem?: string | null
           observacoes?: string | null
           procedimento?: string
