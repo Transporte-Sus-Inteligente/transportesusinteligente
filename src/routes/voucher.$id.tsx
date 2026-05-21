@@ -164,6 +164,22 @@ function VoucherTermico({
         </div>
       </div>
 
+      {/* Endereço */}
+      {(data.logradouro || data.cep) && (
+        <div style={{ marginTop: "1mm", fontSize: "7pt", lineHeight: 1.25, fontWeight: 700 }}>
+          <span style={{ fontWeight: 900 }}>END.: </span>
+          {[
+            data.logradouro,
+            data.numero ? `Nº ${data.numero}` : null,
+            data.bairro,
+            data.cidade,
+            data.estado,
+            data.cep ? `CEP ${data.cep}` : null,
+          ].filter(Boolean).join(" · ")}
+          {data.complemento ? ` · ${data.complemento}` : ""}
+        </div>
+      )}
+
       {/* Destino */}
       <div style={{ marginTop: "1.5mm" }}>
         <div style={{ fontSize: "7pt", fontWeight: 900, letterSpacing: "1px" }}>DESTINO</div>
