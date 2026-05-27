@@ -72,6 +72,10 @@ function NovoAgendamento() {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!form.cpf?.trim()) { toast.error("CPF é obrigatório."); return; }
+    if (form.veiculo_id && excede) {
+      toast.error("VEÍCULO LOTADO — selecione outro veículo.");
+      return;
+    }
     setSaving(true);
     try {
       const acompanhantesValidos = acomp.filter((a) => a.nome.trim());
@@ -84,6 +88,10 @@ function NovoAgendamento() {
         nome_acompanhante: acompanhantesValidos[0]?.nome || null,
         raca_cor: form.raca_cor || null,
         data_nascimento: form.data_nascimento || null,
+        veiculo: veiculo?.nome ?? form.veiculo ?? null,
+        veiculo_placa: veiculo?.placa ?? form.veiculo_placa ?? null,
+        motorista_nome: veiculo?.motorista_nome ?? form.motorista_nome ?? null,
+        motorista_telefone: veiculo?.motorista_telefone ?? form.motorista_telefone ?? null,
       };
       await criarAgendamento(payload);
       toast.success("Agendamento salvo com sucesso!");
