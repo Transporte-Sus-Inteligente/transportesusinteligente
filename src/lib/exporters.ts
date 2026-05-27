@@ -2,6 +2,7 @@ import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { getAcompanhantes, type Agendamento } from "./agendamentos";
+import type { Veiculo } from "./veiculos";
 
 export function formatarDataBR(iso: string) {
   const [y, m, d] = iso.split("-");
@@ -14,14 +15,17 @@ function acompString(r: Agendamento) {
   return list.map((a, i) => `${i + 1}) ${a.nome}${a.vinculo ? ` (${a.vinculo})` : ""}${a.cpf ? ` CPF ${a.cpf}` : ""}`).join(" | ");
 }
 
-export function exportarExcel(rows: Agendamento[], nome = "agendamentos") {
+export function exportarExcel(rows: Agendamento[], nome = "agendamentos", veiculos: Veiculo[] = []) {
+  const vMap = new Map(veiculos.map((v) => [v.id, v]));
   // Calcula ocupação por veículo + data
   const ocup = new Map<string, { ocupados: number; capacidade: number }>();
   for (const r of rows) {
     if (!r.veiculo_id) continue;
     const key = `${r.veiculo_id}|${r.data_viagem}`;
-    const cur = ocup.get(key) ?? { ocupados: 0, capacidade: 0 };
+    const cap = vMap.get(r.veiculo_id)?.capacidade ?? 0;
+    const cur = ocup.get(key) ?? { ocupados: 0, capacidade: cap };
     cur.ocupados += 1 + getAcompanhantes(r).length;
+    cur.capacidade = cap;
     ocup.set(key, cur);
   }
 
