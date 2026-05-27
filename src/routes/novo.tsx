@@ -40,8 +40,19 @@ function NovoAgendamento() {
   const [emerg, setEmerg] = useState<ContatoEmergencia>({ nome: "", telefone: "", vinculo: "" });
   const [saving, setSaving] = useState(false);
   const nav = useNavigate();
+  const { data: veiculos = [] } = useQuery({ queryKey: ["veiculos"], queryFn: listarVeiculos });
+  const { data: todos = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
 
   const idade = useMemo(() => calcularIdade(form.data_nascimento), [form.data_nascimento]);
+
+  const veiculo = veiculos.find((v) => v.id === form.veiculo_id) ?? null;
+  const lugaresNecessarios = 1 + acomp.filter((a) => a.nome.trim()).length;
+  const ocupacao = useMemo(() => {
+    if (!veiculo) return null;
+    const lista = todos.filter((a) => a.veiculo_id === veiculo.id && a.data_viagem === form.data_viagem);
+    return calcularOcupacao(veiculo, lista);
+  }, [veiculo, todos, form.data_viagem]);
+  const excede = !!ocupacao && (ocupacao.ocupados + lugaresNecessarios) > ocupacao.capacidade;
 
   function set<K extends keyof AgendamentoInsert>(k: K, v: AgendamentoInsert[K]) {
     setForm((s) => ({ ...s, [k]: v }));
