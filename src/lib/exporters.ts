@@ -15,8 +15,20 @@ function acompString(r: Agendamento) {
 }
 
 export function exportarExcel(rows: Agendamento[], nome = "agendamentos") {
+  // Calcula ocupação por veículo + data
+  const ocup = new Map<string, { ocupados: number; capacidade: number }>();
+  for (const r of rows) {
+    if (!r.veiculo_id) continue;
+    const key = `${r.veiculo_id}|${r.data_viagem}`;
+    const cur = ocup.get(key) ?? { ocupados: 0, capacidade: 0 };
+    cur.ocupados += 1 + getAcompanhantes(r).length;
+    ocup.set(key, cur);
+  }
+
   const data = rows.map((r) => {
     const acomp = getAcompanhantes(r);
+    const key = r.veiculo_id ? `${r.veiculo_id}|${r.data_viagem}` : "";
+    const oc = key ? ocup.get(key) : undefined;
     return {
       "Data da viagem": formatarDataBR(r.data_viagem),
       "Horário": r.horario_procedimento.slice(0, 5),
@@ -36,10 +48,14 @@ export function exportarExcel(rows: Agendamento[], nome = "agendamentos") {
       "Local de saída": r.local_saida ?? "",
       "Acompanhantes": acompString(r),
       "Nº acompanhantes": acomp.length,
+      "Total de passageiros (pac+acomp)": 1 + acomp.length,
       "Veículo": r.veiculo ?? "",
       "Placa": r.veiculo_placa ?? "",
       "Motorista": r.motorista_nome ?? "",
       "Telefone do motorista": r.motorista_telefone ?? "",
+      "Capacidade do veículo": oc ? oc.capacidade || "" : "",
+      "Ocupação do veículo (data)": oc ? `${oc.ocupados}` : "",
+      "Vagas restantes": oc && oc.capacidade ? Math.max(0, oc.capacidade - oc.ocupados) : "",
       "Observação da viagem": r.observacao_viagem ?? "",
       "Observações": r.observacoes ?? "",
       "Status": r.status,
