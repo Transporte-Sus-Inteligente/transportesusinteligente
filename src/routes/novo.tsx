@@ -1,12 +1,14 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
-  criarAgendamento, STATUS_LIST, RACA_COR_LIST, calcularIdade,
+  criarAgendamento, listarAgendamentos, STATUS_LIST, RACA_COR_LIST, calcularIdade,
   type AgendamentoInsert, type Acompanhante, type ContatoEmergencia,
 } from "@/lib/agendamentos";
+import { listarVeiculos, calcularOcupacao } from "@/lib/veiculos";
 import { PageHeader } from "@/components/AppShell";
-import { Save, Plus, Trash2 } from "lucide-react";
+import { Save, Plus, Trash2, Truck } from "lucide-react";
 
 export const Route = createFileRoute("/novo")({
   head: () => ({
