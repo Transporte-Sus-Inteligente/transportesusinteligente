@@ -6,6 +6,7 @@ import {
   atualizarAgendamento, cancelarAgendamento, listarAgendamentos,
   STATUS_LIST, type Agendamento, type StatusAgendamento, getAcompanhantes,
 } from "@/lib/agendamentos";
+import { listarVeiculos, calcularOcupacao, lugaresDeAgendamento } from "@/lib/veiculos";
 import { exportarExcel, gerarRelatorioPDF } from "@/lib/exporters";
 import { PageHeader } from "@/components/AppShell";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -243,45 +244,91 @@ function EditDialog({ row, onClose }: { row: Agendamento; onClose: () => void })
 }
 
 function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => void }) {
-  const [veiculo, setVeiculo] = useState(row.veiculo ?? "");
-  const [placa, setPlaca] = useState(row.veiculo_placa ?? "");
-  const [motorista, setMotorista] = useState(row.motorista_nome ?? "");
-  const [telMot, setTelMot] = useState(row.motorista_telefone ?? "");
+  const { data: veiculos = [] } = useQuery({ queryKey: ["veiculos"], queryFn: listarVeiculos });
+  const { data: todos = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
+  const [veiculoId, setVeiculoId] = useState<string>(row.veiculo_id ?? "");
   const [obs, setObs] = useState(row.observacao_viagem ?? "");
   const [saving, setSaving] = useState(false);
 
+  const veiculo = veiculos.find((v) => v.id === veiculoId) ?? null;
+  const ocupacao = useMemo(() => {
+    if (!veiculo) return null;
+    const lista = todos.filter((a) => a.veiculo_id === veiculo.id && a.data_viagem === row.data_viagem && a.id !== row.id);
+    return calcularOcupacao(veiculo, lista);
+  }, [veiculo, todos, row.data_viagem, row.id]);
+
+  const lugaresNecessarios = lugaresDeAgendamento(row);
+  const excede = !!ocupacao && (ocupacao.ocupados + lugaresNecessarios) > ocupacao.capacidade;
+
   async function save() {
+    if (veiculoId && excede) {
+      toast.error("VEÍCULO LOTADO — selecione outro veículo.");
+      return;
+    }
     setSaving(true);
     try {
       await atualizarAgendamento(row.id, {
-        veiculo: veiculo || null,
-        veiculo_placa: placa || null,
-        motorista_nome: motorista || null,
-        motorista_telefone: telMot || null,
+        veiculo_id: veiculoId || null,
+        veiculo: veiculo?.nome ?? null,
+        veiculo_placa: veiculo?.placa ?? null,
+        motorista_nome: veiculo?.motorista_nome ?? null,
+        motorista_telefone: veiculo?.motorista_telefone ?? null,
         observacao_viagem: obs || null,
       });
-      toast.success("Dados de transporte atualizados.");
+      toast.success("Veículo vinculado ao agendamento.");
       onClose();
     } catch (e) { toast.error((e as Error).message); }
     finally { setSaving(false); }
   }
 
   return (
-    <Modal title="Associar veículo / motorista" onClose={onClose}>
+    <Modal title="Associar veículo ao agendamento" onClose={onClose}>
       <div className="p-6 space-y-4 text-sm">
-        <p className="text-xs text-muted-foreground">Paciente: <strong>{row.nome_paciente}</strong> · {formatBR(row.data_viagem)} · {row.municipio_destino}</p>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Lbl label="Veículo utilizado"><input className="i" value={veiculo} onChange={(e) => setVeiculo(e.target.value)} placeholder="Ex.: Van Sprinter" /></Lbl>
-          <Lbl label="Placa do veículo"><input className="i" value={placa} onChange={(e) => setPlaca(e.target.value)} placeholder="ABC-1D23" /></Lbl>
-          <Lbl label="Nome do motorista"><input className="i" value={motorista} onChange={(e) => setMotorista(e.target.value)} /></Lbl>
-          <Lbl label="Telefone do motorista"><input className="i" value={telMot} onChange={(e) => setTelMot(e.target.value)} /></Lbl>
-          <Lbl label="Observação da viagem" full>
-            <textarea className="i min-h-20" value={obs} onChange={(e) => setObs(e.target.value)} />
-          </Lbl>
-        </div>
+        <p className="text-xs text-muted-foreground">
+          Paciente: <strong>{row.nome_paciente}</strong> · {formatBR(row.data_viagem)} · {row.municipio_destino} · Ocupa <strong>{lugaresNecessarios} lugar(es)</strong>
+        </p>
+        <Lbl label="Veículo cadastrado">
+          <select className="i" value={veiculoId} onChange={(e) => setVeiculoId(e.target.value)}>
+            <option value="">— Sem veículo —</option>
+            {veiculos.filter((v) => v.ativo || v.id === veiculoId).map((v) => (
+              <option key={v.id} value={v.id}>{v.nome} · {v.placa} · {v.capacidade} lugares {v.ativo ? "" : "(inativo)"}</option>
+            ))}
+          </select>
+          {veiculos.length === 0 && (
+            <p className="text-[11px] text-warning mt-1">Nenhum veículo cadastrado. Cadastre em <strong>Veículos</strong>.</p>
+          )}
+        </Lbl>
+        {ocupacao && veiculo && (
+          <OcupacaoCard ocupacao={ocupacao} lugaresNecessarios={lugaresNecessarios} excede={excede} />
+        )}
+        <Lbl label="Observação da viagem">
+          <textarea className="i min-h-20" value={obs} onChange={(e) => setObs(e.target.value)} />
+        </Lbl>
       </div>
       <DialogFooter saving={saving} onSave={save} onClose={onClose} />
     </Modal>
+  );
+}
+
+function OcupacaoCard({ ocupacao, lugaresNecessarios, excede }: { ocupacao: ReturnType<typeof calcularOcupacao>; lugaresNecessarios: number; excede: boolean }) {
+  const pct = Math.min(100, (ocupacao.ocupados / ocupacao.capacidade) * 100);
+  return (
+    <div className="rounded-lg border bg-muted/30 p-3 space-y-2">
+      <div className="flex items-center justify-between text-xs">
+        <span>Ocupação atual do veículo na data</span>
+        <span className="font-mono font-semibold">{ocupacao.ocupados}/{ocupacao.capacidade} · {ocupacao.restantes} vagas</span>
+      </div>
+      <div className="h-2 rounded-full bg-background overflow-hidden">
+        <div className={`h-full ${ocupacao.alerta === "LOTADO" ? "bg-destructive" : ocupacao.alerta === "POUCAS_VAGAS" ? "bg-warning" : "bg-success"}`} style={{ width: `${pct}%` }} />
+      </div>
+      {excede ? (
+        <p className="text-xs font-bold text-destructive">🚫 VEÍCULO LOTADO — este paciente ocupa {lugaresNecessarios} lugar(es) e não cabem mais.</p>
+      ) : ocupacao.alerta === "POUCAS_VAGAS" ? (
+        <p className="text-xs font-bold text-warning">⚠ ATENÇÃO: poucas vagas disponíveis</p>
+      ) : (
+        <p className="text-xs text-success">✓ Há vagas suficientes ({ocupacao.restantes} disponíveis · este paciente ocupa {lugaresNecessarios}).</p>
+      )}
+    </div>
   );
 }
 
