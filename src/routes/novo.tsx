@@ -247,6 +247,38 @@ function NovoAgendamento() {
           </div>
         </Section>
 
+        <Section title="Veículo (opcional)">
+          <Field label="Selecionar veículo cadastrado" full>
+            <select className="input" value={form.veiculo_id ?? ""} onChange={(e) => set("veiculo_id", e.target.value || null)}>
+              <option value="">— Sem veículo —</option>
+              {veiculos.filter((v) => v.ativo).map((v) => (
+                <option key={v.id} value={v.id}>{v.nome} · {v.placa} · {v.capacidade} lugares</option>
+              ))}
+            </select>
+            {veiculos.length === 0 && (
+              <p className="text-[11px] text-warning mt-1">Nenhum veículo cadastrado. Cadastre em <strong>Veículos</strong>.</p>
+            )}
+          </Field>
+          {veiculo && ocupacao && (
+            <div className="md:col-span-2 rounded-lg border bg-muted/30 p-3 space-y-2">
+              <div className="flex items-center gap-2 text-xs">
+                <Truck className="h-4 w-4 text-primary" />
+                <span>Ocupação do veículo em {form.data_viagem.split("-").reverse().join("/")} · este paciente ocupa <strong>{lugaresNecessarios} lugar(es)</strong></span>
+                <span className="ml-auto font-mono font-semibold">{ocupacao.ocupados}/{ocupacao.capacidade} · {ocupacao.restantes} vagas</span>
+              </div>
+              <div className="h-2 rounded-full bg-background overflow-hidden">
+                <div className={`h-full ${ocupacao.alerta === "LOTADO" ? "bg-destructive" : ocupacao.alerta === "POUCAS_VAGAS" ? "bg-warning" : "bg-success"}`} style={{ width: `${Math.min(100, (ocupacao.ocupados / ocupacao.capacidade) * 100)}%` }} />
+              </div>
+              {excede ? (
+                <p className="text-xs font-bold text-destructive">🚫 VEÍCULO LOTADO — selecione outro veículo.</p>
+              ) : ocupacao.alerta === "POUCAS_VAGAS" ? (
+                <p className="text-xs font-bold text-warning">⚠ ATENÇÃO: poucas vagas disponíveis</p>
+              ) : null}
+            </div>
+          )}
+        </Section>
+
+
         <Section title="Status e observações">
           <Field label="Status do agendamento">
             <select className="input" value={form.status ?? "Agendado"} onChange={(e) => set("status", e.target.value as never)}>
