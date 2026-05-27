@@ -1,5 +1,5 @@
 import { Link, useLocation } from "@tanstack/react-router";
-import { LayoutDashboard, CalendarPlus, ClipboardList, Database, Printer, Heart, User } from "lucide-react";
+import { LayoutDashboard, CalendarPlus, ClipboardList, Database, Printer, Heart, User, Truck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getUsuario, setUsuario } from "@/lib/agendamentos";
 
@@ -7,6 +7,7 @@ const NAV = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard },
   { to: "/novo", label: "Novo Agendamento", icon: CalendarPlus },
   { to: "/agenda", label: "Agenda Diária", icon: ClipboardList },
+  { to: "/veiculos", label: "Veículos", icon: Truck },
   { to: "/base", label: "Base de Dados", icon: Database },
   { to: "/relatorio", label: "Relatório", icon: Printer },
 ] as const;

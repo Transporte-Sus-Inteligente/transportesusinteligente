@@ -1,12 +1,14 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
-  criarAgendamento, STATUS_LIST, RACA_COR_LIST, calcularIdade,
+  criarAgendamento, listarAgendamentos, STATUS_LIST, RACA_COR_LIST, calcularIdade,
   type AgendamentoInsert, type Acompanhante, type ContatoEmergencia,
 } from "@/lib/agendamentos";
+import { listarVeiculos, calcularOcupacao } from "@/lib/veiculos";
 import { PageHeader } from "@/components/AppShell";
-import { Save, Plus, Trash2 } from "lucide-react";
+import { Save, Plus, Trash2, Truck } from "lucide-react";
 
 export const Route = createFileRoute("/novo")({
   head: () => ({
@@ -38,8 +40,19 @@ function NovoAgendamento() {
   const [emerg, setEmerg] = useState<ContatoEmergencia>({ nome: "", telefone: "", vinculo: "" });
   const [saving, setSaving] = useState(false);
   const nav = useNavigate();
+  const { data: veiculos = [] } = useQuery({ queryKey: ["veiculos"], queryFn: listarVeiculos });
+  const { data: todos = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
 
   const idade = useMemo(() => calcularIdade(form.data_nascimento), [form.data_nascimento]);
+
+  const veiculo = veiculos.find((v) => v.id === form.veiculo_id) ?? null;
+  const lugaresNecessarios = 1 + acomp.filter((a) => a.nome.trim()).length;
+  const ocupacao = useMemo(() => {
+    if (!veiculo) return null;
+    const lista = todos.filter((a) => a.veiculo_id === veiculo.id && a.data_viagem === form.data_viagem);
+    return calcularOcupacao(veiculo, lista);
+  }, [veiculo, todos, form.data_viagem]);
+  const excede = !!ocupacao && (ocupacao.ocupados + lugaresNecessarios) > ocupacao.capacidade;
 
   function set<K extends keyof AgendamentoInsert>(k: K, v: AgendamentoInsert[K]) {
     setForm((s) => ({ ...s, [k]: v }));
@@ -59,6 +72,10 @@ function NovoAgendamento() {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!form.cpf?.trim()) { toast.error("CPF é obrigatório."); return; }
+    if (form.veiculo_id && excede) {
+      toast.error("VEÍCULO LOTADO — selecione outro veículo.");
+      return;
+    }
     setSaving(true);
     try {
       const acompanhantesValidos = acomp.filter((a) => a.nome.trim());
@@ -71,6 +88,10 @@ function NovoAgendamento() {
         nome_acompanhante: acompanhantesValidos[0]?.nome || null,
         raca_cor: form.raca_cor || null,
         data_nascimento: form.data_nascimento || null,
+        veiculo: veiculo?.nome ?? form.veiculo ?? null,
+        veiculo_placa: veiculo?.placa ?? form.veiculo_placa ?? null,
+        motorista_nome: veiculo?.motorista_nome ?? form.motorista_nome ?? null,
+        motorista_telefone: veiculo?.motorista_telefone ?? form.motorista_telefone ?? null,
       };
       await criarAgendamento(payload);
       toast.success("Agendamento salvo com sucesso!");
@@ -225,6 +246,38 @@ function NovoAgendamento() {
             )}
           </div>
         </Section>
+
+        <Section title="Veículo (opcional)">
+          <Field label="Selecionar veículo cadastrado" full>
+            <select className="input" value={form.veiculo_id ?? ""} onChange={(e) => set("veiculo_id", e.target.value || null)}>
+              <option value="">— Sem veículo —</option>
+              {veiculos.filter((v) => v.ativo).map((v) => (
+                <option key={v.id} value={v.id}>{v.nome} · {v.placa} · {v.capacidade} lugares</option>
+              ))}
+            </select>
+            {veiculos.length === 0 && (
+              <p className="text-[11px] text-warning mt-1">Nenhum veículo cadastrado. Cadastre em <strong>Veículos</strong>.</p>
+            )}
+          </Field>
+          {veiculo && ocupacao && (
+            <div className="md:col-span-2 rounded-lg border bg-muted/30 p-3 space-y-2">
+              <div className="flex items-center gap-2 text-xs">
+                <Truck className="h-4 w-4 text-primary" />
+                <span>Ocupação do veículo em {form.data_viagem.split("-").reverse().join("/")} · este paciente ocupa <strong>{lugaresNecessarios} lugar(es)</strong></span>
+                <span className="ml-auto font-mono font-semibold">{ocupacao.ocupados}/{ocupacao.capacidade} · {ocupacao.restantes} vagas</span>
+              </div>
+              <div className="h-2 rounded-full bg-background overflow-hidden">
+                <div className={`h-full ${ocupacao.alerta === "LOTADO" ? "bg-destructive" : ocupacao.alerta === "POUCAS_VAGAS" ? "bg-warning" : "bg-success"}`} style={{ width: `${Math.min(100, (ocupacao.ocupados / ocupacao.capacidade) * 100)}%` }} />
+              </div>
+              {excede ? (
+                <p className="text-xs font-bold text-destructive">🚫 VEÍCULO LOTADO — selecione outro veículo.</p>
+              ) : ocupacao.alerta === "POUCAS_VAGAS" ? (
+                <p className="text-xs font-bold text-warning">⚠ ATENÇÃO: poucas vagas disponíveis</p>
+              ) : null}
+            </div>
+          )}
+        </Section>
+
 
         <Section title="Status e observações">
           <Field label="Status do agendamento">

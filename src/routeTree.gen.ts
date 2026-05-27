@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as VeiculosRouteImport } from './routes/veiculos'
 import { Route as RelatorioRouteImport } from './routes/relatorio'
 import { Route as NovoRouteImport } from './routes/novo'
 import { Route as BaseRouteImport } from './routes/base'
@@ -16,6 +17,11 @@ import { Route as AgendaRouteImport } from './routes/agenda'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as VoucherIdRouteImport } from './routes/voucher.$id'
 
+const VeiculosRoute = VeiculosRouteImport.update({
+  id: '/veiculos',
+  path: '/veiculos',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RelatorioRoute = RelatorioRouteImport.update({
   id: '/relatorio',
   path: '/relatorio',
@@ -53,6 +59,7 @@ export interface FileRoutesByFullPath {
   '/base': typeof BaseRoute
   '/novo': typeof NovoRoute
   '/relatorio': typeof RelatorioRoute
+  '/veiculos': typeof VeiculosRoute
   '/voucher/$id': typeof VoucherIdRoute
 }
 export interface FileRoutesByTo {
@@ -61,6 +68,7 @@ export interface FileRoutesByTo {
   '/base': typeof BaseRoute
   '/novo': typeof NovoRoute
   '/relatorio': typeof RelatorioRoute
+  '/veiculos': typeof VeiculosRoute
   '/voucher/$id': typeof VoucherIdRoute
 }
 export interface FileRoutesById {
@@ -70,13 +78,28 @@ export interface FileRoutesById {
   '/base': typeof BaseRoute
   '/novo': typeof NovoRoute
   '/relatorio': typeof RelatorioRoute
+  '/veiculos': typeof VeiculosRoute
   '/voucher/$id': typeof VoucherIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/agenda' | '/base' | '/novo' | '/relatorio' | '/voucher/$id'
+  fullPaths:
+    | '/'
+    | '/agenda'
+    | '/base'
+    | '/novo'
+    | '/relatorio'
+    | '/veiculos'
+    | '/voucher/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/agenda' | '/base' | '/novo' | '/relatorio' | '/voucher/$id'
+  to:
+    | '/'
+    | '/agenda'
+    | '/base'
+    | '/novo'
+    | '/relatorio'
+    | '/veiculos'
+    | '/voucher/$id'
   id:
     | '__root__'
     | '/'
@@ -84,6 +107,7 @@ export interface FileRouteTypes {
     | '/base'
     | '/novo'
     | '/relatorio'
+    | '/veiculos'
     | '/voucher/$id'
   fileRoutesById: FileRoutesById
 }
@@ -93,11 +117,19 @@ export interface RootRouteChildren {
   BaseRoute: typeof BaseRoute
   NovoRoute: typeof NovoRoute
   RelatorioRoute: typeof RelatorioRoute
+  VeiculosRoute: typeof VeiculosRoute
   VoucherIdRoute: typeof VoucherIdRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/veiculos': {
+      id: '/veiculos'
+      path: '/veiculos'
+      fullPath: '/veiculos'
+      preLoaderRoute: typeof VeiculosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/relatorio': {
       id: '/relatorio'
       path: '/relatorio'
@@ -149,18 +181,9 @@ const rootRouteChildren: RootRouteChildren = {
   BaseRoute: BaseRoute,
   NovoRoute: NovoRoute,
   RelatorioRoute: RelatorioRoute,
+  VeiculosRoute: VeiculosRoute,
   VoucherIdRoute: VoucherIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

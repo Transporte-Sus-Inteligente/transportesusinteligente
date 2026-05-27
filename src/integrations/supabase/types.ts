@@ -53,6 +53,7 @@ export type Database = {
           unidade_solicitante: string
           updated_at: string
           veiculo: string | null
+          veiculo_id: string | null
           veiculo_placa: string | null
         }
         Insert: {
@@ -93,6 +94,7 @@ export type Database = {
           unidade_solicitante: string
           updated_at?: string
           veiculo?: string | null
+          veiculo_id?: string | null
           veiculo_placa?: string | null
         }
         Update: {
@@ -133,9 +135,18 @@ export type Database = {
           unidade_solicitante?: string
           updated_at?: string
           veiculo?: string | null
+          veiculo_id?: string | null
           veiculo_placa?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "agendamentos_veiculo_id_fkey"
+            columns: ["veiculo_id"]
+            isOneToOne: false
+            referencedRelation: "veiculos"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       historico_alteracoes: {
         Row: {
@@ -174,6 +185,45 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      veiculos: {
+        Row: {
+          ativo: boolean
+          capacidade: number
+          created_at: string
+          id: string
+          motorista_nome: string | null
+          motorista_telefone: string | null
+          nome: string
+          placa: string
+          tipo: string
+          updated_at: string
+        }
+        Insert: {
+          ativo?: boolean
+          capacidade: number
+          created_at?: string
+          id?: string
+          motorista_nome?: string | null
+          motorista_telefone?: string | null
+          nome: string
+          placa: string
+          tipo: string
+          updated_at?: string
+        }
+        Update: {
+          ativo?: boolean
+          capacidade?: number
+          created_at?: string
+          id?: string
+          motorista_nome?: string | null
+          motorista_telefone?: string | null
+          nome?: string
+          placa?: string
+          tipo?: string
+          updated_at?: string
+        }
+        Relationships: []
       }
     }
     Views: {
