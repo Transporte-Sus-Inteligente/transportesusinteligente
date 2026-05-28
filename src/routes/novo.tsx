@@ -6,8 +6,9 @@ import {
   criarAgendamento, listarAgendamentos, STATUS_LIST, RACA_COR_LIST, calcularIdade,
   type AgendamentoInsert, type Acompanhante, type ContatoEmergencia,
 } from "@/lib/agendamentos";
-import { listarVeiculos, calcularOcupacao } from "@/lib/veiculos";
+import { listarVeiculos, calcularOcupacao, detectarConflitoHorario } from "@/lib/veiculos";
 import { PageHeader } from "@/components/AppShell";
+import { useAuth } from "@/lib/auth";
 import { Save, Plus, Trash2, Truck } from "lucide-react";
 
 export const Route = createFileRoute("/novo")({
@@ -26,21 +27,25 @@ const empty: AgendamentoInsert = {
   raca_cor: "", data_nascimento: "",
   data_viagem: new Date().toISOString().slice(0, 10),
   horario_procedimento: "08:00",
-  horario_saida: "06:00", local_saida: "",
+  horario_saida: "06:00", horario_retorno_previsto: "12:00", local_saida: "",
   municipio_destino: "", unidade_destino: "", procedimento: "",
   unidade_solicitante: "Não informada", necessita_acompanhante: false,
   nome_acompanhante: "", observacoes: "", status: "Agendado",
   acompanhantes: [],
   contato_emergencia: { nome: "", telefone: "", vinculo: "" },
+  comorbidades: "", necessidade_especial: false,
 };
 
 function NovoAgendamento() {
+function NovoAgendamento() {
+  const { isMarcacao, isAdmin, isLogistica } = useAuth();
+  const podeVerVeiculo = isAdmin || isLogistica;
   const [form, setForm] = useState<AgendamentoInsert>(empty);
   const [acomp, setAcomp] = useState<Acompanhante[]>([]);
   const [emerg, setEmerg] = useState<ContatoEmergencia>({ nome: "", telefone: "", vinculo: "" });
   const [saving, setSaving] = useState(false);
   const nav = useNavigate();
-  const { data: veiculos = [] } = useQuery({ queryKey: ["veiculos"], queryFn: listarVeiculos });
+  const { data: veiculos = [] } = useQuery({ queryKey: ["veiculos"], queryFn: listarVeiculos, enabled: podeVerVeiculo });
   const { data: todos = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
 
   const idade = useMemo(() => calcularIdade(form.data_nascimento), [form.data_nascimento]);
@@ -53,7 +58,10 @@ function NovoAgendamento() {
     return calcularOcupacao(veiculo, lista);
   }, [veiculo, todos, form.data_viagem]);
   const excede = !!ocupacao && (ocupacao.ocupados + lugaresNecessarios) > ocupacao.capacidade;
-
+  const conflito = useMemo(() => {
+    if (!form.veiculo_id) return null;
+    return detectarConflitoHorario(form.veiculo_id, form.data_viagem, form.horario_saida, form.horario_retorno_previsto, null, todos);
+  }, [form.veiculo_id, form.data_viagem, form.horario_saida, form.horario_retorno_previsto, todos]);
   function set<K extends keyof AgendamentoInsert>(k: K, v: AgendamentoInsert[K]) {
     setForm((s) => ({ ...s, [k]: v }));
   }
@@ -74,6 +82,10 @@ function NovoAgendamento() {
     if (!form.cpf?.trim()) { toast.error("CPF é obrigatório."); return; }
     if (form.veiculo_id && excede) {
       toast.error("VEÍCULO LOTADO — selecione outro veículo.");
+      return;
+    }
+    if (conflito) {
+      toast.error(`CONFLITO DE HORÁRIO — veículo em uso entre ${conflito.horario_saida?.slice(0,5)} e ${conflito.horario_retorno_previsto?.slice(0,5)}.`);
       return;
     }
     setSaving(true);
