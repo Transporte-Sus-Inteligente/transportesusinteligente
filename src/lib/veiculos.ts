@@ -6,17 +6,36 @@ export type Veiculo = Database["public"]["Tables"]["veiculos"]["Row"];
 export type VeiculoInsert = Database["public"]["Tables"]["veiculos"]["Insert"];
 export type VeiculoUpdate = Database["public"]["Tables"]["veiculos"]["Update"];
 
-export type TipoVeiculo = "VAN" | "CARRO_PASSEIO";
+export type TipoVeiculo =
+  | "VAN"
+  | "CARRO_PASSEIO"
+  | "AMBULANCIA"
+  | "ONIBUS"
+  | "MICRO_ONIBUS"
+  | "CARRO_ASSISTENCIA"
+  | "CARRO_SUBSTITUTO";
 
 export const CAPACIDADE_POR_TIPO: Record<TipoVeiculo, number> = {
   VAN: 16,
   CARRO_PASSEIO: 4,
+  AMBULANCIA: 2,
+  ONIBUS: 44,
+  MICRO_ONIBUS: 24,
+  CARRO_ASSISTENCIA: 4,
+  CARRO_SUBSTITUTO: 4,
 };
 
 export const TIPO_LABEL: Record<TipoVeiculo, string> = {
   VAN: "Van (16 lugares)",
   CARRO_PASSEIO: "Carro de passeio (4 lugares)",
+  AMBULANCIA: "Ambulância (2 lugares)",
+  ONIBUS: "Ônibus (44 lugares)",
+  MICRO_ONIBUS: "Micro-ônibus (24 lugares)",
+  CARRO_ASSISTENCIA: "Carro da Assistência (4 lugares)",
+  CARRO_SUBSTITUTO: "Carro substituto (4 lugares)",
 };
+
+export const TIPOS: TipoVeiculo[] = ["VAN", "CARRO_PASSEIO", "AMBULANCIA", "ONIBUS", "MICRO_ONIBUS", "CARRO_ASSISTENCIA", "CARRO_SUBSTITUTO"];
 
 export type Ocupacao = {
   capacidade: number;
@@ -41,6 +60,32 @@ export function calcularOcupacao(
   const lotado = ocupados >= veiculo.capacidade;
   const alerta: Ocupacao["alerta"] = lotado ? "LOTADO" : restantes <= 5 ? "POUCAS_VAGAS" : "OK";
   return { capacidade: veiculo.capacidade, ocupados, restantes, lotado, alerta };
+}
+
+/** Verifica se há sobreposição de horário (saída → retorno) com outro agendamento ATIVO do mesmo veículo no mesmo dia. */
+export function detectarConflitoHorario(
+  veiculoId: string,
+  data: string,
+  saida: string | null | undefined,
+  retorno: string | null | undefined,
+  ignorarId: string | null,
+  agendamentos: Agendamento[],
+): Agendamento | null {
+  if (!saida || !retorno) return null;
+  const s = saida.slice(0, 5);
+  const r = retorno.slice(0, 5);
+  for (const a of agendamentos) {
+    if (a.veiculo_id !== veiculoId) continue;
+    if (a.data_viagem !== data) continue;
+    if (a.status === "Cancelado") continue;
+    if (ignorarId && a.id === ignorarId) continue;
+    if (!a.horario_saida || !a.horario_retorno_previsto) continue;
+    const as = a.horario_saida.slice(0, 5);
+    const ar = a.horario_retorno_previsto.slice(0, 5);
+    // overlap: as < r && s < ar
+    if (as < r && s < ar) return a;
+  }
+  return null;
 }
 
 export async function listarVeiculos(): Promise<Veiculo[]> {

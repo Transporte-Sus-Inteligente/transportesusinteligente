@@ -1,26 +1,42 @@
-import { Link, useLocation } from "@tanstack/react-router";
-import { LayoutDashboard, CalendarPlus, ClipboardList, Database, Printer, Heart, User, Truck } from "lucide-react";
-import { useEffect, useState } from "react";
-import { getUsuario, setUsuario } from "@/lib/agendamentos";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+import { LayoutDashboard, CalendarPlus, ClipboardList, Database, Printer, Heart, User, Truck, Users, LogOut } from "lucide-react";
+import { useEffect, useMemo } from "react";
+import { useAuth, setorLabel, type AppRole } from "@/lib/auth";
 
-const NAV = [
-  { to: "/", label: "Dashboard", icon: LayoutDashboard },
-  { to: "/novo", label: "Novo Agendamento", icon: CalendarPlus },
-  { to: "/agenda", label: "Agenda Diária", icon: ClipboardList },
-  { to: "/veiculos", label: "Veículos", icon: Truck },
-  { to: "/base", label: "Base de Dados", icon: Database },
-  { to: "/relatorio", label: "Relatório", icon: Printer },
-] as const;
+type NavItem = { to: string; label: string; icon: typeof LayoutDashboard; roles: AppRole[] };
+const NAV: NavItem[] = [
+  { to: "/", label: "Dashboard", icon: LayoutDashboard, roles: ["admin", "logistica"] },
+  { to: "/novo", label: "Novo Agendamento", icon: CalendarPlus, roles: ["admin", "logistica", "marcacao"] },
+  { to: "/agenda", label: "Agenda Diária", icon: ClipboardList, roles: ["admin", "logistica", "marcacao"] },
+  { to: "/veiculos", label: "Veículos", icon: Truck, roles: ["admin", "logistica"] },
+  { to: "/base", label: "Base de Dados", icon: Database, roles: ["admin", "logistica", "marcacao"] },
+  { to: "/relatorio", label: "Relatório", icon: Printer, roles: ["admin", "logistica"] },
+  { to: "/admin/usuarios", label: "Usuários", icon: Users, roles: ["admin"] },
+];
+
+const PUBLIC_ROUTES = ["/login", "/signup", "/pendente"];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const loc = useLocation();
-  const [user, setUser] = useState("Sistema");
+  const nav = useNavigate();
+  const { loading, session, profile, roles, isAprovado, signOut } = useAuth();
 
-  useEffect(() => { setUser(getUsuario()); }, []);
+  const isPublic = PUBLIC_ROUTES.includes(loc.pathname);
+  const isPrint = loc.pathname.startsWith("/voucher/");
 
-  function onUserChange(v: string) {
-    setUser(v);
-    setUsuario(v);
+  useEffect(() => {
+    if (loading) return;
+    if (isPublic) return;
+    if (!session) { nav({ to: "/login" }); return; }
+    if (!isAprovado) { nav({ to: "/pendente" }); return; }
+  }, [loading, session, isAprovado, isPublic, loc.pathname, nav]);
+
+  const visibleNav = useMemo(() => NAV.filter((n) => n.roles.some((r) => roles.includes(r))), [roles]);
+
+  // Public/print pages render bare
+  if (isPublic || isPrint) return <>{children}</>;
+  if (loading || !session || !isAprovado) {
+    return <div className="min-h-screen grid place-items-center bg-background text-sm text-muted-foreground">Carregando…</div>;
   }
 
   return (
@@ -28,9 +44,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <aside className="no-print w-64 shrink-0 bg-sidebar text-sidebar-foreground flex flex-col">
         <div className="px-6 py-6 border-b border-white/10">
           <div className="flex items-center gap-2">
-            <div className="h-9 w-9 rounded-lg bg-accent grid place-items-center">
-              <Heart className="h-5 w-5 text-accent-foreground" />
-            </div>
+            <div className="h-9 w-9 rounded-lg bg-accent grid place-items-center"><Heart className="h-5 w-5 text-accent-foreground" /></div>
             <div>
               <div className="text-sm font-semibold leading-tight">Saúde Municipal</div>
               <div className="text-xs opacity-70">Transporte de Pacientes</div>
@@ -39,16 +53,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
 
         <nav className="flex-1 px-3 py-4 space-y-1">
-          {NAV.map(({ to, label, icon: Icon }) => {
+          {visibleNav.map(({ to, label, icon: Icon }) => {
             const active = loc.pathname === to;
             return (
-              <Link
-                key={to}
-                to={to}
-                className={`flex items-center gap-3 rounded-md px-3 py-2.5 text-sm transition-colors ${
-                  active ? "bg-sidebar-active text-white shadow-sm" : "hover:bg-white/5"
-                }`}
-              >
+              <Link key={to} to={to} className={`flex items-center gap-3 rounded-md px-3 py-2.5 text-sm transition-colors ${active ? "bg-sidebar-active text-white shadow-sm" : "hover:bg-white/5"}`}>
                 <Icon className="h-4 w-4" />
                 {label}
               </Link>
@@ -56,16 +64,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           })}
         </nav>
 
-        <div className="px-4 py-4 border-t border-white/10 text-xs">
-          <label className="flex items-center gap-2 opacity-80 mb-1">
-            <User className="h-3.5 w-3.5" /> Usuário responsável
-          </label>
-          <input
-            value={user}
-            onChange={(e) => onUserChange(e.target.value)}
-            className="w-full rounded bg-white/10 px-2 py-1.5 text-sm outline-none focus:bg-white/15"
-            placeholder="Seu nome"
-          />
+        <div className="px-4 py-4 border-t border-white/10 text-xs space-y-2">
+          <div className="flex items-center gap-2">
+            <div className="h-7 w-7 rounded-full bg-white/15 grid place-items-center"><User className="h-3.5 w-3.5" /></div>
+            <div className="min-w-0 flex-1">
+              <div className="font-semibold truncate">{profile?.nome || profile?.email}</div>
+              <div className="opacity-70 text-[10px] uppercase tracking-wide">{setorLabel(roles)}</div>
+            </div>
+          </div>
+          <button onClick={() => { void signOut().then(() => nav({ to: "/login" })); }} className="w-full inline-flex items-center justify-center gap-1.5 h-8 rounded bg-white/10 hover:bg-white/15 text-xs">
+            <LogOut className="h-3.5 w-3.5" /> Sair
+          </button>
         </div>
       </aside>
 

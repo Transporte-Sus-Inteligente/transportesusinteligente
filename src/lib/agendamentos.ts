@@ -70,11 +70,14 @@ export async function listarAgendamentos() {
 export async function criarAgendamento(input: AgendamentoInsert) {
   const usuario = getUsuario();
   const idade = calcularIdade(input.data_nascimento);
+  const { data: userData } = await supabase.auth.getUser();
+  const userId = userData.user?.id ?? null;
   const payload = {
     ...input,
     idade: idade ?? input.idade ?? null,
     criado_por: usuario,
     atualizado_por: usuario,
+    criado_por_user_id: userId,
   };
 
   // dedup por CPF + data + unidade + horário

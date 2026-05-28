@@ -6,8 +6,9 @@ import {
   criarAgendamento, listarAgendamentos, STATUS_LIST, RACA_COR_LIST, calcularIdade,
   type AgendamentoInsert, type Acompanhante, type ContatoEmergencia,
 } from "@/lib/agendamentos";
-import { listarVeiculos, calcularOcupacao } from "@/lib/veiculos";
+import { listarVeiculos, calcularOcupacao, detectarConflitoHorario } from "@/lib/veiculos";
 import { PageHeader } from "@/components/AppShell";
+import { useAuth } from "@/lib/auth";
 import { Save, Plus, Trash2, Truck } from "lucide-react";
 
 export const Route = createFileRoute("/novo")({
@@ -26,21 +27,24 @@ const empty: AgendamentoInsert = {
   raca_cor: "", data_nascimento: "",
   data_viagem: new Date().toISOString().slice(0, 10),
   horario_procedimento: "08:00",
-  horario_saida: "06:00", local_saida: "",
+  horario_saida: "06:00", horario_retorno_previsto: "12:00", local_saida: "",
   municipio_destino: "", unidade_destino: "", procedimento: "",
   unidade_solicitante: "Não informada", necessita_acompanhante: false,
   nome_acompanhante: "", observacoes: "", status: "Agendado",
   acompanhantes: [],
   contato_emergencia: { nome: "", telefone: "", vinculo: "" },
+  comorbidades: "", necessidade_especial: false,
 };
 
 function NovoAgendamento() {
+  const { isMarcacao, isAdmin, isLogistica } = useAuth();
+  const podeVerVeiculo = isAdmin || isLogistica;
   const [form, setForm] = useState<AgendamentoInsert>(empty);
   const [acomp, setAcomp] = useState<Acompanhante[]>([]);
   const [emerg, setEmerg] = useState<ContatoEmergencia>({ nome: "", telefone: "", vinculo: "" });
   const [saving, setSaving] = useState(false);
   const nav = useNavigate();
-  const { data: veiculos = [] } = useQuery({ queryKey: ["veiculos"], queryFn: listarVeiculos });
+  const { data: veiculos = [] } = useQuery({ queryKey: ["veiculos"], queryFn: listarVeiculos, enabled: podeVerVeiculo });
   const { data: todos = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
 
   const idade = useMemo(() => calcularIdade(form.data_nascimento), [form.data_nascimento]);
@@ -53,7 +57,10 @@ function NovoAgendamento() {
     return calcularOcupacao(veiculo, lista);
   }, [veiculo, todos, form.data_viagem]);
   const excede = !!ocupacao && (ocupacao.ocupados + lugaresNecessarios) > ocupacao.capacidade;
-
+  const conflito = useMemo(() => {
+    if (!form.veiculo_id) return null;
+    return detectarConflitoHorario(form.veiculo_id, form.data_viagem, form.horario_saida, form.horario_retorno_previsto, null, todos);
+  }, [form.veiculo_id, form.data_viagem, form.horario_saida, form.horario_retorno_previsto, todos]);
   function set<K extends keyof AgendamentoInsert>(k: K, v: AgendamentoInsert[K]) {
     setForm((s) => ({ ...s, [k]: v }));
   }
@@ -74,6 +81,10 @@ function NovoAgendamento() {
     if (!form.cpf?.trim()) { toast.error("CPF é obrigatório."); return; }
     if (form.veiculo_id && excede) {
       toast.error("VEÍCULO LOTADO — selecione outro veículo.");
+      return;
+    }
+    if (conflito) {
+      toast.error(`CONFLITO DE HORÁRIO — veículo em uso entre ${conflito.horario_saida?.slice(0,5)} e ${conflito.horario_retorno_previsto?.slice(0,5)}.`);
       return;
     }
     setSaving(true);
@@ -212,10 +223,23 @@ function NovoAgendamento() {
           <Field label="Horário de saída do transporte" required>
             <input type="time" className="input" required value={form.horario_saida ?? ""} onChange={(e) => set("horario_saida", e.target.value)} />
           </Field>
+          <Field label="Horário de retorno previsto">
+            <input type="time" className="input" value={form.horario_retorno_previsto ?? ""} onChange={(e) => set("horario_retorno_previsto", e.target.value)} />
+          </Field>
           <Field label="Local de saída do transporte" required full>
             <input className="input" required value={form.local_saida ?? ""} onChange={(e) => set("local_saida", e.target.value)} placeholder="Ex.: Garagem da Secretaria de Saúde" />
           </Field>
+          <Field label="Comorbidades / condição especial" full>
+            <textarea className="input min-h-20" value={form.comorbidades ?? ""} onChange={(e) => set("comorbidades", e.target.value)} placeholder="Ex.: hipertensão, diabetes, mobilidade reduzida…" />
+          </Field>
+          <Field label="" full>
+            <label className="inline-flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={form.necessidade_especial ?? false} onChange={(e) => set("necessidade_especial", e.target.checked)} />
+              Paciente com necessidade especial de transporte
+            </label>
+          </Field>
         </Section>
+
 
         <Section title="Acompanhantes (até 3)">
           <div className="md:col-span-2 space-y-3">
@@ -247,7 +271,7 @@ function NovoAgendamento() {
           </div>
         </Section>
 
-        <Section title="Veículo (opcional)">
+        {podeVerVeiculo && <Section title="Veículo (opcional)">
           <Field label="Selecionar veículo cadastrado" full>
             <select className="input" value={form.veiculo_id ?? ""} onChange={(e) => set("veiculo_id", e.target.value || null)}>
               <option value="">— Sem veículo —</option>
