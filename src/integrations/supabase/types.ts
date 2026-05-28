@@ -14,6 +14,30 @@ export type Database = {
   }
   public: {
     Tables: {
+      access_log: {
+        Row: {
+          acao: string
+          created_at: string
+          detalhes: Json | null
+          id: string
+          user_id: string | null
+        }
+        Insert: {
+          acao: string
+          created_at?: string
+          detalhes?: Json | null
+          id?: string
+          user_id?: string | null
+        }
+        Update: {
+          acao?: string
+          created_at?: string
+          detalhes?: Json | null
+          id?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       agendamentos: {
         Row: {
           acompanhantes: Json
@@ -22,15 +46,18 @@ export type Database = {
           cep: string | null
           cidade: string | null
           cns: string | null
+          comorbidades: string | null
           complemento: string | null
           contato_emergencia: Json | null
           cpf: string
           created_at: string
           criado_por: string | null
+          criado_por_user_id: string | null
           data_nascimento: string | null
           data_viagem: string
           estado: string | null
           horario_procedimento: string
+          horario_retorno_previsto: string | null
           horario_saida: string | null
           id: string
           idade: number | null
@@ -39,6 +66,7 @@ export type Database = {
           motorista_nome: string | null
           motorista_telefone: string | null
           municipio_destino: string
+          necessidade_especial: boolean
           necessita_acompanhante: boolean
           nome_acompanhante: string | null
           nome_paciente: string
@@ -63,15 +91,18 @@ export type Database = {
           cep?: string | null
           cidade?: string | null
           cns?: string | null
+          comorbidades?: string | null
           complemento?: string | null
           contato_emergencia?: Json | null
           cpf: string
           created_at?: string
           criado_por?: string | null
+          criado_por_user_id?: string | null
           data_nascimento?: string | null
           data_viagem: string
           estado?: string | null
           horario_procedimento: string
+          horario_retorno_previsto?: string | null
           horario_saida?: string | null
           id?: string
           idade?: number | null
@@ -80,6 +111,7 @@ export type Database = {
           motorista_nome?: string | null
           motorista_telefone?: string | null
           municipio_destino: string
+          necessidade_especial?: boolean
           necessita_acompanhante?: boolean
           nome_acompanhante?: string | null
           nome_paciente: string
@@ -104,15 +136,18 @@ export type Database = {
           cep?: string | null
           cidade?: string | null
           cns?: string | null
+          comorbidades?: string | null
           complemento?: string | null
           contato_emergencia?: Json | null
           cpf?: string
           created_at?: string
           criado_por?: string | null
+          criado_por_user_id?: string | null
           data_nascimento?: string | null
           data_viagem?: string
           estado?: string | null
           horario_procedimento?: string
+          horario_retorno_previsto?: string | null
           horario_saida?: string | null
           id?: string
           idade?: number | null
@@ -121,6 +156,7 @@ export type Database = {
           motorista_nome?: string | null
           motorista_telefone?: string | null
           municipio_destino?: string
+          necessidade_especial?: boolean
           necessita_acompanhante?: boolean
           nome_acompanhante?: string | null
           nome_paciente?: string
@@ -186,6 +222,66 @@ export type Database = {
           },
         ]
       }
+      profiles: {
+        Row: {
+          aprovado_em: string | null
+          aprovado_por: string | null
+          ativo: boolean
+          created_at: string
+          email: string
+          id: string
+          nome: string
+          status: Database["public"]["Enums"]["access_status"]
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          aprovado_em?: string | null
+          aprovado_por?: string | null
+          ativo?: boolean
+          created_at?: string
+          email: string
+          id?: string
+          nome?: string
+          status?: Database["public"]["Enums"]["access_status"]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          aprovado_em?: string | null
+          aprovado_por?: string | null
+          ativo?: boolean
+          created_at?: string
+          email?: string
+          id?: string
+          nome?: string
+          status?: Database["public"]["Enums"]["access_status"]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
       veiculos: {
         Row: {
           ativo: boolean
@@ -230,15 +326,38 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      check_conflito_veiculo: {
+        Args: {
+          _data: string
+          _ignorar_id?: string
+          _retorno: string
+          _saida: string
+          _veiculo_id: string
+        }
+        Returns: {
+          conflito_id: string
+          conflito_retorno: string
+          conflito_saida: string
+        }[]
+      }
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      is_aprovado: { Args: { _user_id: string }; Returns: boolean }
     }
     Enums: {
+      access_status: "pendente" | "aprovado" | "negado"
       agendamento_status:
         | "Agendado"
         | "Confirmado"
         | "Realizado"
         | "Faltou"
         | "Cancelado"
+      app_role: "admin" | "logistica" | "marcacao"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -366,6 +485,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      access_status: ["pendente", "aprovado", "negado"],
       agendamento_status: [
         "Agendado",
         "Confirmado",
@@ -373,6 +493,7 @@ export const Constants = {
         "Faltou",
         "Cancelado",
       ],
+      app_role: ["admin", "logistica", "marcacao"],
     },
   },
 } as const
