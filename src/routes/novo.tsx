@@ -37,7 +37,6 @@ const empty: AgendamentoInsert = {
 };
 
 function NovoAgendamento() {
-function NovoAgendamento() {
   const { isMarcacao, isAdmin, isLogistica } = useAuth();
   const podeVerVeiculo = isAdmin || isLogistica;
   const [form, setForm] = useState<AgendamentoInsert>(empty);
@@ -224,10 +223,23 @@ function NovoAgendamento() {
           <Field label="Horário de saída do transporte" required>
             <input type="time" className="input" required value={form.horario_saida ?? ""} onChange={(e) => set("horario_saida", e.target.value)} />
           </Field>
+          <Field label="Horário de retorno previsto">
+            <input type="time" className="input" value={form.horario_retorno_previsto ?? ""} onChange={(e) => set("horario_retorno_previsto", e.target.value)} />
+          </Field>
           <Field label="Local de saída do transporte" required full>
             <input className="input" required value={form.local_saida ?? ""} onChange={(e) => set("local_saida", e.target.value)} placeholder="Ex.: Garagem da Secretaria de Saúde" />
           </Field>
+          <Field label="Comorbidades / condição especial" full>
+            <textarea className="input min-h-20" value={form.comorbidades ?? ""} onChange={(e) => set("comorbidades", e.target.value)} placeholder="Ex.: hipertensão, diabetes, mobilidade reduzida…" />
+          </Field>
+          <Field label="" full>
+            <label className="inline-flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={form.necessidade_especial ?? false} onChange={(e) => set("necessidade_especial", e.target.checked)} />
+              Paciente com necessidade especial de transporte
+            </label>
+          </Field>
         </Section>
+
 
         <Section title="Acompanhantes (até 3)">
           <div className="md:col-span-2 space-y-3">
@@ -259,7 +271,7 @@ function NovoAgendamento() {
           </div>
         </Section>
 
-        <Section title="Veículo (opcional)">
+        {podeVerVeiculo && <Section title="Veículo (opcional)">
           <Field label="Selecionar veículo cadastrado" full>
             <select className="input" value={form.veiculo_id ?? ""} onChange={(e) => set("veiculo_id", e.target.value || null)}>
               <option value="">— Sem veículo —</option>
