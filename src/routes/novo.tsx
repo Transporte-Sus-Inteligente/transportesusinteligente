@@ -300,7 +300,9 @@ function NovoAgendamento() {
               ) : null}
             </div>
           )}
-        </Section>
+        </Section>}
+
+
 
 
         <Section title="Status e observações">
