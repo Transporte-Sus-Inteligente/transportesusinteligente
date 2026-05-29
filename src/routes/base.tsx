@@ -6,7 +6,7 @@ import {
   atualizarAgendamento, cancelarAgendamento, listarAgendamentos,
   STATUS_LIST, type Agendamento, type StatusAgendamento, getAcompanhantes,
 } from "@/lib/agendamentos";
-import { listarVeiculos, calcularOcupacao, lugaresDeAgendamento } from "@/lib/veiculos";
+import { listarVeiculos, calcularOcupacao, lugaresDeAgendamento, detectarConflitoHorario } from "@/lib/veiculos";
 import { exportarExcel, gerarRelatorioPDF } from "@/lib/exporters";
 import { PageHeader } from "@/components/AppShell";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -247,6 +247,9 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
   const { data: veiculos = [] } = useQuery({ queryKey: ["veiculos"], queryFn: listarVeiculos });
   const { data: todos = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
   const [veiculoId, setVeiculoId] = useState<string>(row.veiculo_id ?? "");
+  const [horarioSaida, setHorarioSaida] = useState<string>(row.horario_saida?.slice(0, 5) ?? "");
+  const [horarioRetorno, setHorarioRetorno] = useState<string>(row.horario_retorno_previsto?.slice(0, 5) ?? "");
+  const [localSaida, setLocalSaida] = useState<string>(row.local_saida ?? "");
   const [obs, setObs] = useState(row.observacao_viagem ?? "");
   const [saving, setSaving] = useState(false);
 
@@ -259,10 +262,18 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
 
   const lugaresNecessarios = lugaresDeAgendamento(row);
   const excede = !!ocupacao && (ocupacao.ocupados + lugaresNecessarios) > ocupacao.capacidade;
+  const conflito = useMemo(() => {
+    if (!veiculoId) return null;
+    return detectarConflitoHorario(veiculoId, row.data_viagem, horarioSaida || null, horarioRetorno || null, row.id, todos);
+  }, [veiculoId, row.data_viagem, row.id, horarioSaida, horarioRetorno, todos]);
 
   async function save() {
     if (veiculoId && excede) {
       toast.error("VEÍCULO LOTADO — selecione outro veículo.");
+      return;
+    }
+    if (conflito) {
+      toast.error(`CONFLITO DE HORÁRIO — veículo em uso entre ${conflito.horario_saida?.slice(0,5)} e ${conflito.horario_retorno_previsto?.slice(0,5)}.`);
       return;
     }
     setSaving(true);
@@ -273,6 +284,9 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
         veiculo_placa: veiculo?.placa ?? null,
         motorista_nome: veiculo?.motorista_nome ?? null,
         motorista_telefone: veiculo?.motorista_telefone ?? null,
+        horario_saida: horarioSaida || null,
+        horario_retorno_previsto: horarioRetorno || null,
+        local_saida: localSaida || null,
         observacao_viagem: obs || null,
       });
       toast.success("Veículo vinculado ao agendamento.");
@@ -282,10 +296,10 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
   }
 
   return (
-    <Modal title="Associar veículo ao agendamento" onClose={onClose}>
+    <Modal title="Logística — veículo, motorista e horários" onClose={onClose}>
       <div className="p-6 space-y-4 text-sm">
         <p className="text-xs text-muted-foreground">
-          Paciente: <strong>{row.nome_paciente}</strong> · {formatBR(row.data_viagem)} · {row.municipio_destino} · Ocupa <strong>{lugaresNecessarios} lugar(es)</strong>
+          Paciente: <strong>{row.nome_paciente}</strong> · {formatBR(row.data_viagem)} · Procedimento {row.horario_procedimento.slice(0, 5)} · {row.municipio_destino} · Ocupa <strong>{lugaresNecessarios} lugar(es)</strong>
         </p>
         <Lbl label="Veículo cadastrado">
           <select className="i" value={veiculoId} onChange={(e) => setVeiculoId(e.target.value)}>
@@ -297,9 +311,30 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
           {veiculos.length === 0 && (
             <p className="text-[11px] text-warning mt-1">Nenhum veículo cadastrado. Cadastre em <strong>Veículos</strong>.</p>
           )}
+          {veiculo && (
+            <p className="text-[11px] text-muted-foreground mt-1">
+              Motorista: <strong>{veiculo.motorista_nome ?? "—"}</strong> · Tel.: {veiculo.motorista_telefone ?? "—"}
+            </p>
+          )}
+        </Lbl>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <Lbl label="Horário de saída do veículo">
+            <input type="time" className="i" value={horarioSaida} onChange={(e) => setHorarioSaida(e.target.value)} />
+          </Lbl>
+          <Lbl label="Horário de retorno previsto">
+            <input type="time" className="i" value={horarioRetorno} onChange={(e) => setHorarioRetorno(e.target.value)} />
+          </Lbl>
+        </div>
+        <Lbl label="Local de saída do transporte">
+          <input className="i" value={localSaida} onChange={(e) => setLocalSaida(e.target.value)} placeholder="Ex.: Garagem da Secretaria de Saúde" />
         </Lbl>
         {ocupacao && veiculo && (
           <OcupacaoCard ocupacao={ocupacao} lugaresNecessarios={lugaresNecessarios} excede={excede} />
+        )}
+        {conflito && (
+          <p className="text-xs font-bold text-destructive rounded-lg border border-destructive/40 bg-destructive/5 p-2">
+            🚫 CONFLITO DE HORÁRIO — veículo já em uso entre {conflito.horario_saida?.slice(0,5)} e {conflito.horario_retorno_previsto?.slice(0,5)}.
+          </p>
         )}
         <Lbl label="Observação da viagem">
           <textarea className="i min-h-20" value={obs} onChange={(e) => setObs(e.target.value)} />
@@ -309,6 +344,7 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
     </Modal>
   );
 }
+
 
 function OcupacaoCard({ ocupacao, lugaresNecessarios, excede }: { ocupacao: ReturnType<typeof calcularOcupacao>; lugaresNecessarios: number; excede: boolean }) {
   const pct = Math.min(100, (ocupacao.ocupados / ocupacao.capacidade) * 100);

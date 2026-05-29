@@ -209,6 +209,17 @@ function VoucherTermico({
       </div>
 
 
+      {/* Comorbidade */}
+      <div style={{ marginTop: "1mm", fontSize: "8pt", lineHeight: 1.2, fontWeight: 900 }}>
+        COMORBIDADE:{" "}
+        <span style={{ background: data.comorbidades || data.necessidade_especial ? "#000" : "transparent", color: data.comorbidades || data.necessidade_especial ? "#fff" : "#000", padding: "0 1mm" }}>
+          {data.comorbidades || data.necessidade_especial ? "SIM" : "NÃO"}
+        </span>
+        {data.comorbidades && (
+          <div style={{ fontSize: "7pt", fontWeight: 700, marginTop: "0.5mm", textTransform: "uppercase" }}>{data.comorbidades}</div>
+        )}
+      </div>
+
       {/* Acompanhantes */}
       {acomp.length > 0 && (
         <div style={{ marginTop: "1mm", fontSize: "7.5pt", lineHeight: 1.25, fontWeight: 700 }}>
@@ -222,6 +233,7 @@ function VoucherTermico({
           ))}
         </div>
       )}
+
 
       {/* Local de saída */}
       {data.local_saida && (
