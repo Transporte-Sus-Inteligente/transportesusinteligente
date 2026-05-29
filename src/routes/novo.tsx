@@ -38,7 +38,7 @@ const empty: AgendamentoInsert = {
 
 
 function NovoAgendamento() {
-  const { isMarcacao, isAdmin, isLogistica } = useAuth();
+  const { isAdmin, isLogistica } = useAuth();
   const podeVerVeiculo = isAdmin || isLogistica;
   const [form, setForm] = useState<AgendamentoInsert>(empty);
   const [acomp, setAcomp] = useState<Acompanhante[]>([]);
