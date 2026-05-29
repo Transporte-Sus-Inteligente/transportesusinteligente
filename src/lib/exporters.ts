@@ -82,6 +82,68 @@ export function exportarExcel(rows: Agendamento[], nome = "agendamentos", veicul
   XLSX.writeFile(wb, `${nome}-${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
 
+/** Planilha de Viagem: uma aba por veículo, com pacientes, acompanhantes e bloco de assinatura. */
+export function exportarPlanilhaViagem(rows: Agendamento[], veiculos: Veiculo[], dataISO: string) {
+  const wb = XLSX.utils.book_new();
+  const vMap = new Map(veiculos.map((v) => [v.id, v]));
+  const porVeiculo = new Map<string, Agendamento[]>();
+  for (const r of rows) {
+    if (r.data_viagem !== dataISO) continue;
+    const key = r.veiculo_id ?? "__sem__";
+    if (!porVeiculo.has(key)) porVeiculo.set(key, []);
+    porVeiculo.get(key)!.push(r);
+  }
+  if (porVeiculo.size === 0) {
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["Sem agendamentos na data"]]), "Vazio");
+  }
+  for (const [vid, lista] of porVeiculo) {
+    const v = vid === "__sem__" ? null : vMap.get(vid) ?? null;
+    const titulo = v ? `${v.nome} · ${v.placa}` : "Sem veículo atribuído";
+    const aoa: (string | number)[][] = [];
+    aoa.push(["PLANILHA DE VIAGEM"]);
+    aoa.push([`Data: ${formatarDataBR(dataISO)}`]);
+    aoa.push([`Veículo: ${titulo}`]);
+    aoa.push([`Motorista: ${v?.motorista_nome ?? "—"}  ·  Tel.: ${v?.motorista_telefone ?? "—"}`]);
+    aoa.push([`Capacidade: ${v?.capacidade ?? "—"} lugares`]);
+    aoa.push([]);
+    aoa.push(["#", "Paciente", "CPF", "Endereço", "Bairro", "Cidade", "Telefone", "Procedimento", "Destino", "Acompanhante(s)", "Comorbidades"]);
+    lista.forEach((r, i) => {
+      const endereco = [r.logradouro, r.numero, r.complemento].filter(Boolean).join(", ");
+      aoa.push([
+        i + 1,
+        r.nome_paciente,
+        r.cpf,
+        endereco,
+        r.bairro ?? "",
+        r.cidade ?? "",
+        r.telefone,
+        r.procedimento,
+        `${r.municipio_destino} - ${r.unidade_destino}`,
+        acompString(r) || "—",
+        r.comorbidades ?? "",
+      ]);
+    });
+    aoa.push([]);
+    aoa.push(["ACOMPANHANTES ADICIONAIS (preenchimento manual)"]);
+    aoa.push(["#", "Nome", "CPF", "Vínculo com paciente"]);
+    aoa.push([1, "", "", ""]);
+    aoa.push([2, "", "", ""]);
+    aoa.push([3, "", "", ""]);
+    aoa.push([]);
+    aoa.push([]);
+    aoa.push(["Motorista"]);
+    aoa.push(["Assinatura: _______________________________________"]);
+    aoa.push([]);
+    aoa.push(["Responsável pela Divisão de Veículos"]);
+    aoa.push(["Assinatura: _______________________________________"]);
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws["!cols"] = [{ wch: 4 }, { wch: 28 }, { wch: 14 }, { wch: 30 }, { wch: 18 }, { wch: 16 }, { wch: 14 }, { wch: 24 }, { wch: 28 }, { wch: 30 }, { wch: 24 }];
+    const safe = (titulo || "Veiculo").replace(/[^A-Za-z0-9 _-]/g, "").slice(0, 28) || "Veiculo";
+    XLSX.utils.book_append_sheet(wb, ws, safe);
+  }
+  XLSX.writeFile(wb, `planilha-viagem-${dataISO}.xlsx`);
+}
+
 export function gerarRelatorioPDF(rows: Agendamento[], inicio: string, fim?: string) {
   const dataRef = inicio;
   const periodoLabel = !fim || fim === inicio ? formatarDataBR(inicio) : `${formatarDataBR(inicio)} a ${formatarDataBR(fim)}`;
