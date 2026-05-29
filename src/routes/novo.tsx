@@ -27,7 +27,7 @@ const empty: AgendamentoInsert = {
   raca_cor: "", data_nascimento: "",
   data_viagem: new Date().toISOString().slice(0, 10),
   horario_procedimento: "08:00",
-  horario_saida: "06:00", horario_retorno_previsto: "12:00", local_saida: "",
+  horario_saida: null, horario_retorno_previsto: null, local_saida: "",
   municipio_destino: "", unidade_destino: "", procedimento: "",
   unidade_solicitante: "Não informada", necessita_acompanhante: false,
   nome_acompanhante: "", observacoes: "", status: "Agendado",
@@ -36,8 +36,9 @@ const empty: AgendamentoInsert = {
   comorbidades: "", necessidade_especial: false,
 };
 
+
 function NovoAgendamento() {
-  const { isMarcacao, isAdmin, isLogistica } = useAuth();
+  const { isAdmin, isLogistica } = useAuth();
   const podeVerVeiculo = isAdmin || isLogistica;
   const [form, setForm] = useState<AgendamentoInsert>(empty);
   const [acomp, setAcomp] = useState<Acompanhante[]>([]);
@@ -220,15 +221,20 @@ function NovoAgendamento() {
           <Field label="Procedimento" required>
             <input className="input" required value={form.procedimento} onChange={(e) => set("procedimento", e.target.value)} />
           </Field>
-          <Field label="Horário de saída do transporte" required>
-            <input type="time" className="input" required value={form.horario_saida ?? ""} onChange={(e) => set("horario_saida", e.target.value)} />
-          </Field>
-          <Field label="Horário de retorno previsto">
-            <input type="time" className="input" value={form.horario_retorno_previsto ?? ""} onChange={(e) => set("horario_retorno_previsto", e.target.value)} />
-          </Field>
-          <Field label="Local de saída do transporte" required full>
-            <input className="input" required value={form.local_saida ?? ""} onChange={(e) => set("local_saida", e.target.value)} placeholder="Ex.: Garagem da Secretaria de Saúde" />
-          </Field>
+          {podeVerVeiculo && (
+            <>
+              <Field label="Horário de saída do transporte">
+                <input type="time" className="input" value={form.horario_saida ?? ""} onChange={(e) => set("horario_saida", e.target.value)} />
+              </Field>
+              <Field label="Horário de retorno previsto">
+                <input type="time" className="input" value={form.horario_retorno_previsto ?? ""} onChange={(e) => set("horario_retorno_previsto", e.target.value)} />
+              </Field>
+              <Field label="Local de saída do transporte" full>
+                <input className="input" value={form.local_saida ?? ""} onChange={(e) => set("local_saida", e.target.value)} placeholder="Ex.: Garagem da Secretaria de Saúde" />
+              </Field>
+            </>
+          )}
+
           <Field label="Comorbidades / condição especial" full>
             <textarea className="input min-h-20" value={form.comorbidades ?? ""} onChange={(e) => set("comorbidades", e.target.value)} placeholder="Ex.: hipertensão, diabetes, mobilidade reduzida…" />
           </Field>
