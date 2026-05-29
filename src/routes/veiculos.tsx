@@ -195,8 +195,9 @@ function VeiculoDialog({ veiculo, onClose }: { veiculo: Veiculo | null; onClose:
         <div className="p-6 space-y-4 text-sm">
           <Lbl label="Tipo do veículo">
             <select className="i" value={tipo} onChange={(e) => setTipo(e.target.value as TipoVeiculo)}>
-              <option value="VAN">{TIPO_LABEL.VAN}</option>
-              <option value="CARRO_PASSEIO">{TIPO_LABEL.CARRO_PASSEIO}</option>
+              {(["VAN","CARRO_PASSEIO","AMBULANCIA","ONIBUS","MICRO_ONIBUS","CARRO_ASSISTENCIA","CARRO_SUBSTITUTO"] as TipoVeiculo[]).map((t) => (
+                <option key={t} value={t}>{TIPO_LABEL[t]}</option>
+              ))}
             </select>
             <p className="text-[11px] text-muted-foreground mt-1">Capacidade automática: <strong>{CAPACIDADE_POR_TIPO[tipo]} lugares</strong></p>
           </Lbl>
