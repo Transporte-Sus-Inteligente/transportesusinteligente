@@ -40,7 +40,11 @@ export function calcularIdade(dataNasc?: string | null): number | null {
 
 export function getAcompanhantes(r: Pick<Agendamento, "acompanhantes">): Acompanhante[] {
   const arr = (r.acompanhantes as unknown) as Acompanhante[] | null;
-  return Array.isArray(arr) ? arr.filter((a) => a && a.nome) : [];
+  return Array.isArray(arr) ? arr.filter((a) => a && typeof a === "object") : [];
+}
+
+export function getAcompanhantesPreenchidos(r: Pick<Agendamento, "acompanhantes">): Acompanhante[] {
+  return getAcompanhantes(r).filter((a) => (a.nome ?? "").trim());
 }
 
 export function getContatoEmergencia(r: Pick<Agendamento, "contato_emergencia">): ContatoEmergencia | null {
