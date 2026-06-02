@@ -251,6 +251,9 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
   const [horarioRetorno, setHorarioRetorno] = useState<string>(row.horario_retorno_previsto?.slice(0, 5) ?? "");
   const [localSaida, setLocalSaida] = useState<string>(row.local_saida ?? "");
   const [obs, setObs] = useState(row.observacao_viagem ?? "");
+  const [acomp, setAcomp] = useState(() =>
+    getAcompanhantes(row).map((a) => ({ nome: a.nome ?? "", cpf: a.cpf ?? "" }))
+  );
   const [saving, setSaving] = useState(false);
 
   const veiculo = veiculos.find((v) => v.id === veiculoId) ?? null;
@@ -288,6 +291,9 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
         horario_retorno_previsto: horarioRetorno || null,
         local_saida: localSaida || null,
         observacao_viagem: obs || null,
+        acompanhantes: acomp as never,
+        nome_acompanhante: acomp.find((a) => a.nome.trim())?.nome || null,
+        necessita_acompanhante: acomp.length > 0,
       });
       toast.success("Veículo vinculado ao agendamento.");
       onClose();
@@ -336,6 +342,28 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
             🚫 CONFLITO DE HORÁRIO — veículo já em uso entre {conflito.horario_saida?.slice(0,5)} e {conflito.horario_retorno_previsto?.slice(0,5)}.
           </p>
         )}
+        <div className="rounded-lg border bg-muted/30 p-3 space-y-2">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-semibold">Acompanhantes informados pela Marcação</span>
+            <span className="font-mono">{acomp.length} {acomp.length === 1 ? "acompanhante" : "acompanhantes"}</span>
+          </div>
+          {acomp.length === 0 ? (
+            <p className="text-xs text-muted-foreground">Sem acompanhantes para este paciente.</p>
+          ) : (
+            acomp.map((a, i) => (
+              <div key={i} className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[11px] text-muted-foreground mb-1">Acompanhante {i + 1} — Nome</label>
+                  <input className="i" value={a.nome} onChange={(e) => setAcomp((s) => s.map((x, idx) => idx === i ? { ...x, nome: e.target.value } : x))} placeholder="Nome completo" />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-muted-foreground mb-1">Acompanhante {i + 1} — CPF</label>
+                  <input className="i" value={a.cpf} onChange={(e) => setAcomp((s) => s.map((x, idx) => idx === i ? { ...x, cpf: e.target.value } : x))} placeholder="000.000.000-00" />
+                </div>
+              </div>
+            ))
+          )}
+        </div>
         <Lbl label="Observação da viagem">
           <textarea className="i min-h-20" value={obs} onChange={(e) => setObs(e.target.value)} />
         </Lbl>
