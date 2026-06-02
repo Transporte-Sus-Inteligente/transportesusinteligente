@@ -90,14 +90,20 @@ function NovoAgendamento() {
     }
     setSaving(true);
     try {
-      const acompanhantesValidos = acomp.filter((a) => a.nome.trim());
+      const acompanhantesPayload = acomp.map((a) => ({
+        nome: (a.nome ?? "").trim(),
+        cpf: (a.cpf ?? "").trim(),
+        telefone: (a.telefone ?? "").trim(),
+        vinculo: (a.vinculo ?? "").trim(),
+        observacao: (a.observacao ?? "").trim(),
+      }));
       const payload: AgendamentoInsert = {
         ...form,
         cns: form.cns?.trim() || null,
-        acompanhantes: acompanhantesValidos as never,
+        acompanhantes: acompanhantesPayload as never,
         contato_emergencia: emerg.nome.trim() ? (emerg as never) : null,
-        necessita_acompanhante: acompanhantesValidos.length > 0,
-        nome_acompanhante: acompanhantesValidos[0]?.nome || null,
+        necessita_acompanhante: acompanhantesPayload.length > 0,
+        nome_acompanhante: acompanhantesPayload.find((a) => a.nome)?.nome || null,
         raca_cor: form.raca_cor || null,
         data_nascimento: form.data_nascimento || null,
         veiculo: veiculo?.nome ?? form.veiculo ?? null,
