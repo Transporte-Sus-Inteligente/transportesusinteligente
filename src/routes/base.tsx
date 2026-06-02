@@ -251,6 +251,9 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
   const [horarioRetorno, setHorarioRetorno] = useState<string>(row.horario_retorno_previsto?.slice(0, 5) ?? "");
   const [localSaida, setLocalSaida] = useState<string>(row.local_saida ?? "");
   const [obs, setObs] = useState(row.observacao_viagem ?? "");
+  const [acomp, setAcomp] = useState(() =>
+    getAcompanhantes(row).map((a) => ({ nome: a.nome ?? "", cpf: a.cpf ?? "" }))
+  );
   const [saving, setSaving] = useState(false);
 
   const veiculo = veiculos.find((v) => v.id === veiculoId) ?? null;
@@ -288,6 +291,9 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
         horario_retorno_previsto: horarioRetorno || null,
         local_saida: localSaida || null,
         observacao_viagem: obs || null,
+        acompanhantes: acomp as never,
+        nome_acompanhante: acomp.find((a) => a.nome.trim())?.nome || null,
+        necessita_acompanhante: acomp.length > 0,
       });
       toast.success("Veículo vinculado ao agendamento.");
       onClose();
