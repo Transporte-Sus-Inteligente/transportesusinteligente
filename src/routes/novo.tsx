@@ -248,33 +248,57 @@ function NovoAgendamento() {
 
 
         <Section title="Acompanhantes (até 3)">
-          <div className="md:col-span-2 space-y-3">
-            {acomp.length === 0 && (
-              <p className="text-xs text-muted-foreground">Nenhum acompanhante registrado.</p>
+          <Field label="Quantidade de acompanhantes" full>
+            <select
+              className="input"
+              value={acomp.length}
+              onChange={(e) => {
+                const n = Number(e.target.value);
+                setAcomp((prev) => {
+                  const out = prev.slice(0, n);
+                  while (out.length < n) out.push({ nome: "", cpf: "", telefone: "", vinculo: "", observacao: "" });
+                  return out;
+                });
+              }}
+            >
+              <option value={0}>0 acompanhante</option>
+              <option value={1}>1 acompanhante</option>
+              <option value={2}>2 acompanhantes</option>
+              <option value={3}>3 acompanhantes</option>
+            </select>
+            {!podeVerVeiculo && (
+              <p className="text-[11px] text-muted-foreground mt-1">
+                Nome e CPF dos acompanhantes serão preenchidos pela equipe de Logística.
+              </p>
             )}
-            {acomp.map((a, i) => (
-              <div key={i} className="rounded-lg border bg-muted/30 p-3 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-primary">Acompanhante {i + 1}</span>
-                  <button type="button" onClick={() => removeAcomp(i)} className="text-destructive text-xs inline-flex items-center gap-1 hover:underline">
-                    <Trash2 className="h-3.5 w-3.5" /> Remover
-                  </button>
+          </Field>
+
+          {podeVerVeiculo && acomp.length > 0 && (
+            <div className="md:col-span-2 space-y-3">
+              {acomp.map((a, i) => (
+                <div key={i} className="rounded-lg border bg-muted/30 p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-primary">Acompanhante {i + 1}</span>
+                    <button type="button" onClick={() => removeAcomp(i)} className="text-destructive text-xs inline-flex items-center gap-1 hover:underline">
+                      <Trash2 className="h-3.5 w-3.5" /> Remover
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    <input className="input" placeholder="Nome completo" value={a.nome} onChange={(e) => updateAcomp(i, { nome: e.target.value })} />
+                    <input className="input" placeholder="CPF" value={a.cpf ?? ""} onChange={(e) => updateAcomp(i, { cpf: e.target.value })} />
+                    <input className="input" placeholder="Telefone" value={a.telefone ?? ""} onChange={(e) => updateAcomp(i, { telefone: e.target.value })} />
+                    <input className="input" placeholder="Vínculo / parentesco" value={a.vinculo ?? ""} onChange={(e) => updateAcomp(i, { vinculo: e.target.value })} />
+                    <input className="input md:col-span-2" placeholder="Observação" value={a.observacao ?? ""} onChange={(e) => updateAcomp(i, { observacao: e.target.value })} />
+                  </div>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                  <input className="input" placeholder="Nome completo" value={a.nome} onChange={(e) => updateAcomp(i, { nome: e.target.value })} />
-                  <input className="input" placeholder="CPF" value={a.cpf ?? ""} onChange={(e) => updateAcomp(i, { cpf: e.target.value })} />
-                  <input className="input" placeholder="Telefone" value={a.telefone ?? ""} onChange={(e) => updateAcomp(i, { telefone: e.target.value })} />
-                  <input className="input" placeholder="Vínculo / parentesco" value={a.vinculo ?? ""} onChange={(e) => updateAcomp(i, { vinculo: e.target.value })} />
-                  <input className="input md:col-span-2" placeholder="Observação" value={a.observacao ?? ""} onChange={(e) => updateAcomp(i, { observacao: e.target.value })} />
-                </div>
-              </div>
-            ))}
-            {acomp.length < 3 && (
-              <button type="button" onClick={addAcompanhante} className="inline-flex items-center gap-2 text-sm text-primary hover:underline">
-                <Plus className="h-4 w-4" /> Adicionar acompanhante
-              </button>
-            )}
-          </div>
+              ))}
+              {acomp.length < 3 && (
+                <button type="button" onClick={addAcompanhante} className="inline-flex items-center gap-2 text-sm text-primary hover:underline">
+                  <Plus className="h-4 w-4" /> Adicionar acompanhante
+                </button>
+              )}
+            </div>
+          )}
         </Section>
 
         {podeVerVeiculo && <Section title="Veículo (opcional)">
