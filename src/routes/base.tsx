@@ -6,7 +6,7 @@ import {
   atualizarAgendamento, cancelarAgendamento, listarAgendamentos,
   STATUS_LIST, type Agendamento, type StatusAgendamento, getAcompanhantes,
 } from "@/lib/agendamentos";
-import { listarVeiculos, calcularOcupacao, lugaresDeAgendamento, detectarConflitoHorario } from "@/lib/veiculos";
+import { listarVeiculos, calcularOcupacao, lugaresDeAgendamento } from "@/lib/veiculos";
 import { exportarExcel, gerarRelatorioPDF } from "@/lib/exporters";
 import { PageHeader } from "@/components/AppShell";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -265,20 +265,13 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
 
   const lugaresNecessarios = lugaresDeAgendamento(row);
   const excede = !!ocupacao && (ocupacao.ocupados + lugaresNecessarios) > ocupacao.capacidade;
-  const conflito = useMemo(() => {
-    if (!veiculoId) return null;
-    return detectarConflitoHorario(veiculoId, row.data_viagem, horarioSaida || null, horarioRetorno || null, row.id, todos);
-  }, [veiculoId, row.data_viagem, row.id, horarioSaida, horarioRetorno, todos]);
 
   async function save() {
     if (veiculoId && excede) {
       toast.error("VEÍCULO LOTADO — selecione outro veículo.");
       return;
     }
-    if (conflito) {
-      toast.error(`CONFLITO DE HORÁRIO — veículo em uso entre ${conflito.horario_saida?.slice(0,5)} e ${conflito.horario_retorno_previsto?.slice(0,5)}.`);
-      return;
-    }
+
     setSaving(true);
     try {
       await atualizarAgendamento(row.id, {
@@ -337,11 +330,8 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
         {ocupacao && veiculo && (
           <OcupacaoCard ocupacao={ocupacao} lugaresNecessarios={lugaresNecessarios} excede={excede} />
         )}
-        {conflito && (
-          <p className="text-xs font-bold text-destructive rounded-lg border border-destructive/40 bg-destructive/5 p-2">
-            🚫 CONFLITO DE HORÁRIO — veículo já em uso entre {conflito.horario_saida?.slice(0,5)} e {conflito.horario_retorno_previsto?.slice(0,5)}.
-          </p>
-        )}
+
+
         <div className="rounded-lg border bg-muted/30 p-3 space-y-2">
           <div className="flex items-center justify-between text-xs">
             <span className="font-semibold">Acompanhantes informados pela Marcação</span>
