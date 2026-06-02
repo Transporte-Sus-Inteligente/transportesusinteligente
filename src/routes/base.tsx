@@ -265,20 +265,13 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
 
   const lugaresNecessarios = lugaresDeAgendamento(row);
   const excede = !!ocupacao && (ocupacao.ocupados + lugaresNecessarios) > ocupacao.capacidade;
-  const conflito = useMemo(() => {
-    if (!veiculoId) return null;
-    return detectarConflitoHorario(veiculoId, row.data_viagem, horarioSaida || null, horarioRetorno || null, row.id, todos);
-  }, [veiculoId, row.data_viagem, row.id, horarioSaida, horarioRetorno, todos]);
 
   async function save() {
     if (veiculoId && excede) {
       toast.error("VEÍCULO LOTADO — selecione outro veículo.");
       return;
     }
-    if (conflito) {
-      toast.error(`CONFLITO DE HORÁRIO — veículo em uso entre ${conflito.horario_saida?.slice(0,5)} e ${conflito.horario_retorno_previsto?.slice(0,5)}.`);
-      return;
-    }
+
     setSaving(true);
     try {
       await atualizarAgendamento(row.id, {
