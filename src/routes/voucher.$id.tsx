@@ -221,10 +221,10 @@ function VoucherTermico({
       </div>
 
       {/* Acompanhantes */}
-      {acomp.length > 0 && (
+      {acomp.filter((a) => (a.nome ?? "").trim()).length > 0 && (
         <div style={{ marginTop: "1mm", fontSize: "7.5pt", lineHeight: 1.25, fontWeight: 700 }}>
           <span style={{ fontWeight: 900 }}>ACOMP.: </span>
-          {acomp.map((a, i) => (
+          {acomp.filter((a) => (a.nome ?? "").trim()).map((a, i) => (
             <span key={i}>
               {i > 0 ? " · " : ""}
               {a.nome}
