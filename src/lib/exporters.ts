@@ -12,7 +12,10 @@ export function formatarDataBR(iso: string) {
 function acompString(r: Agendamento) {
   const list = getAcompanhantes(r);
   if (list.length === 0) return "";
-  return list.map((a, i) => `${i + 1}) ${a.nome}${a.vinculo ? ` (${a.vinculo})` : ""}${a.cpf ? ` CPF ${a.cpf}` : ""}`).join(" | ");
+  return list.map((a, i) => {
+    const nome = (a.nome ?? "").trim() || "(a preencher)";
+    return `${i + 1}) ${nome}${a.vinculo ? ` (${a.vinculo})` : ""}${a.cpf ? ` CPF ${a.cpf}` : ""}`;
+  }).join(" | ");
 }
 
 export function exportarExcel(rows: Agendamento[], nome = "agendamentos", veiculos: Veiculo[] = []) {
