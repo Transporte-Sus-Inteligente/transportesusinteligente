@@ -330,11 +330,8 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
         {ocupacao && veiculo && (
           <OcupacaoCard ocupacao={ocupacao} lugaresNecessarios={lugaresNecessarios} excede={excede} />
         )}
-        {conflito && (
-          <p className="text-xs font-bold text-destructive rounded-lg border border-destructive/40 bg-destructive/5 p-2">
-            🚫 CONFLITO DE HORÁRIO — veículo já em uso entre {conflito.horario_saida?.slice(0,5)} e {conflito.horario_retorno_previsto?.slice(0,5)}.
-          </p>
-        )}
+
+
         <div className="rounded-lg border bg-muted/30 p-3 space-y-2">
           <div className="flex items-center justify-between text-xs">
             <span className="font-semibold">Acompanhantes informados pela Marcação</span>
