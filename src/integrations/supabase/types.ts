@@ -73,6 +73,7 @@ export type Database = {
           numero: string | null
           observacao_viagem: string | null
           observacoes: string | null
+          paciente_id: string | null
           procedimento: string
           raca_cor: string | null
           status: Database["public"]["Enums"]["agendamento_status"]
@@ -118,6 +119,7 @@ export type Database = {
           numero?: string | null
           observacao_viagem?: string | null
           observacoes?: string | null
+          paciente_id?: string | null
           procedimento: string
           raca_cor?: string | null
           status?: Database["public"]["Enums"]["agendamento_status"]
@@ -163,6 +165,7 @@ export type Database = {
           numero?: string | null
           observacao_viagem?: string | null
           observacoes?: string | null
+          paciente_id?: string | null
           procedimento?: string
           raca_cor?: string | null
           status?: Database["public"]["Enums"]["agendamento_status"]
@@ -175,6 +178,13 @@ export type Database = {
           veiculo_placa?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "agendamentos_paciente_id_fkey"
+            columns: ["paciente_id"]
+            isOneToOne: false
+            referencedRelation: "pacientes"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "agendamentos_veiculo_id_fkey"
             columns: ["veiculo_id"]
@@ -221,6 +231,69 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      pacientes: {
+        Row: {
+          bairro: string | null
+          cep: string | null
+          cidade: string | null
+          cns: string | null
+          comorbidades: string | null
+          complemento: string | null
+          cpf: string
+          created_at: string
+          criado_por_user_id: string | null
+          data_nascimento: string | null
+          estado: string | null
+          id: string
+          logradouro: string | null
+          nome: string
+          numero: string | null
+          observacoes: string | null
+          telefone: string | null
+          updated_at: string
+        }
+        Insert: {
+          bairro?: string | null
+          cep?: string | null
+          cidade?: string | null
+          cns?: string | null
+          comorbidades?: string | null
+          complemento?: string | null
+          cpf: string
+          created_at?: string
+          criado_por_user_id?: string | null
+          data_nascimento?: string | null
+          estado?: string | null
+          id?: string
+          logradouro?: string | null
+          nome: string
+          numero?: string | null
+          observacoes?: string | null
+          telefone?: string | null
+          updated_at?: string
+        }
+        Update: {
+          bairro?: string | null
+          cep?: string | null
+          cidade?: string | null
+          cns?: string | null
+          comorbidades?: string | null
+          complemento?: string | null
+          cpf?: string
+          created_at?: string
+          criado_por_user_id?: string | null
+          data_nascimento?: string | null
+          estado?: string | null
+          id?: string
+          logradouro?: string | null
+          nome?: string
+          numero?: string | null
+          observacoes?: string | null
+          telefone?: string | null
+          updated_at?: string
+        }
+        Relationships: []
       }
       profiles: {
         Row: {
@@ -357,6 +430,9 @@ export type Database = {
         | "Realizado"
         | "Faltou"
         | "Cancelado"
+        | "Solicitado"
+        | "Aguardando logistica"
+        | "Veiculo definido"
       app_role: "admin" | "logistica" | "marcacao"
     }
     CompositeTypes: {
@@ -492,6 +568,9 @@ export const Constants = {
         "Realizado",
         "Faltou",
         "Cancelado",
+        "Solicitado",
+        "Aguardando logistica",
+        "Veiculo definido",
       ],
       app_role: ["admin", "logistica", "marcacao"],
     },

@@ -1,96 +1,120 @@
-# Plano de Implementação
+# Plano: Base de Pacientes e Agendamento Automatizado
 
-Mudança grande em 4 frentes: **autenticação + perfis**, **veículos (novos tipos + conflito de horário)**, **comorbidades** e **planilha de viagem completa**. Nada existente será apagado — apenas estendido.
+Implementação incremental, sem apagar dados nem funcionalidades existentes.
 
----
+## 1. Banco de dados (migration)
 
-## 1. Autenticação e perfis (RBAC)
+Nova tabela `pacientes` (base única de pacientes):
 
-### Banco
-- Habilitar Lovable Cloud Auth (email/senha + Google).
-- Criar enum `app_role`: `admin`, `logistica`, `marcacao`.
-- Criar enum `access_status`: `pendente`, `aprovado`, `negado`.
-- Tabela `profiles` (user_id, nome, email, setor, status, aprovado_por, aprovado_em).
-- Tabela `user_roles` (user_id, role) — separada, conforme padrão de segurança.
-- Função `has_role(_user_id, _role)` security definer.
-- Trigger `handle_new_user` cria `profiles` com `status='pendente'` no signup.
-- Seed: ao Thadeu (`thadeupedroso@gmail.com`) fazer signup → trigger detecta e marca `aprovado` + role `admin` automaticamente.
-- RLS em `profiles` / `user_roles` / `agendamentos` / `veiculos` (admin vê tudo; demais conforme escopo).
-- Tabela `access_log` (user_id, acao, entidade, created_at) para histórico.
+```text
+pacientes
+  id, nome, cpf (unique), cns (unique nullable),
+  data_nascimento, telefone,
+  cep, logradouro, numero, complemento, bairro, cidade, estado,
+  comorbidades, observacoes,
+  created_at, updated_at, criado_por_user_id
+```
 
-### Frontend
-- `/login` e `/signup` (com Google).
-- `/pendente` — tela exibida quando `status='pendente'`.
-- `/admin/usuarios` — só admin: lista, aprova/nega, define setor, ativa/desativa, exclui.
-- Layout `_authenticated` com guarda de sessão; sub-guardas por role.
-- Sidebar filtrada por role:
-  - **admin**: tudo + Usuários.
-  - **logistica**: Dashboard, Agenda, Veículos, Base, Relatório (sem Usuários).
-  - **marcacao**: Novo Agendamento, Agenda (visão simplificada — sem motorista/veículo), Base (somente leitura dos próprios pacientes).
-- No formulário `/novo`: campos de veículo/motorista/horário de saída só aparecem para `admin`/`logistica`.
-- Header exibe nome + setor do usuário logado.
+- Índices: `cpf`, `cns`, `nome` (trgm opcional p/ busca).
+- RLS: SELECT/INSERT/UPDATE para admin, logistica, marcacao aprovados.
+- GRANT para `authenticated` e `service_role`.
+- Coluna opcional `paciente_id uuid` em `agendamentos` (FK lógica, nullable, para preservar registros antigos).
 
----
+## 2. Camada de dados (`src/lib/pacientes.ts`)
 
-## 2. Veículos — novos tipos e controle de horário
+- `listarPacientes(filtro)` — busca por nome / CPF / CNS (ilike).
+- `buscarPaciente(termo)` — top 10 resultados.
+- `obterPaciente(id)`.
+- `upsertPaciente(input)` — usa CPF como chave, atualiza se existir.
+- `importarPlanilha(file)` — lê XLSX, valida CPF/CNS, retorna `{ criados, atualizados, ignorados, erros: [{linha, motivo}] }`.
+- `historicoPaciente(pacienteId)` — lista agendamentos vinculados (por `paciente_id` ou por CPF para legados).
 
-### Banco
-- Ampliar enum/lista de tipos: `VAN` (16), `CARRO_PASSEIO` (4), `AMBULANCIA`, `ONIBUS` (44), `MICRO_ONIBUS` (24), `CARRO_ASSISTENCIA` (4), `CARRO_SUBSTITUTO` (4).
-- Adicionar em `agendamentos`: `horario_retorno_previsto time`.
-- Função de validação `check_conflito_veiculo(veiculo_id, data, saida, retorno, agendamento_id)` evita sobreposição.
+Validação CPF reaproveitável em `src/lib/validacoes.ts`.
 
-### Frontend (`/veiculos`, `/novo`, `/base`)
-- Cadastro de veículo passa a aceitar todos os tipos; capacidades padrão atualizadas.
-- No agendamento: campos **horário de saída** e **horário de retorno previsto**.
-- Ao escolher veículo+data+horários, validar:
-  - capacidade restante (já existe);
-  - **conflito de janela de horário** com outros agendamentos do mesmo veículo no mesmo dia.
-- Aviso claro: "VEÍCULO LOTADO" ou "CONFLITO DE HORÁRIO — veículo em uso entre X e Y".
-- Página `/veiculos` lista as **viagens do dia** por veículo, com vagas restantes por janela.
+## 3. Tela "Base de Pacientes" (`src/routes/pacientes.tsx`)
 
----
+- Listagem com busca, paginação simples.
+- Botão "Novo Paciente" (modal com formulário).
+- Botão "Importar Planilha" (upload .xlsx, exibe relatório).
+- Botão "Modelo de Planilha" (download .xlsx com cabeçalhos).
+- Ação por linha:
+  - "Ver histórico" (drawer com agendamentos passados/futuros).
+  - "Agendar" (vai para `/novo?paciente=<id>`).
+  - "Agendar novamente" (clona último agendamento, abre `/novo` pré-preenchido).
+- Visível para: admin, logistica, marcacao.
+- Adicionar item no `NAV` em `AppShell.tsx`.
 
-## 3. Comorbidades
+## 4. Agendamento Rápido (`src/routes/novo.tsx`)
 
-### Banco
-- Adicionar `comorbidades text` em `agendamentos`.
-- Adicionar `necessidade_especial boolean default false`.
+Primeiro campo: **Buscar paciente** (combobox com debounce 250ms, mostra nome · CPF · CNS).
 
-### Frontend
-- Campo "Comorbidades" no `/novo` e `/base` (textarea) + checkbox "Necessidade especial de transporte".
-- Filtro "Apenas com comorbidades" na Agenda e no Relatório.
-- Card no Dashboard: "Pacientes com comorbidades hoje".
+- Ao selecionar: preenche e bloqueia campos do paciente (nome, CPF, CNS, telefone, endereço, comorbidades).
+- Botão "Editar dados do paciente" → desbloqueia + salva atualização no upsert.
+- Botão "Cadastrar novo paciente" → modal inline; ao salvar, fica selecionado.
+- Alerta visual quando já existe agendamento ativo para o mesmo paciente na mesma data.
 
----
+### Múltiplas datas no mesmo agendamento
 
-## 4. Planilha de viagem (Excel)
+Bloco "Datas e horários" repetível:
 
-Atualizar `src/lib/exporters.ts`:
-- Nova função `exportarPlanilhaViagem(data, veiculoId)` gera um Excel por veículo/dia com layout para impressão:
-  - **Cabeçalho**: data, horário saída, veículo, placa, motorista, tipo, total passageiros, capacidade, vagas restantes, cidade e local de atendimento.
-  - **Tabela de pacientes**: nome, CPF, endereço, bairro, telefone, procedimento, horário, local, cidade, qtd acompanhantes, comorbidades.
-  - **Bloco de acompanhantes manual** (3 linhas com nome + CPF em branco para preencher).
-  - **Rodapé**: observações, assinatura do motorista, assinatura do Responsável pela Divisão de Veículos.
-- Botão "Planilha de viagem" em `/veiculos` (por veículo do dia) e em `/relatorio`.
+```text
+[ Data ] [ Horário ] [ Procedimento ] [ Local ] [ Cidade ] [ Acompanhantes ] [ Obs ] [ x ]
+[ + Adicionar nova data/horário ]
+```
 
----
+- No submit: cria N linhas em `agendamentos`, todas com mesmo `paciente_id` e dados do paciente copiados (compatibilidade com colunas atuais).
+- Marcação continua sem definir veículo/motorista/horário de saída.
 
-## Detalhes técnicos
+## 5. Status estendido
 
-- Roles via `has_role(auth.uid(), 'admin')` em todas as policies (evita recursão).
-- Trigger de signup detecta email do Thadeu e auto-aprova como admin.
-- Marcação **não** vê colunas `veiculo_id`, `motorista_nome`, `horario_saida`, `horario_retorno_previsto` no UI (mas elas existem; policy permite leitura para próprio criador e role apropriado).
-- Conflito de horário: implementado em função SQL + revalidado no client antes do insert/update para feedback imediato.
-- Histórico de acessos: registrar login/aprovação/negação em `access_log`.
-- Sem quebrar dados existentes: todas as colunas novas são nullable; agendamentos antigos continuam funcionando.
+Adicionar valores ao enum `agendamento_status`:
+`Solicitado`, `Aguardando logistica`, `Veiculo definido`, `Confirmado` (manter `Agendado`, `Realizado`, `Faltou`, `Cancelado` por compatibilidade).
 
----
+- Marcação cria com status `Aguardando logistica`.
+- Logística passa para `Veiculo definido` ao atribuir veículo, `Confirmado` ao finalizar.
+
+## 6. Painel "Agendamentos pendentes de logística"
+
+Em `/base` (ou novo widget no Dashboard): filtro padrão `status = Aguardando logistica` para o perfil Logística.
+
+## 7. Filtros rápidos em `/base` e `/agenda`
+
+Adicionar filtros: data, cidade, procedimento, local, paciente, status, comorbidades (sim/não), com acompanhante (sim/não).
+
+## 8. Indicadores e UX
+
+- Badge "⚠ Comorbidade" destacado nas listas.
+- Toast de alerta no `novo.tsx` quando paciente já tem viagem no mesmo dia.
+- Validação anti-duplicidade na importação e no cadastro manual.
+
+## 9. Permissões (sem mudar o que já existe)
+
+| Ação | Admin | Logística | Marcação |
+|---|---|---|---|
+| Ver/CRUD Base de Pacientes | ✓ | ✓ | ✓ |
+| Importar planilha | ✓ | ✓ | ✓ |
+| Criar agendamento | ✓ | ✓ | ✓ |
+| Editar veículo/motorista | ✓ | ✓ | — |
+| Ver/editar nome+CPF acompanhantes | ✓ | ✓ | — (só quantidade) |
+| Gerenciar usuários | ✓ | — | — |
+
+## 10. Itens **fora deste escopo** (podem vir em segunda rodada se desejar)
+
+- Agendamento em lote multi-paciente.
+- Modelos de destino frequente com auto-preenchimento.
+- Painel de produtividade com gráficos.
+- Relatório diário automático por e-mail.
+
+Posso já incluir esses depois, mas a primeira entrega foca em: Base de Pacientes + Importação + Busca + Múltiplas datas + Status + Permissões, que cobre o núcleo do pedido.
 
 ## Ordem de execução
-1. Migração SQL (auth, roles, profiles, novas colunas, validação de conflito).
-2. Páginas de login/signup/pendente + guards.
-3. Página admin de gestão de usuários.
-4. Filtro de sidebar e formulários por role.
-5. Novos tipos de veículo + horário de retorno + validação de conflito.
-6. Campo comorbidades.
-7. Nova planilha de viagem em Excel.
+
+1. Migration (tabela `pacientes`, coluna `paciente_id`, status novos, grants, RLS).
+2. `src/lib/pacientes.ts` + validação CPF.
+3. Tela `/pacientes` (lista, modal, importação, modelo, histórico).
+4. Item no menu (`AppShell`).
+5. Reescrita do `/novo` com busca + múltiplas datas.
+6. Ajuste de status default + painel "pendentes de logística" em `/base`.
+7. Filtros e badge de comorbidade.
+
+Confirma para eu seguir?

@@ -13,6 +13,7 @@ import { Route as VeiculosRouteImport } from './routes/veiculos'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as RelatorioRouteImport } from './routes/relatorio'
 import { Route as PendenteRouteImport } from './routes/pendente'
+import { Route as PacientesRouteImport } from './routes/pacientes'
 import { Route as NovoRouteImport } from './routes/novo'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as BaseRouteImport } from './routes/base'
@@ -39,6 +40,11 @@ const RelatorioRoute = RelatorioRouteImport.update({
 const PendenteRoute = PendenteRouteImport.update({
   id: '/pendente',
   path: '/pendente',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PacientesRoute = PacientesRouteImport.update({
+  id: '/pacientes',
+  path: '/pacientes',
   getParentRoute: () => rootRouteImport,
 } as any)
 const NovoRoute = NovoRouteImport.update({
@@ -83,6 +89,7 @@ export interface FileRoutesByFullPath {
   '/base': typeof BaseRoute
   '/login': typeof LoginRoute
   '/novo': typeof NovoRoute
+  '/pacientes': typeof PacientesRoute
   '/pendente': typeof PendenteRoute
   '/relatorio': typeof RelatorioRoute
   '/signup': typeof SignupRoute
@@ -96,6 +103,7 @@ export interface FileRoutesByTo {
   '/base': typeof BaseRoute
   '/login': typeof LoginRoute
   '/novo': typeof NovoRoute
+  '/pacientes': typeof PacientesRoute
   '/pendente': typeof PendenteRoute
   '/relatorio': typeof RelatorioRoute
   '/signup': typeof SignupRoute
@@ -110,6 +118,7 @@ export interface FileRoutesById {
   '/base': typeof BaseRoute
   '/login': typeof LoginRoute
   '/novo': typeof NovoRoute
+  '/pacientes': typeof PacientesRoute
   '/pendente': typeof PendenteRoute
   '/relatorio': typeof RelatorioRoute
   '/signup': typeof SignupRoute
@@ -125,6 +134,7 @@ export interface FileRouteTypes {
     | '/base'
     | '/login'
     | '/novo'
+    | '/pacientes'
     | '/pendente'
     | '/relatorio'
     | '/signup'
@@ -138,6 +148,7 @@ export interface FileRouteTypes {
     | '/base'
     | '/login'
     | '/novo'
+    | '/pacientes'
     | '/pendente'
     | '/relatorio'
     | '/signup'
@@ -151,6 +162,7 @@ export interface FileRouteTypes {
     | '/base'
     | '/login'
     | '/novo'
+    | '/pacientes'
     | '/pendente'
     | '/relatorio'
     | '/signup'
@@ -165,6 +177,7 @@ export interface RootRouteChildren {
   BaseRoute: typeof BaseRoute
   LoginRoute: typeof LoginRoute
   NovoRoute: typeof NovoRoute
+  PacientesRoute: typeof PacientesRoute
   PendenteRoute: typeof PendenteRoute
   RelatorioRoute: typeof RelatorioRoute
   SignupRoute: typeof SignupRoute
@@ -201,6 +214,13 @@ declare module '@tanstack/react-router' {
       path: '/pendente'
       fullPath: '/pendente'
       preLoaderRoute: typeof PendenteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pacientes': {
+      id: '/pacientes'
+      path: '/pacientes'
+      fullPath: '/pacientes'
+      preLoaderRoute: typeof PacientesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/novo': {
@@ -261,6 +281,7 @@ const rootRouteChildren: RootRouteChildren = {
   BaseRoute: BaseRoute,
   LoginRoute: LoginRoute,
   NovoRoute: NovoRoute,
+  PacientesRoute: PacientesRoute,
   PendenteRoute: PendenteRoute,
   RelatorioRoute: RelatorioRoute,
   SignupRoute: SignupRoute,
@@ -271,13 +292,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
