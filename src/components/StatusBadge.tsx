@@ -1,6 +1,9 @@
 import type { StatusAgendamento } from "@/lib/agendamentos";
 
 const COLORS: Record<StatusAgendamento, string> = {
+  Solicitado: "bg-muted text-muted-foreground border-border",
+  "Aguardando logistica": "bg-warning/15 text-warning-foreground border-warning/30",
+  "Veiculo definido": "bg-info/10 text-info border-info/20",
   Agendado: "bg-info/10 text-info border-info/20",
   Confirmado: "bg-success/10 text-success border-success/20",
   Realizado: "bg-primary/10 text-primary border-primary/20",
