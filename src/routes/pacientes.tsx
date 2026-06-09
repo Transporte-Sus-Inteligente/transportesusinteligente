@@ -15,8 +15,21 @@ import {
   type PacienteInsert,
   type RelatorioImportacao,
 } from "@/lib/pacientes";
+import {
+  encerrarComorbidade,
+  excluirComorbidade,
+  listarComorbidades,
+  reabrirComorbidade,
+  registrarComorbidade,
+  type ComorbidadeRow,
+} from "@/lib/comorbidades";
 import { useAuth } from "@/lib/auth";
-import { CalendarPlus, FileSpreadsheet, History, Plus, Search, Trash2, Upload, X, Download, Pencil } from "lucide-react";
+import { CalendarPlus, FileSpreadsheet, FileText, Plus, RotateCcw, Search, StopCircle, Trash2, Upload, X, Pencil } from "lucide-react";
+
+function fmtDataBR(d?: string | null) {
+  if (!d) return "—";
+  return d.slice(0, 10).split("-").reverse().join("/");
+}
 
 export const Route = createFileRoute("/pacientes")({
   head: () => ({
