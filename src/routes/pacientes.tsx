@@ -178,7 +178,7 @@ function PacientesPage() {
                   <td className="px-3 py-2 text-right">
                     <div className="inline-flex gap-1">
                       <button title="Agendar" onClick={() => nav({ to: "/novo", search: { paciente: p.id } as never })} className="p-1.5 rounded hover:bg-primary/10 text-primary"><CalendarPlus className="h-4 w-4" /></button>
-                      <button title="Histórico" onClick={() => setHistorico(p)} className="p-1.5 rounded hover:bg-info/10 text-info"><History className="h-4 w-4" /></button>
+                      <button title="Prontuário" onClick={() => setHistorico(p)} className="p-1.5 rounded hover:bg-info/10 text-info"><FileText className="h-4 w-4" /></button>
                       <button title="Editar" onClick={() => setEditing(p)} className="p-1.5 rounded hover:bg-muted"><Pencil className="h-4 w-4" /></button>
                       {isAdmin && (
                         <button title="Excluir" onClick={() => { if (confirm(`Excluir ${p.nome}?`)) deleteMut.mutate(p.id); }} className="p-1.5 rounded hover:bg-destructive/10 text-destructive"><Trash2 className="h-4 w-4" /></button>
