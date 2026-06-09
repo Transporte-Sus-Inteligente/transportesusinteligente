@@ -15,8 +15,21 @@ import {
   type PacienteInsert,
   type RelatorioImportacao,
 } from "@/lib/pacientes";
+import {
+  encerrarComorbidade,
+  excluirComorbidade,
+  listarComorbidades,
+  reabrirComorbidade,
+  registrarComorbidade,
+  type ComorbidadeRow,
+} from "@/lib/comorbidades";
 import { useAuth } from "@/lib/auth";
-import { CalendarPlus, FileSpreadsheet, History, Plus, Search, Trash2, Upload, X, Download, Pencil } from "lucide-react";
+import { CalendarPlus, FileSpreadsheet, FileText, Plus, RotateCcw, Search, StopCircle, Trash2, Upload, X, Pencil } from "lucide-react";
+
+function fmtDataBR(d?: string | null) {
+  if (!d) return "—";
+  return d.slice(0, 10).split("-").reverse().join("/");
+}
 
 export const Route = createFileRoute("/pacientes")({
   head: () => ({
@@ -165,7 +178,7 @@ function PacientesPage() {
                   <td className="px-3 py-2 text-right">
                     <div className="inline-flex gap-1">
                       <button title="Agendar" onClick={() => nav({ to: "/novo", search: { paciente: p.id } as never })} className="p-1.5 rounded hover:bg-primary/10 text-primary"><CalendarPlus className="h-4 w-4" /></button>
-                      <button title="Histórico" onClick={() => setHistorico(p)} className="p-1.5 rounded hover:bg-info/10 text-info"><History className="h-4 w-4" /></button>
+                      <button title="Prontuário" onClick={() => setHistorico(p)} className="p-1.5 rounded hover:bg-info/10 text-info"><FileText className="h-4 w-4" /></button>
                       <button title="Editar" onClick={() => setEditing(p)} className="p-1.5 rounded hover:bg-muted"><Pencil className="h-4 w-4" /></button>
                       {isAdmin && (
                         <button title="Excluir" onClick={() => { if (confirm(`Excluir ${p.nome}?`)) deleteMut.mutate(p.id); }} className="p-1.5 rounded hover:bg-destructive/10 text-destructive"><Trash2 className="h-4 w-4" /></button>
@@ -239,38 +252,236 @@ function Lbl({ label, full, children }: { label: string; full?: boolean; childre
 }
 
 function HistoricoModal({ paciente, onClose }: { paciente: Paciente; onClose: () => void }) {
-  const { data = [], isFetching } = useQuery({
+  const qc = useQueryClient();
+  const { isAdmin } = useAuth();
+  const [aba, setAba] = useState<"agendamentos" | "comorbidades">("agendamentos");
+  const [novaDesc, setNovaDesc] = useState("");
+  const [novaData, setNovaData] = useState<string>(new Date().toISOString().slice(0, 10));
+  const [novaObs, setNovaObs] = useState("");
+
+  const { data: agendamentos = [], isFetching: loadingAg } = useQuery({
     queryKey: ["historico-paciente", paciente.id],
     queryFn: () => historicoPaciente(paciente),
   });
+  const { data: comorbidades = [], isFetching: loadingCo } = useQuery({
+    queryKey: ["comorbidades", paciente.id],
+    queryFn: () => listarComorbidades(paciente.id),
+  });
+
+  const addMut = useMutation({
+    mutationFn: () =>
+      registrarComorbidade({
+        paciente_id: paciente.id,
+        descricao: novaDesc,
+        data_inicio: novaData,
+        observacao: novaObs || null,
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["comorbidades", paciente.id] });
+      setNovaDesc(""); setNovaObs(""); setNovaData(new Date().toISOString().slice(0, 10));
+      toast.success("Comorbidade registrada.");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const encerrarMut = useMutation({
+    mutationFn: ({ id, motivo }: { id: string; motivo?: string }) => encerrarComorbidade(id, motivo),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["comorbidades", paciente.id] });
+      toast.success("Comorbidade encerrada — mantida no histórico.");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const reabrirMut = useMutation({
+    mutationFn: reabrirComorbidade,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["comorbidades", paciente.id] });
+      toast.success("Comorbidade reaberta.");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const excluirMut = useMutation({
+    mutationFn: excluirComorbidade,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["comorbidades", paciente.id] });
+      toast.success("Registro excluído.");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const ativas = comorbidades.filter((c) => !c.data_fim);
+  const encerradas = comorbidades.filter((c) => c.data_fim);
+
   return (
     <div className="fixed inset-0 bg-black/40 grid place-items-center z-50 p-4" onClick={onClose}>
-      <div className="bg-card rounded-xl border shadow-2xl max-w-3xl w-full max-h-[90vh] overflow-auto" onClick={(e) => e.stopPropagation()}>
+      <div className="bg-card rounded-xl border shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-auto" onClick={(e) => e.stopPropagation()}>
         <div className="px-6 py-4 border-b flex items-center justify-between">
           <div>
-            <h2 className="font-semibold">Histórico de {paciente.nome}</h2>
-            <p className="text-xs text-muted-foreground">{data.length} agendamento(s){isFetching ? " · buscando…" : ""}</p>
+            <h2 className="font-semibold">Prontuário · {paciente.nome}</h2>
+            <p className="text-xs text-muted-foreground">
+              CPF {formatarCPF(paciente.cpf)} · {paciente.cidade ?? "—"}
+            </p>
           </div>
           <button onClick={onClose}><X className="h-4 w-4" /></button>
         </div>
-        <div className="p-6">
-          <table className="w-full text-sm">
-            <thead className="text-xs text-muted-foreground"><tr><th className="text-left py-1">Data</th><th className="text-left">Hora</th><th className="text-left">Procedimento</th><th className="text-left">Destino</th><th className="text-left">Status</th></tr></thead>
-            <tbody>
-              {data.map((r) => (
-                <tr key={r.id} className="border-t">
-                  <td className="py-1.5">{r.data_viagem.split("-").reverse().join("/")}</td>
-                  <td>{r.horario_procedimento.slice(0,5)}</td>
-                  <td>{r.procedimento}</td>
-                  <td>{r.municipio_destino} · {r.unidade_destino}</td>
-                  <td className="text-xs">{r.status}</td>
-                </tr>
-              ))}
-              {data.length === 0 && <tr><td colSpan={5} className="py-8 text-center text-muted-foreground">Sem agendamentos.</td></tr>}
-            </tbody>
-          </table>
+
+        <div className="px-6 pt-4 border-b flex gap-2">
+          <TabBtn ativo={aba === "agendamentos"} onClick={() => setAba("agendamentos")}>
+            Agendamentos ({agendamentos.length})
+          </TabBtn>
+          <TabBtn ativo={aba === "comorbidades"} onClick={() => setAba("comorbidades")}>
+            Comorbidades ({ativas.length} ativa{ativas.length === 1 ? "" : "s"} · {encerradas.length} histórico)
+          </TabBtn>
         </div>
+
+        {aba === "agendamentos" && (
+          <div className="p-6">
+            <p className="text-xs text-muted-foreground mb-2">{loadingAg ? "Buscando…" : ""}</p>
+            <table className="w-full text-sm">
+              <thead className="text-xs text-muted-foreground">
+                <tr><th className="text-left py-1">Data</th><th className="text-left">Hora</th><th className="text-left">Procedimento</th><th className="text-left">Destino</th><th className="text-left">Status</th></tr>
+              </thead>
+              <tbody>
+                {agendamentos.map((r) => (
+                  <tr key={r.id} className="border-t">
+                    <td className="py-1.5">{fmtDataBR(r.data_viagem)}</td>
+                    <td>{r.horario_procedimento.slice(0, 5)}</td>
+                    <td>{r.procedimento}</td>
+                    <td>{r.municipio_destino} · {r.unidade_destino}</td>
+                    <td className="text-xs">{r.status}</td>
+                  </tr>
+                ))}
+                {agendamentos.length === 0 && <tr><td colSpan={5} className="py-8 text-center text-muted-foreground">Sem agendamentos.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {aba === "comorbidades" && (
+          <div className="p-6 space-y-5">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!novaDesc.trim()) { toast.error("Informe a comorbidade."); return; }
+                addMut.mutate();
+              }}
+              className="rounded-lg border bg-muted/30 p-4 grid grid-cols-1 md:grid-cols-[1fr_180px_auto] gap-3 items-end"
+            >
+              <label className="block">
+                <span className="block text-xs font-medium text-muted-foreground mb-1">Comorbidade *</span>
+                <input className="inp2" value={novaDesc} onChange={(e) => setNovaDesc(e.target.value)} placeholder="Ex: Hipertensão arterial" required />
+              </label>
+              <label className="block">
+                <span className="block text-xs font-medium text-muted-foreground mb-1">Data de inclusão</span>
+                <input type="date" className="inp2" value={novaData} onChange={(e) => setNovaData(e.target.value)} />
+              </label>
+              <button type="submit" disabled={addMut.isPending} className="inline-flex items-center gap-2 h-10 px-4 rounded bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-60">
+                <Plus className="h-4 w-4" /> Registrar
+              </button>
+              <label className="block md:col-span-3">
+                <span className="block text-xs font-medium text-muted-foreground mb-1">Observação</span>
+                <input className="inp2" value={novaObs} onChange={(e) => setNovaObs(e.target.value)} placeholder="Detalhes clínicos, CID, medicação em uso, etc." />
+              </label>
+            </form>
+
+            <section>
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Ativas</h3>
+              {ativas.length === 0 && <p className="text-sm text-muted-foreground">Sem comorbidades ativas.</p>}
+              <ul className="space-y-2">
+                {ativas.map((c) => (
+                  <ItemComorbidade
+                    key={c.id} c={c} isAdmin={isAdmin}
+                    onEncerrar={(motivo) => encerrarMut.mutate({ id: c.id, motivo })}
+                    onExcluir={() => excluirMut.mutate(c.id)}
+                  />
+                ))}
+              </ul>
+            </section>
+
+            <section>
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Histórico (encerradas)</h3>
+              {loadingCo && <p className="text-xs text-muted-foreground">Carregando…</p>}
+              {!loadingCo && encerradas.length === 0 && <p className="text-sm text-muted-foreground">Nenhum registro encerrado.</p>}
+              <ul className="space-y-2">
+                {encerradas.map((c) => (
+                  <ItemComorbidade
+                    key={c.id} c={c} isAdmin={isAdmin}
+                    onReabrir={() => reabrirMut.mutate(c.id)}
+                    onExcluir={() => excluirMut.mutate(c.id)}
+                  />
+                ))}
+              </ul>
+            </section>
+
+            <style>{`.inp2 { width:100%; height:2.5rem; padding:0 .75rem; border:1px solid var(--color-border); border-radius:.5rem; background:var(--color-card); font-size:.875rem; }`}</style>
+          </div>
+        )}
       </div>
     </div>
+  );
+}
+
+function TabBtn({ ativo, onClick, children }: { ativo: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      onClick={onClick}
+      className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px ${ativo ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+    >{children}</button>
+  );
+}
+
+function ItemComorbidade({
+  c, isAdmin, onEncerrar, onReabrir, onExcluir,
+}: {
+  c: ComorbidadeRow;
+  isAdmin: boolean;
+  onEncerrar?: (motivo?: string) => void;
+  onReabrir?: () => void;
+  onExcluir: () => void;
+}) {
+  const ativo = !c.data_fim;
+  return (
+    <li className={`rounded-lg border p-3 ${ativo ? "bg-warning/5 border-warning/30" : "bg-muted/30"}`}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="font-medium text-sm">{c.descricao}</p>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Iniciada em {fmtDataBR(c.data_inicio)}
+            {c.registrado_por_nome ? ` por ${c.registrado_por_nome}` : ""}
+            {c.data_fim ? ` · Encerrada em ${fmtDataBR(c.data_fim)}${c.encerrado_por_nome ? ` por ${c.encerrado_por_nome}` : ""}` : ""}
+          </p>
+          {c.observacao && <p className="text-xs mt-1">{c.observacao}</p>}
+          {c.motivo_encerramento && <p className="text-xs mt-1 italic text-muted-foreground">Motivo: {c.motivo_encerramento}</p>}
+        </div>
+        <div className="flex gap-1 shrink-0">
+          {ativo && onEncerrar && (
+            <button
+              title="Encerrar (mantém no histórico)"
+              onClick={() => {
+                const motivo = prompt("Motivo do encerramento (opcional):") ?? undefined;
+                onEncerrar(motivo || undefined);
+              }}
+              className="inline-flex items-center gap-1 h-8 px-2 rounded border text-xs hover:bg-muted"
+            ><StopCircle className="h-3.5 w-3.5" /> Encerrar</button>
+          )}
+          {!ativo && onReabrir && (
+            <button
+              title="Reabrir"
+              onClick={onReabrir}
+              className="inline-flex items-center gap-1 h-8 px-2 rounded border text-xs hover:bg-muted"
+            ><RotateCcw className="h-3.5 w-3.5" /> Reabrir</button>
+          )}
+          {isAdmin && (
+            <button
+              title="Excluir definitivamente"
+              onClick={() => { if (confirm("Excluir este registro do histórico?")) onExcluir(); }}
+              className="inline-flex items-center gap-1 h-8 px-2 rounded text-destructive hover:bg-destructive/10 text-xs"
+            ><Trash2 className="h-3.5 w-3.5" /></button>
+          )}
+        </div>
+      </div>
+    </li>
   );
 }

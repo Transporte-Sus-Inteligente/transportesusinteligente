@@ -232,6 +232,62 @@ export type Database = {
           },
         ]
       }
+      paciente_comorbidades: {
+        Row: {
+          created_at: string
+          data_fim: string | null
+          data_inicio: string
+          descricao: string
+          encerrado_por_nome: string | null
+          encerrado_por_user_id: string | null
+          id: string
+          motivo_encerramento: string | null
+          observacao: string | null
+          paciente_id: string
+          registrado_por_nome: string | null
+          registrado_por_user_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          data_fim?: string | null
+          data_inicio?: string
+          descricao: string
+          encerrado_por_nome?: string | null
+          encerrado_por_user_id?: string | null
+          id?: string
+          motivo_encerramento?: string | null
+          observacao?: string | null
+          paciente_id: string
+          registrado_por_nome?: string | null
+          registrado_por_user_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          data_fim?: string | null
+          data_inicio?: string
+          descricao?: string
+          encerrado_por_nome?: string | null
+          encerrado_por_user_id?: string | null
+          id?: string
+          motivo_encerramento?: string | null
+          observacao?: string | null
+          paciente_id?: string
+          registrado_por_nome?: string | null
+          registrado_por_user_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "paciente_comorbidades_paciente_id_fkey"
+            columns: ["paciente_id"]
+            isOneToOne: false
+            referencedRelation: "pacientes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       pacientes: {
         Row: {
           bairro: string | null
