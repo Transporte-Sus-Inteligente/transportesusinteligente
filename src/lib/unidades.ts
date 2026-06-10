@@ -140,7 +140,7 @@ export async function importarPlanilhaUnidades(file: File): Promise<RelatorioImp
         complemento: raw.complemento ? String(raw.complemento) : null,
         referencia: raw.referencia ? String(raw.referencia) : null,
       };
-      const norm = normalizarUnidade(payload) as UnidadeInsert;
+      const norm = normalizarUnidadeCompleta(payload);
       // Procura duplicada por (lower(nome), cep)
       const { data: existentes } = await supabase
         .from("unidades_saude")
