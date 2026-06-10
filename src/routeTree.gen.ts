@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as ViagensRouteImport } from './routes/viagens'
 import { Route as VeiculosRouteImport } from './routes/veiculos'
 import { Route as UnidadesRouteImport } from './routes/unidades'
 import { Route as SignupRouteImport } from './routes/signup'
@@ -23,6 +24,11 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as VoucherIdRouteImport } from './routes/voucher.$id'
 import { Route as AdminUsuariosRouteImport } from './routes/admin.usuarios'
 
+const ViagensRoute = ViagensRouteImport.update({
+  id: '/viagens',
+  path: '/viagens',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const VeiculosRoute = VeiculosRouteImport.update({
   id: '/veiculos',
   path: '/veiculos',
@@ -101,6 +107,7 @@ export interface FileRoutesByFullPath {
   '/signup': typeof SignupRoute
   '/unidades': typeof UnidadesRoute
   '/veiculos': typeof VeiculosRoute
+  '/viagens': typeof ViagensRoute
   '/admin/usuarios': typeof AdminUsuariosRoute
   '/voucher/$id': typeof VoucherIdRoute
 }
@@ -116,6 +123,7 @@ export interface FileRoutesByTo {
   '/signup': typeof SignupRoute
   '/unidades': typeof UnidadesRoute
   '/veiculos': typeof VeiculosRoute
+  '/viagens': typeof ViagensRoute
   '/admin/usuarios': typeof AdminUsuariosRoute
   '/voucher/$id': typeof VoucherIdRoute
 }
@@ -132,6 +140,7 @@ export interface FileRoutesById {
   '/signup': typeof SignupRoute
   '/unidades': typeof UnidadesRoute
   '/veiculos': typeof VeiculosRoute
+  '/viagens': typeof ViagensRoute
   '/admin/usuarios': typeof AdminUsuariosRoute
   '/voucher/$id': typeof VoucherIdRoute
 }
@@ -149,6 +158,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/unidades'
     | '/veiculos'
+    | '/viagens'
     | '/admin/usuarios'
     | '/voucher/$id'
   fileRoutesByTo: FileRoutesByTo
@@ -164,6 +174,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/unidades'
     | '/veiculos'
+    | '/viagens'
     | '/admin/usuarios'
     | '/voucher/$id'
   id:
@@ -179,6 +190,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/unidades'
     | '/veiculos'
+    | '/viagens'
     | '/admin/usuarios'
     | '/voucher/$id'
   fileRoutesById: FileRoutesById
@@ -195,12 +207,20 @@ export interface RootRouteChildren {
   SignupRoute: typeof SignupRoute
   UnidadesRoute: typeof UnidadesRoute
   VeiculosRoute: typeof VeiculosRoute
+  ViagensRoute: typeof ViagensRoute
   AdminUsuariosRoute: typeof AdminUsuariosRoute
   VoucherIdRoute: typeof VoucherIdRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/viagens': {
+      id: '/viagens'
+      path: '/viagens'
+      fullPath: '/viagens'
+      preLoaderRoute: typeof ViagensRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/veiculos': {
       id: '/veiculos'
       path: '/veiculos'
@@ -307,6 +327,7 @@ const rootRouteChildren: RootRouteChildren = {
   SignupRoute: SignupRoute,
   UnidadesRoute: UnidadesRoute,
   VeiculosRoute: VeiculosRoute,
+  ViagensRoute: ViagensRoute,
   AdminUsuariosRoute: AdminUsuariosRoute,
   VoucherIdRoute: VoucherIdRoute,
 }
