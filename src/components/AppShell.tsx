@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
-import { LayoutDashboard, CalendarPlus, ClipboardList, Database, Printer, Heart, User, Truck, Users, LogOut, UserCircle2 } from "lucide-react";
+import { LayoutDashboard, CalendarPlus, ClipboardList, Database, Printer, Heart, User, Truck, Users, LogOut, UserCircle2, Hospital, FileText } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { useAuth, setorLabel, type AppRole } from "@/lib/auth";
 
@@ -7,9 +7,11 @@ type NavItem = { to: string; label: string; icon: typeof LayoutDashboard; roles:
 const NAV: NavItem[] = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, roles: ["admin", "logistica"] },
   { to: "/pacientes", label: "Base de Pacientes", icon: UserCircle2, roles: ["admin", "logistica", "marcacao"] },
+  { to: "/unidades", label: "Unidades de Saúde", icon: Hospital, roles: ["admin", "logistica", "marcacao"] },
   { to: "/novo", label: "Novo Agendamento", icon: CalendarPlus, roles: ["admin", "logistica", "marcacao"] },
   { to: "/agenda", label: "Agenda Diária", icon: ClipboardList, roles: ["admin", "logistica", "marcacao"] },
   { to: "/veiculos", label: "Veículos", icon: Truck, roles: ["admin", "logistica"] },
+  { to: "/viagens", label: "Relatórios por Viagem", icon: FileText, roles: ["admin", "logistica"] },
   { to: "/base", label: "Base de Dados", icon: Database, roles: ["admin", "logistica", "marcacao"] },
   { to: "/relatorio", label: "Relatório", icon: Printer, roles: ["admin", "logistica"] },
   { to: "/admin/usuarios", label: "Usuários", icon: Users, roles: ["admin"] },

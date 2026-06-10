@@ -223,3 +223,117 @@ export function gerarRelatorioPDF(rows: Agendamento[], inicio: string, fim?: str
   const fileTag = !fim || fim === inicio ? dataRef : `${inicio}_a_${fim}`;
   doc.save(`relatorio-transporte-${fileTag}.pdf`);
 }
+
+/** Relatório de uma viagem específica (data + veículo + motorista + horário de saída). */
+import type { Viagem } from "./viagens";
+
+export function gerarRelatorioViagemPDF(viagem: Viagem) {
+  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  const pageWidth = doc.internal.pageSize.getWidth();
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(14);
+  doc.text("RELATÓRIO DE TRANSPORTE DE PACIENTES", pageWidth / 2, 14, { align: "center" });
+  doc.setFontSize(10);
+  doc.setFont("helvetica", "normal");
+  doc.text("Secretaria Municipal de Saúde · Barra do Piraí", pageWidth / 2, 20, { align: "center" });
+
+  // Bloco da viagem
+  const blocoY = 28;
+  doc.setDrawColor(180);
+  doc.rect(10, blocoY, pageWidth - 20, 30);
+  doc.setFontSize(10);
+  doc.setFont("helvetica", "bold");
+  const linhas: [string, string][] = [
+    ["DATA:", formatarDataBR(viagem.data_viagem)],
+    ["HORÁRIO DE SAÍDA:", viagem.horario_saida.slice(0, 5)],
+    ["VEÍCULO:", viagem.veiculo_nome.toUpperCase()],
+    ["PLACA:", (viagem.veiculo_placa || "—").toUpperCase()],
+    ["MOTORISTA:", (viagem.motorista_nome || "—").toUpperCase()],
+    ["DESTINO PRINCIPAL:", `${viagem.unidade_destino_principal} — ${viagem.municipio_destino_principal}`.toUpperCase()],
+  ];
+  let ly = blocoY + 5;
+  for (const [k, v] of linhas) {
+    doc.setFont("helvetica", "bold");
+    doc.text(k, 12, ly);
+    doc.setFont("helvetica", "normal");
+    doc.text(v, 50, ly);
+    ly += 4.2;
+  }
+
+  // Tabela de pacientes
+  autoTable(doc, {
+    startY: blocoY + 34,
+    styles: { fontSize: 8, cellPadding: 1.8, valign: "top" },
+    headStyles: { fillColor: [40, 80, 130], halign: "left" },
+    head: [["#", "PACIENTE / CPF", "CNS / TEL.", "CIDADE / ENDEREÇO", "PROCEDIMENTO / DESTINO", "HORÁRIO", "ACOMP."]],
+    body: viagem.pacientes.map((r, i) => {
+      const endereco = [r.logradouro, r.numero, r.complemento, r.bairro].filter(Boolean).join(", ");
+      const acomp = getAcompanhantes(r).length;
+      return [
+        String(i + 1),
+        `${r.nome_paciente}\nCPF ${r.cpf}`,
+        `${r.cns ? `CNS ${r.cns}\n` : ""}${r.telefone ?? ""}`,
+        `${r.cidade ?? "—"}\n${endereco || "—"}`,
+        `${r.procedimento}\n${r.unidade_destino} — ${r.municipio_destino}`,
+        r.horario_procedimento.slice(0, 5),
+        String(acomp),
+      ];
+    }),
+  });
+
+  // Bloco de assinatura por paciente (acompanhantes em branco para o motorista preencher)
+  // @ts-expect-error lastAutoTable plugin
+  let y: number = (doc.lastAutoTable?.finalY ?? 100) + 6;
+
+  for (let i = 0; i < viagem.pacientes.length; i++) {
+    const r = viagem.pacientes[i];
+    const qtdAcomp = getAcompanhantes(r).length;
+    if (qtdAcomp === 0) continue;
+    if (y > 250) { doc.addPage(); y = 15; }
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9);
+    doc.text(`PACIENTE ${i + 1}: ${r.nome_paciente.toUpperCase()} — ${qtdAcomp} ACOMPANHANTE(S)`, 10, y);
+    y += 2;
+    const linhasAcomp: string[][] = [];
+    for (let n = 1; n <= qtdAcomp; n++) {
+      linhasAcomp.push([`Acompanhante ${n}`, "", ""]);
+    }
+    autoTable(doc, {
+      startY: y + 1,
+      styles: { fontSize: 9, cellPadding: 3, minCellHeight: 8 },
+      headStyles: { fillColor: [230, 230, 230], textColor: 20 },
+      head: [["#", "NOME", "CPF"]],
+      body: linhasAcomp,
+      columnStyles: { 0: { cellWidth: 32 }, 1: { cellWidth: 100 }, 2: { cellWidth: 50 } },
+    });
+    // @ts-expect-error lastAutoTable plugin
+    y = (doc.lastAutoTable?.finalY ?? y) + 4;
+  }
+
+  // Rodapé com assinaturas e observações
+  if (y > 230) { doc.addPage(); y = 20; }
+  y += 10;
+  doc.setDrawColor(120);
+  doc.line(15, y, 95, y);
+  doc.line(115, y, 195, y);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9);
+  doc.text("Assinatura do Motorista", 35, y + 4);
+  doc.text("Responsável pela Logística", 135, y + 4);
+
+  y += 14;
+  doc.setFont("helvetica", "bold");
+  doc.text("OBSERVAÇÕES DA VIAGEM:", 10, y);
+  y += 3;
+  doc.setDrawColor(180);
+  doc.rect(10, y, pageWidth - 20, 24);
+
+  doc.setFontSize(7);
+  doc.setTextColor(120);
+  doc.text(`Emitido em ${new Date().toLocaleString("pt-BR")}`, 10, 290);
+
+  const tag = `${viagem.data_viagem}_${viagem.veiculo_placa || viagem.veiculo_id.slice(0, 6)}_${viagem.horario_saida.replace(":", "")}`;
+  doc.save(`relatorio-viagem-${tag}.pdf`);
+}

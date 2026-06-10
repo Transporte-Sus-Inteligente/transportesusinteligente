@@ -1,0 +1,200 @@
+import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
+import * as XLSX from "xlsx";
+
+export type Unidade = Database["public"]["Tables"]["unidades_saude"]["Row"];
+export type UnidadeInsert = Database["public"]["Tables"]["unidades_saude"]["Insert"];
+export type ImportacaoUnidade = Database["public"]["Tables"]["unidades_importacoes"]["Row"];
+
+export type ErroImportacao = { linha: number; motivo: string; dados?: Record<string, unknown> };
+export type RelatorioImportacaoUnidades = {
+  total_linhas: number;
+  criadas: number;
+  atualizadas: number;
+  ignoradas: number;
+  erros: ErroImportacao[];
+};
+
+export function normalizarCEP(v?: string | null) {
+  return (v ?? "").replace(/\D/g, "");
+}
+export function formatarCEP(v?: string | null) {
+  const d = normalizarCEP(v);
+  if (d.length !== 8) return v ?? "";
+  return `${d.slice(0, 5)}-${d.slice(5)}`;
+}
+
+export async function listarUnidades(termo = ""): Promise<Unidade[]> {
+  let q = supabase.from("unidades_saude").select("*").order("nome", { ascending: true }).limit(1000);
+  const t = termo.trim();
+  if (t) {
+    const num = normalizarCEP(t);
+    const filtros: string[] = [
+      `nome.ilike.%${t}%`,
+      `municipio.ilike.%${t}%`,
+      `bairro.ilike.%${t}%`,
+    ];
+    if (num.length >= 3) filtros.push(`cep.ilike.%${num}%`);
+    q = q.or(filtros.join(","));
+  }
+  const { data, error } = await q;
+  if (error) throw error;
+  return data ?? [];
+}
+
+export async function criarUnidade(input: UnidadeInsert): Promise<Unidade> {
+  const payload = normalizarUnidadeCompleta(input);
+  const { data: userData } = await supabase.auth.getUser();
+  const { data, error } = await supabase
+    .from("unidades_saude")
+    .insert({ ...payload, criado_por_user_id: userData.user?.id ?? null })
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function atualizarUnidade(id: string, patch: Partial<UnidadeInsert>): Promise<Unidade> {
+  const payload = normalizarUnidadeParcial(patch);
+  const { data, error } = await supabase.from("unidades_saude").update(payload).eq("id", id).select().single();
+  if (error) throw error;
+  return data;
+}
+
+export async function removerUnidade(id: string) {
+  const { error } = await supabase.from("unidades_saude").delete().eq("id", id);
+  if (error) throw error;
+}
+
+function normalizarUnidadeParcial(input: Partial<UnidadeInsert>): Partial<UnidadeInsert> {
+  const out: Partial<UnidadeInsert> = { ...input };
+  if (input.nome != null) out.nome = String(input.nome).trim().toUpperCase();
+  if (input.cep != null) out.cep = normalizarCEP(input.cep);
+  if (input.bairro != null) out.bairro = String(input.bairro).trim().toUpperCase();
+  if (input.municipio != null) out.municipio = String(input.municipio).trim().toUpperCase();
+  if (input.estado != null) out.estado = String(input.estado).trim().toUpperCase().slice(0, 2);
+  if (input.endereco != null) out.endereco = String(input.endereco).trim();
+  if (input.complemento !== undefined) out.complemento = input.complemento ? String(input.complemento).trim() || null : null;
+  if (input.referencia !== undefined) out.referencia = input.referencia ? String(input.referencia).trim() || null : null;
+  return out;
+}
+
+function normalizarUnidadeCompleta(input: UnidadeInsert): UnidadeInsert {
+  const out = normalizarUnidadeParcial(input);
+  for (const k of ["nome", "endereco", "cep", "bairro", "municipio", "estado"] as const) {
+    if (!out[k]) throw new Error(`Campo obrigatório: ${k}`);
+  }
+  return out as UnidadeInsert;
+}
+
+// ----- Importação por planilha -----
+
+const COLUNAS: Record<string, string[]> = {
+  nome: ["nome", "nome da unidade", "unidade"],
+  endereco: ["endereco", "endereço", "logradouro"],
+  cep: ["cep"],
+  bairro: ["bairro"],
+  municipio: ["municipio", "município", "cidade"],
+  estado: ["estado", "uf"],
+  complemento: ["complemento"],
+  referencia: ["referencia", "referência", "ponto de referencia", "ponto de referência"],
+};
+
+function mapearLinha(row: Record<string, unknown>): Partial<UnidadeInsert> {
+  const norm: Record<string, unknown> = {};
+  for (const k of Object.keys(row)) {
+    norm[String(k).trim().toLowerCase()] = row[k];
+  }
+  const out: Record<string, unknown> = {};
+  for (const [campo, aliases] of Object.entries(COLUNAS)) {
+    for (const a of aliases) {
+      if (norm[a] != null && String(norm[a]).trim() !== "") {
+        out[campo] = String(norm[a]);
+        break;
+      }
+    }
+  }
+  return out as Partial<UnidadeInsert>;
+}
+
+export async function importarPlanilhaUnidades(file: File): Promise<RelatorioImportacaoUnidades> {
+  const buf = await file.arrayBuffer();
+  const wb = XLSX.read(buf, { type: "array" });
+  const sheet = wb.Sheets[wb.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "" });
+
+  const relatorio: RelatorioImportacaoUnidades = { total_linhas: rows.length, criadas: 0, atualizadas: 0, ignoradas: 0, erros: [] };
+  const { data: userData } = await supabase.auth.getUser();
+  const usuarioNome = localStorage.getItem("usuario_responsavel") || userData.user?.email || "Sistema";
+
+  for (let i = 0; i < rows.length; i++) {
+    const raw = mapearLinha(rows[i]);
+    try {
+      const payload: UnidadeInsert = {
+        nome: String(raw.nome ?? ""),
+        endereco: String(raw.endereco ?? ""),
+        cep: String(raw.cep ?? ""),
+        bairro: String(raw.bairro ?? ""),
+        municipio: String(raw.municipio ?? ""),
+        estado: String(raw.estado ?? ""),
+        complemento: raw.complemento ? String(raw.complemento) : null,
+        referencia: raw.referencia ? String(raw.referencia) : null,
+      };
+      const norm = normalizarUnidadeCompleta(payload);
+      // Procura duplicada por (lower(nome), cep)
+      const { data: existentes } = await supabase
+        .from("unidades_saude")
+        .select("id")
+        .ilike("nome", norm.nome as string)
+        .eq("cep", norm.cep as string)
+        .limit(1);
+      if (existentes && existentes.length > 0) {
+        const { error } = await supabase.from("unidades_saude").update(norm).eq("id", existentes[0].id);
+        if (error) throw error;
+        relatorio.atualizadas++;
+      } else {
+        const { error } = await supabase.from("unidades_saude").insert({ ...norm, criado_por_user_id: userData.user?.id ?? null });
+        if (error) throw error;
+        relatorio.criadas++;
+      }
+    } catch (err) {
+      relatorio.ignoradas++;
+      relatorio.erros.push({ linha: i + 2, motivo: (err as Error).message, dados: raw as never });
+    }
+  }
+
+  await supabase.from("unidades_importacoes").insert({
+    arquivo: file.name,
+    total_linhas: relatorio.total_linhas,
+    criadas: relatorio.criadas,
+    atualizadas: relatorio.atualizadas,
+    ignoradas: relatorio.ignoradas,
+    erros: relatorio.erros as never,
+    usuario_nome: usuarioNome,
+    user_id: userData.user?.id ?? null,
+  });
+
+  return relatorio;
+}
+
+export async function listarImportacoes(): Promise<ImportacaoUnidade[]> {
+  const { data, error } = await supabase
+    .from("unidades_importacoes")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(20);
+  if (error) throw error;
+  return data ?? [];
+}
+
+export function gerarModeloPlanilhaUnidades() {
+  const aoa = [
+    ["nome", "endereco", "cep", "bairro", "municipio", "estado", "complemento", "referencia"],
+    ["HOSPITAL MUNICIPAL EXEMPLO", "Rua das Flores, 123", "27130000", "CENTRO", "BARRA DO PIRAÍ", "RJ", "", ""],
+  ];
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws["!cols"] = [{ wch: 40 }, { wch: 30 }, { wch: 10 }, { wch: 18 }, { wch: 18 }, { wch: 6 }, { wch: 18 }, { wch: 24 }];
+  XLSX.utils.book_append_sheet(wb, ws, "Unidades");
+  XLSX.writeFile(wb, "modelo-unidades-de-saude.xlsx");
+}

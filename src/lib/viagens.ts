@@ -1,0 +1,90 @@
+import { getAcompanhantes, type Agendamento } from "@/lib/agendamentos";
+import type { Veiculo } from "@/lib/veiculos";
+
+/** Chave da viagem: data + veiculo + motorista + horário de saída.
+ *  Evita misturar viagens diferentes do mesmo veículo no mesmo dia. */
+export type ViagemKey = {
+  data_viagem: string;
+  veiculo_id: string;
+  motorista_nome: string;
+  horario_saida: string;
+};
+
+export type Viagem = ViagemKey & {
+  id: string; // chave concatenada usada em rotas/URLs
+  veiculo?: Veiculo | null;
+  veiculo_nome: string;
+  veiculo_placa: string;
+  motorista_telefone: string;
+  unidade_destino_principal: string;
+  municipio_destino_principal: string;
+  pacientes: Agendamento[];
+  total_pacientes: number;
+  total_acompanhantes_solicitados: number;
+};
+
+const SEP = "|";
+
+export function viagemKey(a: Pick<Agendamento, "data_viagem" | "veiculo_id" | "motorista_nome" | "horario_saida">): string | null {
+  if (!a.veiculo_id || !a.horario_saida) return null;
+  return [
+    a.data_viagem,
+    a.veiculo_id,
+    (a.motorista_nome ?? "").trim(),
+    a.horario_saida.slice(0, 5),
+  ].join(SEP);
+}
+
+export function parseViagemId(id: string): ViagemKey | null {
+  const [data, veiculo_id, motorista_nome, horario_saida] = id.split(SEP);
+  if (!data || !veiculo_id || !horario_saida) return null;
+  return { data_viagem: data, veiculo_id, motorista_nome: motorista_nome ?? "", horario_saida };
+}
+
+/** Agrupa agendamentos em viagens distintas pela chave composta. */
+export function agruparViagens(rows: Agendamento[], veiculos: Veiculo[]): Viagem[] {
+  const vmap = new Map(veiculos.map((v) => [v.id, v]));
+  const mapa = new Map<string, Agendamento[]>();
+  for (const r of rows) {
+    if (r.status === "Cancelado") continue;
+    const k = viagemKey(r);
+    if (!k) continue;
+    if (!mapa.has(k)) mapa.set(k, []);
+    mapa.get(k)!.push(r);
+  }
+  const viagens: Viagem[] = [];
+  for (const [id, lista] of mapa) {
+    lista.sort((a, b) => a.horario_procedimento.localeCompare(b.horario_procedimento));
+    const key = parseViagemId(id)!;
+    const v = vmap.get(key.veiculo_id) ?? null;
+    const first = lista[0];
+    // unidade/município principal = mais frequente; em caso de empate, do primeiro horário
+    const contUnidade = new Map<string, number>();
+    const contMun = new Map<string, number>();
+    for (const a of lista) {
+      contUnidade.set(a.unidade_destino, (contUnidade.get(a.unidade_destino) ?? 0) + 1);
+      contMun.set(a.municipio_destino, (contMun.get(a.municipio_destino) ?? 0) + 1);
+    }
+    const topUnidade = [...contUnidade.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? first.unidade_destino;
+    const topMun = [...contMun.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? first.municipio_destino;
+    viagens.push({
+      ...key,
+      id,
+      veiculo: v,
+      veiculo_nome: v?.nome ?? first.veiculo ?? "Veículo",
+      veiculo_placa: v?.placa ?? first.veiculo_placa ?? "—",
+      motorista_telefone: v?.motorista_telefone ?? first.motorista_telefone ?? "",
+      unidade_destino_principal: topUnidade,
+      municipio_destino_principal: topMun,
+      pacientes: lista,
+      total_pacientes: lista.length,
+      total_acompanhantes_solicitados: lista.reduce((s, r) => s + getAcompanhantes(r).length, 0),
+    });
+  }
+  viagens.sort((a, b) =>
+    a.data_viagem.localeCompare(b.data_viagem) ||
+    a.horario_saida.localeCompare(b.horario_saida) ||
+    a.veiculo_nome.localeCompare(b.veiculo_nome),
+  );
+  return viagens;
+}

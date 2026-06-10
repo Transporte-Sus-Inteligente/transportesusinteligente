@@ -1,0 +1,177 @@
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { listarAgendamentos, getAcompanhantes } from "@/lib/agendamentos";
+import { listarVeiculos } from "@/lib/veiculos";
+import { agruparViagens } from "@/lib/viagens";
+import { formatarDataBR, gerarRelatorioViagemPDF } from "@/lib/exporters";
+import { Printer, FileDown, ArrowLeft } from "lucide-react";
+import { useAuth } from "@/lib/auth";
+
+export const Route = createFileRoute("/viagens/$data/$veiculoId")({
+  validateSearch: (s: Record<string, unknown>) => ({
+    motorista: typeof s.motorista === "string" ? s.motorista : "",
+    saida: typeof s.saida === "string" ? s.saida : "",
+  }),
+  head: () => ({
+    meta: [{ title: "Relatório da Viagem — Transporte de Pacientes" }],
+  }),
+  component: ViagemDetalhe,
+});
+
+function ViagemDetalhe() {
+  const { isAdmin, isLogistica } = useAuth();
+  const { data, veiculoId } = Route.useParams();
+  const { motorista, saida } = Route.useSearch();
+  const nav = useNavigate();
+
+  const { data: rows = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
+  const { data: veiculos = [] } = useQuery({ queryKey: ["veiculos"], queryFn: listarVeiculos });
+
+  const viagem = useMemo(() => {
+    const noDia = rows.filter((r) => r.data_viagem === data);
+    const viagens = agruparViagens(noDia, veiculos);
+    return viagens.find((v) =>
+      v.veiculo_id === veiculoId &&
+      (v.motorista_nome ?? "") === (motorista ?? "") &&
+      v.horario_saida.slice(0, 5) === saida.slice(0, 5),
+    ) ?? null;
+  }, [rows, veiculos, data, veiculoId, motorista, saida]);
+
+  if (!(isAdmin || isLogistica)) {
+    return <div className="p-10 text-sm text-muted-foreground">Acesso restrito à Logística/Administrador.</div>;
+  }
+
+  if (!viagem) {
+    return (
+      <div className="p-10 text-sm">
+        Viagem não encontrada (data {formatarDataBR(data)}, saída {saida}).{" "}
+        <Link to="/viagens" className="text-primary underline">Voltar</Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="bg-white text-black min-h-screen">
+      <div className="no-print bg-card text-foreground border-b px-6 py-3 flex items-center justify-between sticky top-0 z-10">
+        <button onClick={() => nav({ to: "/viagens" })} className="inline-flex items-center gap-1 text-sm">
+          <ArrowLeft className="h-4 w-4" /> Voltar
+        </button>
+        <div className="flex items-center gap-2">
+          <button onClick={() => window.print()} className="inline-flex items-center gap-1.5 h-9 px-3 rounded border text-xs"><Printer className="h-3.5 w-3.5" /> Imprimir</button>
+          <button onClick={() => gerarRelatorioViagemPDF(viagem)} className="inline-flex items-center gap-1.5 h-9 px-3 rounded bg-primary text-primary-foreground text-xs"><FileDown className="h-3.5 w-3.5" /> Exportar PDF</button>
+        </div>
+      </div>
+
+      <article className="max-w-4xl mx-auto px-8 py-8 print:p-0 print:max-w-none">
+        <header className="text-center mb-4">
+          <h1 className="text-xl font-bold uppercase">Relatório de Transporte de Pacientes</h1>
+          <p className="text-sm">Secretaria Municipal de Saúde · Barra do Piraí</p>
+        </header>
+
+        <section className="border rounded p-3 grid grid-cols-2 gap-y-1 text-sm mb-4">
+          <div><strong>DATA:</strong> {formatarDataBR(viagem.data_viagem)}</div>
+          <div><strong>HORÁRIO DE SAÍDA:</strong> {viagem.horario_saida.slice(0, 5)}</div>
+          <div><strong>VEÍCULO:</strong> {viagem.veiculo_nome.toUpperCase()}</div>
+          <div><strong>PLACA:</strong> {(viagem.veiculo_placa || "—").toUpperCase()}</div>
+          <div className="col-span-2"><strong>MOTORISTA:</strong> {(viagem.motorista_nome || "—").toUpperCase()}{viagem.motorista_telefone ? ` · Tel.: ${viagem.motorista_telefone}` : ""}</div>
+          <div className="col-span-2"><strong>DESTINO PRINCIPAL:</strong> {viagem.unidade_destino_principal.toUpperCase()} — {viagem.municipio_destino_principal.toUpperCase()}</div>
+        </section>
+
+        <h2 className="text-sm font-bold uppercase mb-1">Relação de Pacientes ({viagem.total_pacientes})</h2>
+        <table className="w-full text-xs border mb-4">
+          <thead className="bg-gray-100">
+            <tr>
+              <th className="border px-2 py-1 text-left">#</th>
+              <th className="border px-2 py-1 text-left">Paciente / CPF / CNS</th>
+              <th className="border px-2 py-1 text-left">Cidade / Endereço / Tel.</th>
+              <th className="border px-2 py-1 text-left">Procedimento / Destino</th>
+              <th className="border px-2 py-1 text-left">Horário</th>
+              <th className="border px-2 py-1 text-left">Acomp.</th>
+            </tr>
+          </thead>
+          <tbody>
+            {viagem.pacientes.map((r, i) => {
+              const endereco = [r.logradouro, r.numero, r.complemento, r.bairro].filter(Boolean).join(", ");
+              const qtd = getAcompanhantes(r).length;
+              return (
+                <tr key={r.id}>
+                  <td className="border px-2 py-1 align-top">{i + 1}</td>
+                  <td className="border px-2 py-1 align-top">
+                    <div className="font-semibold uppercase">{r.nome_paciente}</div>
+                    <div>CPF {r.cpf}</div>
+                    {r.cns && <div>CNS {r.cns}</div>}
+                  </td>
+                  <td className="border px-2 py-1 align-top">
+                    <div>{r.cidade ?? "—"}</div>
+                    <div>{endereco || "—"}</div>
+                    <div>{r.telefone}</div>
+                  </td>
+                  <td className="border px-2 py-1 align-top">
+                    <div className="font-semibold">{r.procedimento}</div>
+                    <div>{r.unidade_destino} — {r.municipio_destino}</div>
+                  </td>
+                  <td className="border px-2 py-1 align-top font-mono">{r.horario_procedimento.slice(0, 5)}</td>
+                  <td className="border px-2 py-1 align-top text-center">{qtd}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+
+        {/* Bloco em branco para o motorista preencher acompanhantes */}
+        {viagem.pacientes.map((r, i) => {
+          const qtd = getAcompanhantes(r).length;
+          if (qtd === 0) return null;
+          return (
+            <section key={`acomp-${r.id}`} className="mb-4 break-inside-avoid">
+              <h3 className="text-xs font-bold uppercase">Paciente {i + 1}: {r.nome_paciente} — {qtd} acompanhante(s)</h3>
+              <table className="w-full text-xs border mt-1">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th className="border px-2 py-1 w-28 text-left">#</th>
+                    <th className="border px-2 py-1 text-left">Nome</th>
+                    <th className="border px-2 py-1 w-44 text-left">CPF</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Array.from({ length: qtd }, (_, n) => (
+                    <tr key={n}>
+                      <td className="border px-2 py-3">Acompanhante {n + 1}</td>
+                      <td className="border px-2 py-3">&nbsp;</td>
+                      <td className="border px-2 py-3">&nbsp;</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          );
+        })}
+
+        <section className="mt-8 grid grid-cols-2 gap-8 break-inside-avoid">
+          <div className="text-center">
+            <div className="border-t border-black pt-1 text-xs">Assinatura do Motorista</div>
+          </div>
+          <div className="text-center">
+            <div className="border-t border-black pt-1 text-xs">Responsável pela Logística</div>
+          </div>
+        </section>
+
+        <section className="mt-6">
+          <h3 className="text-xs font-bold uppercase">Observações da viagem</h3>
+          <div className="border border-black/40 h-24 mt-1"></div>
+        </section>
+
+        <p className="text-[10px] text-gray-600 mt-4">Emitido em {new Date().toLocaleString("pt-BR")}</p>
+      </article>
+
+      <style>{`
+        @media print {
+          .no-print { display:none !important; }
+          @page { size: A4 portrait; margin: 12mm; }
+          body { background: white; }
+        }
+      `}</style>
+    </div>
+  );
+}
