@@ -43,7 +43,7 @@ export async function listarUnidades(termo = ""): Promise<Unidade[]> {
 }
 
 export async function criarUnidade(input: UnidadeInsert): Promise<Unidade> {
-  const payload = normalizarUnidade(input);
+  const payload = normalizarUnidadeCompleta(input);
   const { data: userData } = await supabase.auth.getUser();
   const { data, error } = await supabase
     .from("unidades_saude")
@@ -55,7 +55,7 @@ export async function criarUnidade(input: UnidadeInsert): Promise<Unidade> {
 }
 
 export async function atualizarUnidade(id: string, patch: Partial<UnidadeInsert>): Promise<Unidade> {
-  const payload = normalizarUnidade(patch as UnidadeInsert, true);
+  const payload = normalizarUnidadeParcial(patch);
   const { data, error } = await supabase.from("unidades_saude").update(payload).eq("id", id).select().single();
   if (error) throw error;
   return data;
@@ -66,22 +66,25 @@ export async function removerUnidade(id: string) {
   if (error) throw error;
 }
 
-function normalizarUnidade(input: UnidadeInsert, parcial = false) {
-  const out: Record<string, unknown> = { ...input };
+function normalizarUnidadeParcial(input: Partial<UnidadeInsert>): Partial<UnidadeInsert> {
+  const out: Partial<UnidadeInsert> = { ...input };
   if (input.nome != null) out.nome = String(input.nome).trim().toUpperCase();
   if (input.cep != null) out.cep = normalizarCEP(input.cep);
   if (input.bairro != null) out.bairro = String(input.bairro).trim().toUpperCase();
   if (input.municipio != null) out.municipio = String(input.municipio).trim().toUpperCase();
   if (input.estado != null) out.estado = String(input.estado).trim().toUpperCase().slice(0, 2);
   if (input.endereco != null) out.endereco = String(input.endereco).trim();
-  if (input.complemento != null) out.complemento = String(input.complemento).trim() || null;
-  if (input.referencia != null) out.referencia = String(input.referencia).trim() || null;
-  if (!parcial) {
-    for (const k of ["nome", "endereco", "cep", "bairro", "municipio", "estado"] as const) {
-      if (!out[k]) throw new Error(`Campo obrigatório: ${k}`);
-    }
-  }
+  if (input.complemento !== undefined) out.complemento = input.complemento ? String(input.complemento).trim() || null : null;
+  if (input.referencia !== undefined) out.referencia = input.referencia ? String(input.referencia).trim() || null : null;
   return out;
+}
+
+function normalizarUnidadeCompleta(input: UnidadeInsert): UnidadeInsert {
+  const out = normalizarUnidadeParcial(input);
+  for (const k of ["nome", "endereco", "cep", "bairro", "municipio", "estado"] as const) {
+    if (!out[k]) throw new Error(`Campo obrigatório: ${k}`);
+  }
+  return out as UnidadeInsert;
 }
 
 // ----- Importação por planilha -----
