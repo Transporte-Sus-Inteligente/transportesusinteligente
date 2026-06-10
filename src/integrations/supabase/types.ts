@@ -390,6 +390,93 @@ export type Database = {
         }
         Relationships: []
       }
+      unidades_importacoes: {
+        Row: {
+          arquivo: string | null
+          atualizadas: number
+          created_at: string
+          criadas: number
+          erros: Json | null
+          id: string
+          ignoradas: number
+          total_linhas: number
+          user_id: string | null
+          usuario_nome: string | null
+        }
+        Insert: {
+          arquivo?: string | null
+          atualizadas?: number
+          created_at?: string
+          criadas?: number
+          erros?: Json | null
+          id?: string
+          ignoradas?: number
+          total_linhas?: number
+          user_id?: string | null
+          usuario_nome?: string | null
+        }
+        Update: {
+          arquivo?: string | null
+          atualizadas?: number
+          created_at?: string
+          criadas?: number
+          erros?: Json | null
+          id?: string
+          ignoradas?: number
+          total_linhas?: number
+          user_id?: string | null
+          usuario_nome?: string | null
+        }
+        Relationships: []
+      }
+      unidades_saude: {
+        Row: {
+          ativo: boolean
+          bairro: string
+          cep: string
+          complemento: string | null
+          created_at: string
+          criado_por_user_id: string | null
+          endereco: string
+          estado: string
+          id: string
+          municipio: string
+          nome: string
+          referencia: string | null
+          updated_at: string
+        }
+        Insert: {
+          ativo?: boolean
+          bairro: string
+          cep: string
+          complemento?: string | null
+          created_at?: string
+          criado_por_user_id?: string | null
+          endereco: string
+          estado: string
+          id?: string
+          municipio: string
+          nome: string
+          referencia?: string | null
+          updated_at?: string
+        }
+        Update: {
+          ativo?: boolean
+          bairro?: string
+          cep?: string
+          complemento?: string | null
+          created_at?: string
+          criado_por_user_id?: string | null
+          endereco?: string
+          estado?: string
+          id?: string
+          municipio?: string
+          nome?: string
+          referencia?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
