@@ -16,6 +16,7 @@ import { Route as RelatorioRouteImport } from './routes/relatorio'
 import { Route as PendenteRouteImport } from './routes/pendente'
 import { Route as PacientesRouteImport } from './routes/pacientes'
 import { Route as NovoRouteImport } from './routes/novo'
+import { Route as MotoristasRouteImport } from './routes/motoristas'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as BaseRouteImport } from './routes/base'
 import { Route as AgendaRouteImport } from './routes/agenda'
@@ -60,6 +61,11 @@ const NovoRoute = NovoRouteImport.update({
   path: '/novo',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MotoristasRoute = MotoristasRouteImport.update({
+  id: '/motoristas',
+  path: '/motoristas',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
@@ -96,9 +102,9 @@ const AdminUsuariosRoute = AdminUsuariosRouteImport.update({
   getParentRoute: () => rootRouteImport,
 } as any)
 const ViagensDataVeiculoIdRoute = ViagensDataVeiculoIdRouteImport.update({
-  id: '/viagens/$data/$veiculoId',
-  path: '/viagens/$data/$veiculoId',
-  getParentRoute: () => rootRouteImport,
+  id: '/$data/$veiculoId',
+  path: '/$data/$veiculoId',
+  getParentRoute: () => ViagensRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -106,6 +112,7 @@ export interface FileRoutesByFullPath {
   '/agenda': typeof AgendaRoute
   '/base': typeof BaseRoute
   '/login': typeof LoginRoute
+  '/motoristas': typeof MotoristasRoute
   '/novo': typeof NovoRoute
   '/pacientes': typeof PacientesRoute
   '/pendente': typeof PendenteRoute
@@ -123,6 +130,7 @@ export interface FileRoutesByTo {
   '/agenda': typeof AgendaRoute
   '/base': typeof BaseRoute
   '/login': typeof LoginRoute
+  '/motoristas': typeof MotoristasRoute
   '/novo': typeof NovoRoute
   '/pacientes': typeof PacientesRoute
   '/pendente': typeof PendenteRoute
@@ -141,6 +149,7 @@ export interface FileRoutesById {
   '/agenda': typeof AgendaRoute
   '/base': typeof BaseRoute
   '/login': typeof LoginRoute
+  '/motoristas': typeof MotoristasRoute
   '/novo': typeof NovoRoute
   '/pacientes': typeof PacientesRoute
   '/pendente': typeof PendenteRoute
@@ -160,6 +169,7 @@ export interface FileRouteTypes {
     | '/agenda'
     | '/base'
     | '/login'
+    | '/motoristas'
     | '/novo'
     | '/pacientes'
     | '/pendente'
@@ -177,6 +187,7 @@ export interface FileRouteTypes {
     | '/agenda'
     | '/base'
     | '/login'
+    | '/motoristas'
     | '/novo'
     | '/pacientes'
     | '/pendente'
@@ -194,6 +205,7 @@ export interface FileRouteTypes {
     | '/agenda'
     | '/base'
     | '/login'
+    | '/motoristas'
     | '/novo'
     | '/pacientes'
     | '/pendente'
@@ -212,6 +224,7 @@ export interface RootRouteChildren {
   AgendaRoute: typeof AgendaRoute
   BaseRoute: typeof BaseRoute
   LoginRoute: typeof LoginRoute
+  MotoristasRoute: typeof MotoristasRoute
   NovoRoute: typeof NovoRoute
   PacientesRoute: typeof PacientesRoute
   PendenteRoute: typeof PendenteRoute
@@ -222,7 +235,6 @@ export interface RootRouteChildren {
   AdminUsuariosRoute: typeof AdminUsuariosRoute
   VoucherIdRoute: typeof VoucherIdRoute
   ViagensIndexRoute: typeof ViagensIndexRoute
-  ViagensDataVeiculoIdRoute: typeof ViagensDataVeiculoIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -276,6 +288,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NovoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/motoristas': {
+      id: '/motoristas'
+      path: '/motoristas'
+      fullPath: '/motoristas'
+      preLoaderRoute: typeof MotoristasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
@@ -327,10 +346,10 @@ declare module '@tanstack/react-router' {
     }
     '/viagens/$data/$veiculoId': {
       id: '/viagens/$data/$veiculoId'
-      path: '/viagens/$data/$veiculoId'
+      path: '/$data/$veiculoId'
       fullPath: '/viagens/$data/$veiculoId'
       preLoaderRoute: typeof ViagensDataVeiculoIdRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof ViagensRoute
     }
   }
 }
@@ -340,6 +359,7 @@ const rootRouteChildren: RootRouteChildren = {
   AgendaRoute: AgendaRoute,
   BaseRoute: BaseRoute,
   LoginRoute: LoginRoute,
+  MotoristasRoute: MotoristasRoute,
   NovoRoute: NovoRoute,
   PacientesRoute: PacientesRoute,
   PendenteRoute: PendenteRoute,
@@ -350,8 +370,17 @@ const rootRouteChildren: RootRouteChildren = {
   AdminUsuariosRoute: AdminUsuariosRoute,
   VoucherIdRoute: VoucherIdRoute,
   ViagensIndexRoute: ViagensIndexRoute,
-  ViagensDataVeiculoIdRoute: ViagensDataVeiculoIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}
