@@ -96,9 +96,9 @@ const AdminUsuariosRoute = AdminUsuariosRouteImport.update({
   getParentRoute: () => rootRouteImport,
 } as any)
 const ViagensDataVeiculoIdRoute = ViagensDataVeiculoIdRouteImport.update({
-  id: '/$data/$veiculoId',
-  path: '/$data/$veiculoId',
-  getParentRoute: () => ViagensRoute,
+  id: '/viagens/$data/$veiculoId',
+  path: '/viagens/$data/$veiculoId',
+  getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -222,6 +222,7 @@ export interface RootRouteChildren {
   AdminUsuariosRoute: typeof AdminUsuariosRoute
   VoucherIdRoute: typeof VoucherIdRoute
   ViagensIndexRoute: typeof ViagensIndexRoute
+  ViagensDataVeiculoIdRoute: typeof ViagensDataVeiculoIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -326,10 +327,10 @@ declare module '@tanstack/react-router' {
     }
     '/viagens/$data/$veiculoId': {
       id: '/viagens/$data/$veiculoId'
-      path: '/$data/$veiculoId'
+      path: '/viagens/$data/$veiculoId'
       fullPath: '/viagens/$data/$veiculoId'
       preLoaderRoute: typeof ViagensDataVeiculoIdRouteImport
-      parentRoute: typeof ViagensRoute
+      parentRoute: typeof rootRouteImport
     }
   }
 }
@@ -349,17 +350,8 @@ const rootRouteChildren: RootRouteChildren = {
   AdminUsuariosRoute: AdminUsuariosRoute,
   VoucherIdRoute: VoucherIdRoute,
   ViagensIndexRoute: ViagensIndexRoute,
+  ViagensDataVeiculoIdRoute: ViagensDataVeiculoIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
