@@ -326,7 +326,37 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
           )}
           {veiculo && (
             <p className="text-[11px] text-muted-foreground mt-1">
-              Motorista: <strong>{veiculo.motorista_nome ?? "—"}</strong> · Tel.: {veiculo.motorista_telefone ?? "—"}
+              Veículo: <strong>{veiculo.nome}</strong> · {veiculo.placa} · {veiculo.capacidade} lugares
+            </p>
+          )}
+        </Lbl>
+
+        <Lbl label="Motorista (cadastrado)">
+          <input
+            placeholder="Buscar motorista por nome ou CPF…"
+            value={buscaMot}
+            onChange={(e) => setBuscaMot(e.target.value)}
+            className="i mb-2"
+          />
+          <select className="i" value={motoristaId} onChange={(e) => setMotoristaId(e.target.value)}>
+            <option value="">— Sem motorista —</option>
+            {motoristasFiltrados.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.nome}{m.cpf ? ` · CPF ${m.cpf}` : ""}{m.ativo ? "" : " (inativo)"}
+              </option>
+            ))}
+          </select>
+          {motoristas.length === 0 && (
+            <p className="text-[11px] text-warning mt-1">Nenhum motorista cadastrado. Cadastre em <strong>Motoristas</strong>.</p>
+          )}
+          {motorista && (
+            <p className="text-[11px] text-muted-foreground mt-1">
+              Telefone: <strong>{motorista.telefone ?? "—"}</strong>{motorista.cnh ? ` · CNH: ${motorista.cnh}` : ""}
+            </p>
+          )}
+          {!motoristaId && row.motorista_nome && (
+            <p className="text-[11px] text-muted-foreground mt-1">
+              Motorista anterior (registro antigo): <strong>{row.motorista_nome}</strong>
             </p>
           )}
         </Lbl>
