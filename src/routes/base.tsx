@@ -7,6 +7,7 @@ import {
   STATUS_LIST, type Agendamento, type StatusAgendamento, getAcompanhantes,
 } from "@/lib/agendamentos";
 import { listarVeiculos, calcularOcupacao, lugaresDeAgendamento } from "@/lib/veiculos";
+import { listarMotoristas } from "@/lib/motoristas";
 import { exportarExcel, gerarRelatorioPDF } from "@/lib/exporters";
 import { PageHeader } from "@/components/AppShell";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -245,8 +246,11 @@ function EditDialog({ row, onClose }: { row: Agendamento; onClose: () => void })
 
 function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => void }) {
   const { data: veiculos = [] } = useQuery({ queryKey: ["veiculos"], queryFn: listarVeiculos });
+  const { data: motoristas = [] } = useQuery({ queryKey: ["motoristas"], queryFn: listarMotoristas });
   const { data: todos = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
   const [veiculoId, setVeiculoId] = useState<string>(row.veiculo_id ?? "");
+  const [motoristaId, setMotoristaId] = useState<string>(row.motorista_id ?? "");
+  const [buscaMot, setBuscaMot] = useState("");
   const [horarioSaida, setHorarioSaida] = useState<string>(row.horario_saida?.slice(0, 5) ?? "");
   const [horarioRetorno, setHorarioRetorno] = useState<string>(row.horario_retorno_previsto?.slice(0, 5) ?? "");
   const [localSaida, setLocalSaida] = useState<string>(row.local_saida ?? "");
@@ -257,6 +261,15 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
   const [saving, setSaving] = useState(false);
 
   const veiculo = veiculos.find((v) => v.id === veiculoId) ?? null;
+  const motorista = motoristas.find((m) => m.id === motoristaId) ?? null;
+
+  const motoristasFiltrados = useMemo(() => {
+    const q = buscaMot.trim().toLowerCase();
+    const ativos = motoristas.filter((m) => m.ativo || m.id === motoristaId);
+    if (!q) return ativos;
+    return ativos.filter((m) => m.nome.toLowerCase().includes(q) || (m.cpf ?? "").includes(q.replace(/\D/g, "")));
+  }, [motoristas, buscaMot, motoristaId]);
+
   const ocupacao = useMemo(() => {
     if (!veiculo) return null;
     const lista = todos.filter((a) => a.veiculo_id === veiculo.id && a.data_viagem === row.data_viagem && a.id !== row.id);
@@ -278,8 +291,9 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
         veiculo_id: veiculoId || null,
         veiculo: veiculo?.nome ?? null,
         veiculo_placa: veiculo?.placa ?? null,
-        motorista_nome: veiculo?.motorista_nome ?? null,
-        motorista_telefone: veiculo?.motorista_telefone ?? null,
+        motorista_id: motoristaId || null,
+        motorista_nome: motorista?.nome ?? (motoristaId ? null : row.motorista_nome ?? null),
+        motorista_telefone: motorista?.telefone ?? (motoristaId ? null : row.motorista_telefone ?? null),
         horario_saida: horarioSaida || null,
         horario_retorno_previsto: horarioRetorno || null,
         local_saida: localSaida || null,
@@ -288,7 +302,7 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
         nome_acompanhante: acomp.find((a) => a.nome.trim())?.nome || null,
         necessita_acompanhante: acomp.length > 0,
       });
-      toast.success("Veículo vinculado ao agendamento.");
+      toast.success("Logística atualizada (veículo + motorista).");
       onClose();
     } catch (e) { toast.error((e as Error).message); }
     finally { setSaving(false); }
@@ -312,7 +326,37 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
           )}
           {veiculo && (
             <p className="text-[11px] text-muted-foreground mt-1">
-              Motorista: <strong>{veiculo.motorista_nome ?? "—"}</strong> · Tel.: {veiculo.motorista_telefone ?? "—"}
+              Veículo: <strong>{veiculo.nome}</strong> · {veiculo.placa} · {veiculo.capacidade} lugares
+            </p>
+          )}
+        </Lbl>
+
+        <Lbl label="Motorista (cadastrado)">
+          <input
+            placeholder="Buscar motorista por nome ou CPF…"
+            value={buscaMot}
+            onChange={(e) => setBuscaMot(e.target.value)}
+            className="i mb-2"
+          />
+          <select className="i" value={motoristaId} onChange={(e) => setMotoristaId(e.target.value)}>
+            <option value="">— Sem motorista —</option>
+            {motoristasFiltrados.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.nome}{m.cpf ? ` · CPF ${m.cpf}` : ""}{m.ativo ? "" : " (inativo)"}
+              </option>
+            ))}
+          </select>
+          {motoristas.length === 0 && (
+            <p className="text-[11px] text-warning mt-1">Nenhum motorista cadastrado. Cadastre em <strong>Motoristas</strong>.</p>
+          )}
+          {motorista && (
+            <p className="text-[11px] text-muted-foreground mt-1">
+              Telefone: <strong>{motorista.telefone ?? "—"}</strong>{motorista.cnh ? ` · CNH: ${motorista.cnh}` : ""}
+            </p>
+          )}
+          {!motoristaId && row.motorista_nome && (
+            <p className="text-[11px] text-muted-foreground mt-1">
+              Motorista anterior (registro antigo): <strong>{row.motorista_nome}</strong>
             </p>
           )}
         </Lbl>
