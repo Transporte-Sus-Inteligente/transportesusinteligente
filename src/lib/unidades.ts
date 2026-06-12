@@ -90,14 +90,14 @@ function normalizarUnidadeCompleta(input: UnidadeInsert): UnidadeInsert {
 // ----- Importação por planilha -----
 
 const COLUNAS: Record<string, string[]> = {
-  nome: ["nome", "nome da unidade", "unidade"],
-  endereco: ["endereco", "endereço", "logradouro"],
-  cep: ["cep"],
-  bairro: ["bairro"],
-  municipio: ["municipio", "município", "cidade"],
-  estado: ["estado", "uf"],
-  complemento: ["complemento"],
-  referencia: ["referencia", "referência", "ponto de referencia", "ponto de referência"],
+  nome: ["nome da unidade", "nome unidade", "nome_unidade", "unidade", "nome", "estabelecimento", "nome do estabelecimento"],
+  endereco: ["endereco completo", "endereço completo", "endereco", "endereço", "logradouro", "rua", "av", "avenida"],
+  cep: ["cep", "c.e.p.", "codigo postal", "código postal"],
+  bairro: ["bairro", "distrito"],
+  municipio: ["municipio", "município", "cidade", "city"],
+  estado: ["uf", "estado", "sigla uf"],
+  complemento: ["complemento", "compl"],
+  referencia: ["referencia", "referência", "ponto de referencia", "ponto de referência", "obs", "observacao", "observação"],
 };
 
 function mapearLinha(row: Record<string, unknown>): Partial<UnidadeInsert> {
