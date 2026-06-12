@@ -95,7 +95,7 @@ function ViagemCard({ v }: { v: Viagem }) {
         <Link
           to="/viagens/$data/$veiculoId"
           params={{ data: v.data_viagem, veiculoId: v.veiculo_id }}
-          search={{ motorista: v.motorista_nome ?? "", saida: v.horario_saida }}
+          search={{ motorista: v.motorista_ref ?? "", saida: v.horario_saida }}
           className="inline-flex items-center gap-1.5 h-9 px-3 rounded bg-primary text-primary-foreground text-xs"
         >
           <FileText className="h-3.5 w-3.5" /> Gerar relatório da viagem

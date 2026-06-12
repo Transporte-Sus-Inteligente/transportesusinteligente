@@ -33,7 +33,7 @@ function ViagemDetalhe() {
     const viagens = agruparViagens(noDia, veiculos);
     return viagens.find((v) =>
       v.veiculo_id === veiculoId &&
-      (v.motorista_nome ?? "") === (motorista ?? "") &&
+      (v.motorista_ref ?? "") === (motorista ?? "") &&
       v.horario_saida.slice(0, 5) === saida.slice(0, 5),
     ) ?? null;
   }, [rows, veiculos, data, veiculoId, motorista, saida]);
