@@ -1,17 +1,18 @@
 import { getAcompanhantes, type Agendamento } from "@/lib/agendamentos";
 import type { Veiculo } from "@/lib/veiculos";
 
-/** Chave da viagem: data + veiculo + motorista + horário de saída.
+/** Chave da viagem: data + veiculo + motorista (id ou nome legado) + horário de saída.
  *  Evita misturar viagens diferentes do mesmo veículo no mesmo dia. */
 export type ViagemKey = {
   data_viagem: string;
   veiculo_id: string;
+  motorista_ref: string; // motorista_id ou "nome:<texto>" para registros antigos sem id
   motorista_nome: string;
   horario_saida: string;
 };
 
 export type Viagem = ViagemKey & {
-  id: string; // chave concatenada usada em rotas/URLs
+  id: string;
   veiculo?: Veiculo | null;
   veiculo_nome: string;
   veiculo_placa: string;
@@ -25,20 +26,26 @@ export type Viagem = ViagemKey & {
 
 const SEP = "|";
 
-export function viagemKey(a: Pick<Agendamento, "data_viagem" | "veiculo_id" | "motorista_nome" | "horario_saida">): string | null {
+function motoristaRef(a: Pick<Agendamento, "motorista_id" | "motorista_nome">): string {
+  if (a.motorista_id) return `id:${a.motorista_id}`;
+  const nome = (a.motorista_nome ?? "").trim();
+  return nome ? `nome:${nome}` : "";
+}
+
+export function viagemKey(a: Pick<Agendamento, "data_viagem" | "veiculo_id" | "motorista_id" | "motorista_nome" | "horario_saida">): string | null {
   if (!a.veiculo_id || !a.horario_saida) return null;
   return [
     a.data_viagem,
     a.veiculo_id,
-    (a.motorista_nome ?? "").trim(),
+    motoristaRef(a),
     a.horario_saida.slice(0, 5),
   ].join(SEP);
 }
 
-export function parseViagemId(id: string): ViagemKey | null {
-  const [data, veiculo_id, motorista_nome, horario_saida] = id.split(SEP);
+export function parseViagemId(id: string): { data_viagem: string; veiculo_id: string; motorista_ref: string; horario_saida: string } | null {
+  const [data, veiculo_id, motorista_ref, horario_saida] = id.split(SEP);
   if (!data || !veiculo_id || !horario_saida) return null;
-  return { data_viagem: data, veiculo_id, motorista_nome: motorista_nome ?? "", horario_saida };
+  return { data_viagem: data, veiculo_id, motorista_ref: motorista_ref ?? "", horario_saida };
 }
 
 /** Agrupa agendamentos em viagens distintas pela chave composta. */
@@ -58,7 +65,6 @@ export function agruparViagens(rows: Agendamento[], veiculos: Veiculo[]): Viagem
     const key = parseViagemId(id)!;
     const v = vmap.get(key.veiculo_id) ?? null;
     const first = lista[0];
-    // unidade/município principal = mais frequente; em caso de empate, do primeiro horário
     const contUnidade = new Map<string, number>();
     const contMun = new Map<string, number>();
     for (const a of lista) {
@@ -70,10 +76,11 @@ export function agruparViagens(rows: Agendamento[], veiculos: Veiculo[]): Viagem
     viagens.push({
       ...key,
       id,
+      motorista_nome: first.motorista_nome ?? "",
       veiculo: v,
       veiculo_nome: v?.nome ?? first.veiculo ?? "Veículo",
       veiculo_placa: v?.placa ?? first.veiculo_placa ?? "—",
-      motorista_telefone: v?.motorista_telefone ?? first.motorista_telefone ?? "",
+      motorista_telefone: first.motorista_telefone ?? v?.motorista_telefone ?? "",
       unidade_destino_principal: topUnidade,
       municipio_destino_principal: topMun,
       pacientes: lista,
