@@ -90,14 +90,14 @@ function normalizarUnidadeCompleta(input: UnidadeInsert): UnidadeInsert {
 // ----- Importação por planilha -----
 
 const COLUNAS: Record<string, string[]> = {
-  nome: ["nome", "nome da unidade", "unidade"],
-  endereco: ["endereco", "endereço", "logradouro"],
-  cep: ["cep"],
-  bairro: ["bairro"],
-  municipio: ["municipio", "município", "cidade"],
-  estado: ["estado", "uf"],
-  complemento: ["complemento"],
-  referencia: ["referencia", "referência", "ponto de referencia", "ponto de referência"],
+  nome: ["nome da unidade", "nome unidade", "nome_unidade", "unidade", "nome", "estabelecimento", "nome do estabelecimento"],
+  endereco: ["endereco completo", "endereço completo", "endereco", "endereço", "logradouro", "rua", "av", "avenida"],
+  cep: ["cep", "c.e.p.", "codigo postal", "código postal"],
+  bairro: ["bairro", "distrito"],
+  municipio: ["municipio", "município", "cidade", "city"],
+  estado: ["uf", "estado", "sigla uf"],
+  complemento: ["complemento", "compl"],
+  referencia: ["referencia", "referência", "ponto de referencia", "ponto de referência", "obs", "observacao", "observação"],
 };
 
 function mapearLinha(row: Record<string, unknown>): Partial<UnidadeInsert> {
@@ -118,10 +118,20 @@ function mapearLinha(row: Record<string, unknown>): Partial<UnidadeInsert> {
 }
 
 export async function importarPlanilhaUnidades(file: File): Promise<RelatorioImportacaoUnidades> {
-  const buf = await file.arrayBuffer();
-  const wb = XLSX.read(buf, { type: "array" });
+  const isCsv = /\.csv$/i.test(file.name) || file.type === "text/csv";
+  let wb: XLSX.WorkBook;
+  if (isCsv) {
+    const text = await file.text();
+    wb = XLSX.read(text, { type: "string" });
+  } else {
+    const buf = await file.arrayBuffer();
+    wb = XLSX.read(buf, { type: "array" });
+  }
   const sheet = wb.Sheets[wb.SheetNames[0]];
+  if (!sheet) throw new Error("Planilha vazia ou formato não reconhecido.");
   const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "" });
+  if (rows.length === 0) throw new Error("Nenhuma linha de dados encontrada na planilha.");
+
 
   const relatorio: RelatorioImportacaoUnidades = { total_linhas: rows.length, criadas: 0, atualizadas: 0, ignoradas: 0, erros: [] };
   const { data: userData } = await supabase.auth.getUser();

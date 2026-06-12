@@ -9,7 +9,7 @@ import { Truck, FileText } from "lucide-react";
 import { formatarDataBR } from "@/lib/exporters";
 import { useAuth } from "@/lib/auth";
 
-export const Route = createFileRoute("/viagens")({
+export const Route = createFileRoute("/viagens/")({
   head: () => ({
     meta: [
       { title: "Viagens — Transporte de Pacientes" },
