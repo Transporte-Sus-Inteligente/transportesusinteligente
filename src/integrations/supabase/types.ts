@@ -63,6 +63,7 @@ export type Database = {
           idade: number | null
           local_saida: string | null
           logradouro: string | null
+          motorista_id: string | null
           motorista_nome: string | null
           motorista_telefone: string | null
           municipio_destino: string
@@ -109,6 +110,7 @@ export type Database = {
           idade?: number | null
           local_saida?: string | null
           logradouro?: string | null
+          motorista_id?: string | null
           motorista_nome?: string | null
           motorista_telefone?: string | null
           municipio_destino: string
@@ -155,6 +157,7 @@ export type Database = {
           idade?: number | null
           local_saida?: string | null
           logradouro?: string | null
+          motorista_id?: string | null
           motorista_nome?: string | null
           motorista_telefone?: string | null
           municipio_destino?: string
@@ -178,6 +181,13 @@ export type Database = {
           veiculo_placa?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "agendamentos_motorista_id_fkey"
+            columns: ["motorista_id"]
+            isOneToOne: false
+            referencedRelation: "motoristas"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "agendamentos_paciente_id_fkey"
             columns: ["paciente_id"]
@@ -231,6 +241,45 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      motoristas: {
+        Row: {
+          ativo: boolean
+          cnh: string | null
+          cpf: string | null
+          created_at: string
+          criado_por_user_id: string | null
+          id: string
+          nome: string
+          observacoes: string | null
+          telefone: string | null
+          updated_at: string
+        }
+        Insert: {
+          ativo?: boolean
+          cnh?: string | null
+          cpf?: string | null
+          created_at?: string
+          criado_por_user_id?: string | null
+          id?: string
+          nome: string
+          observacoes?: string | null
+          telefone?: string | null
+          updated_at?: string
+        }
+        Update: {
+          ativo?: boolean
+          cnh?: string | null
+          cpf?: string | null
+          created_at?: string
+          criado_por_user_id?: string | null
+          id?: string
+          nome?: string
+          observacoes?: string | null
+          telefone?: string | null
+          updated_at?: string
+        }
+        Relationships: []
       }
       paciente_comorbidades: {
         Row: {
