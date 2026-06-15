@@ -213,34 +213,61 @@ function ImportarModal({ onClose, onFinish }: { onClose: () => void; onFinish: (
   const [file, setFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
   const [relatorio, setRelatorio] = useState<RelatorioImportacaoUnidades | null>(null);
+  const [erroGeral, setErroGeral] = useState<string | null>(null);
 
   async function processar(e: React.FormEvent) {
     e.preventDefault();
-    if (!file) return;
+    if (!file) { toast.error("Selecione um arquivo primeiro."); return; }
     setLoading(true);
+    setErroGeral(null);
     try {
       const r = await importarPlanilhaUnidades(file);
       setRelatorio(r);
       onFinish();
-      toast.success(`Importação concluída: ${r.criadas} criadas, ${r.atualizadas} atualizadas.`);
-    } catch (err) { toast.error((err as Error).message); }
-    finally { setLoading(false); }
+      if (r.criadas + r.atualizadas === 0) {
+        toast.error(`Nenhuma unidade importada. ${r.ignoradas} linha(s) ignoradas.`);
+      } else {
+        toast.success(`Importação concluída: ${r.criadas} criadas, ${r.atualizadas} atualizadas.`);
+      }
+    } catch (err) {
+      const msg = (err as Error).message || "Erro desconhecido na importação.";
+      setErroGeral(msg);
+      toast.error(msg);
+    } finally { setLoading(false); }
   }
   return (
     <div className="fixed inset-0 bg-black/40 grid place-items-center z-50 p-4" onClick={onClose}>
       <div className="bg-card rounded-xl border shadow-2xl max-w-xl w-full" onClick={(e) => e.stopPropagation()}>
         <div className="px-6 py-4 border-b">
           <h2 className="font-semibold">Importar unidades por planilha</h2>
-          <p className="text-xs text-muted-foreground">Aceita .xlsx ou .csv. Use o modelo para garantir os campos certos.</p>
+          <p className="text-xs text-muted-foreground">Aceita .xlsx, .xls ou .csv. Use o modelo para garantir os campos certos.</p>
         </div>
         <form onSubmit={processar} className="p-6 space-y-4">
-          <input type="file" accept=".xlsx,.csv,.xls" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="text-sm" />
+          <label className="block">
+            <span className="block text-xs font-medium text-muted-foreground mb-1">Arquivo</span>
+            <input
+              type="file"
+              accept=".xlsx,.csv,.xls,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+              onChange={(e) => { setFile(e.target.files?.[0] ?? null); setRelatorio(null); setErroGeral(null); }}
+              className="block w-full text-sm file:mr-3 file:h-9 file:px-3 file:rounded file:border-0 file:bg-primary file:text-primary-foreground file:cursor-pointer"
+            />
+            {file && (
+              <p className="text-[11px] text-muted-foreground mt-1">
+                Selecionado: <strong>{file.name}</strong> ({Math.round(file.size / 1024)} KB)
+              </p>
+            )}
+          </label>
           <div className="flex justify-end gap-2">
             <button type="button" onClick={onClose} className="h-10 px-4 rounded border text-sm">Fechar</button>
-            <button type="submit" disabled={!file || loading} className="h-10 px-4 rounded bg-primary text-primary-foreground text-sm">
+            <button type="submit" disabled={!file || loading} className="h-10 px-4 rounded bg-primary text-primary-foreground text-sm disabled:opacity-50">
               {loading ? "Processando…" : "Importar"}
             </button>
           </div>
+          {erroGeral && (
+            <div className="rounded border border-destructive/40 bg-destructive/5 p-3 text-xs text-destructive">
+              {erroGeral}
+            </div>
+          )}
           {relatorio && (
             <div className="rounded border p-3 text-xs space-y-1">
               <div><strong>Total de linhas:</strong> {relatorio.total_linhas}</div>
@@ -248,7 +275,7 @@ function ImportarModal({ onClose, onFinish }: { onClose: () => void; onFinish: (
               <div className="text-primary"><strong>Atualizadas:</strong> {relatorio.atualizadas}</div>
               <div className="text-destructive"><strong>Ignoradas:</strong> {relatorio.ignoradas}</div>
               {relatorio.erros.length > 0 && (
-                <details className="mt-2">
+                <details className="mt-2" open>
                   <summary className="cursor-pointer">Ver erros ({relatorio.erros.length})</summary>
                   <ul className="mt-1 space-y-1 max-h-40 overflow-auto">
                     {relatorio.erros.map((e, i) => (
@@ -264,6 +291,7 @@ function ImportarModal({ onClose, onFinish }: { onClose: () => void; onFinish: (
     </div>
   );
 }
+
 
 function HistoricoImportacoes() {
   const { data: imps = [] } = useQuery({ queryKey: ["importacoes-unidades"], queryFn: listarImportacoes });
