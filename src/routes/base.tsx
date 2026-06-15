@@ -227,8 +227,16 @@ function EditDialog({ row, onClose }: { row: Agendamento; onClose: () => void })
         <Lbl label="Data nascimento"><input type="date" className="i" value={form.data_nascimento ?? ""} onChange={(e) => set("data_nascimento", e.target.value)} /></Lbl>
         <Lbl label="Data"><input type="date" className="i" value={form.data_viagem} onChange={(e) => set("data_viagem", e.target.value)} /></Lbl>
         <Lbl label="Horário"><input type="time" className="i" value={form.horario_procedimento.slice(0, 5)} onChange={(e) => set("horario_procedimento", e.target.value)} /></Lbl>
-        <Lbl label="Município"><input className="i" value={form.municipio_destino} onChange={(e) => set("municipio_destino", e.target.value)} /></Lbl>
-        <Lbl label="Unidade"><input className="i" value={form.unidade_destino} onChange={(e) => set("unidade_destino", e.target.value)} /></Lbl>
+        <Lbl label="Município">
+          <MunicipioCombobox value={form.municipio_destino} onChange={(m) => set("municipio_destino", m)} />
+        </Lbl>
+        <Lbl label="Unidade">
+          <UnidadeCombobox
+            value={form.unidade_destino}
+            municipio={form.municipio_destino}
+            onChange={(nome, u) => setForm((s) => ({ ...s, unidade_destino: nome, municipio_destino: u?.municipio ?? s.municipio_destino }))}
+          />
+        </Lbl>
         <Lbl label="Procedimento"><input className="i" value={form.procedimento} onChange={(e) => set("procedimento", e.target.value)} /></Lbl>
         <Lbl label="Status">
           <select className="i" value={form.status} onChange={(e) => set("status", e.target.value as StatusAgendamento)}>
