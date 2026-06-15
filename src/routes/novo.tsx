@@ -13,6 +13,7 @@ import {
 import { PageHeader } from "@/components/AppShell";
 import { useAuth } from "@/lib/auth";
 import { Save, Plus, Trash2, Search, UserPlus, Check, AlertTriangle } from "lucide-react";
+import { UnidadeCombobox, MunicipioCombobox } from "@/components/UnidadeCombobox";
 
 export const Route = createFileRoute("/novo")({
   validateSearch: (s: Record<string, unknown>) => ({ paciente: typeof s.paciente === "string" ? s.paciente : undefined }),
