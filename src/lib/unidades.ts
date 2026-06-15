@@ -120,17 +120,27 @@ function mapearLinha(row: Record<string, unknown>): Partial<UnidadeInsert> {
 export async function importarPlanilhaUnidades(file: File): Promise<RelatorioImportacaoUnidades> {
   const isCsv = /\.csv$/i.test(file.name) || file.type === "text/csv";
   let wb: XLSX.WorkBook;
-  if (isCsv) {
-    const text = await file.text();
-    wb = XLSX.read(text, { type: "string" });
-  } else {
-    const buf = await file.arrayBuffer();
-    wb = XLSX.read(buf, { type: "array" });
+  try {
+    if (isCsv) {
+      let text = await file.text();
+      if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
+      const sample = text.split(/\r?\n/).slice(0, 5).join("\n");
+      const semis = (sample.match(/;/g) ?? []).length;
+      const commas = (sample.match(/,/g) ?? []).length;
+      if (semis > commas) text = text.replace(/;/g, ",");
+      wb = XLSX.read(text, { type: "string" });
+    } else {
+      const buf = await file.arrayBuffer();
+      wb = XLSX.read(buf, { type: "array" });
+    }
+  } catch (err) {
+    throw new Error(`Não foi possível ler o arquivo: ${(err as Error).message}`);
   }
   const sheet = wb.Sheets[wb.SheetNames[0]];
   if (!sheet) throw new Error("Planilha vazia ou formato não reconhecido.");
   const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "" });
-  if (rows.length === 0) throw new Error("Nenhuma linha de dados encontrada na planilha.");
+  if (rows.length === 0) throw new Error("Nenhuma linha de dados encontrada na planilha. Verifique se a primeira linha contém os títulos das colunas.");
+
 
 
   const relatorio: RelatorioImportacaoUnidades = { total_linhas: rows.length, criadas: 0, atualizadas: 0, ignoradas: 0, erros: [] };
