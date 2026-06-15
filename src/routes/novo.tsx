@@ -204,8 +204,21 @@ function NovoAgendamento() {
                     <option value={3}>3 acompanhantes</option>
                   </select>
                   <input required className="inp md:col-span-3" placeholder="Procedimento (ex.: Consulta, Exame, Retorno)" value={l.procedimento} onChange={(e) => updateLinha(l.id, { procedimento: e.target.value })} />
-                  <input required className="inp md:col-span-2" placeholder="Unidade / local de atendimento" value={l.unidade_destino} onChange={(e) => updateLinha(l.id, { unidade_destino: e.target.value })} />
-                  <input required className="inp" placeholder="Município de destino" value={l.municipio_destino} onChange={(e) => updateLinha(l.id, { municipio_destino: e.target.value })} />
+                  <div className="md:col-span-2">
+                    <UnidadeCombobox
+                      required
+                      value={l.unidade_destino}
+                      municipio={l.municipio_destino}
+                      onChange={(nome, u) => updateLinha(l.id, { unidade_destino: nome, municipio_destino: u?.municipio ?? l.municipio_destino })}
+                      placeholder="Unidade / local de atendimento"
+                    />
+                  </div>
+                  <MunicipioCombobox
+                    required
+                    value={l.municipio_destino}
+                    onChange={(m) => updateLinha(l.id, { municipio_destino: m })}
+                    placeholder="Município de destino"
+                  />
                   <input className="inp md:col-span-3" placeholder="Observações desta data (opcional)" value={l.observacoes} onChange={(e) => updateLinha(l.id, { observacoes: e.target.value })} />
                 </div>
               </div>
