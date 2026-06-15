@@ -12,6 +12,7 @@ import { exportarExcel, gerarRelatorioPDF } from "@/lib/exporters";
 import { PageHeader } from "@/components/AppShell";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Download, Pencil, X, Save, Printer, Truck, FileDown, CalendarPlus } from "lucide-react";
+import { UnidadeCombobox, MunicipioCombobox } from "@/components/UnidadeCombobox";
 
 export const Route = createFileRoute("/base")({
   head: () => ({
