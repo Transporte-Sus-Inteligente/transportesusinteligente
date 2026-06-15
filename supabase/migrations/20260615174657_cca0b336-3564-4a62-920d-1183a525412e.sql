@@ -1,0 +1,2 @@
+ALTER TABLE public.veiculos DROP CONSTRAINT IF EXISTS veiculos_tipo_check;
+ALTER TABLE public.veiculos ADD CONSTRAINT veiculos_tipo_check CHECK (tipo = ANY (ARRAY['VAN','CARRO_PASSEIO','AMBULANCIA','ONIBUS','MICRO_ONIBUS','CARRO_ASSISTENCIA','CARRO_SUBSTITUTO']::text[]));
