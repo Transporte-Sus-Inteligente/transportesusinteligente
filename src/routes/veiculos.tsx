@@ -75,67 +75,78 @@ function VeiculosPage() {
           </div>
         )}
 
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {veiculos.map((v) => {
-            const oc = ocupacaoHoje.get(v.id);
-            const pct = oc ? Math.min(100, (oc.ocupados / oc.capacidade) * 100) : 0;
-            return (
-              <div key={v.id} className={`rounded-xl border bg-card p-5 shadow-sm ${!v.ativo ? "opacity-60" : ""}`}>
-                <div className="flex items-start justify-between gap-2 mb-3">
-                  <div>
-                    <h3 className="font-semibold text-foreground flex items-center gap-2">
-                      <Truck className="h-4 w-4 text-primary" /> {v.nome}
-                    </h3>
-                    <p className="text-xs text-muted-foreground mt-0.5">{TIPO_LABEL[v.tipo as TipoVeiculo]}</p>
-                  </div>
-                  <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${v.ativo ? "bg-success/15 text-success" : "bg-muted text-muted-foreground"}`}>
-                    {v.ativo ? "ATIVO" : "INATIVO"}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2 text-xs mb-3">
-                  <div><span className="text-muted-foreground">Placa:</span><br/><span className="font-mono font-semibold">{v.placa}</span></div>
-                  <div><span className="text-muted-foreground">Capacidade:</span><br/><span className="font-semibold">{v.capacidade} lugares</span></div>
-                  <div className="col-span-2"><span className="text-muted-foreground">Motorista:</span><br/><span className="font-medium">{v.motorista_nome || "—"}</span> · {v.motorista_telefone || "—"}</div>
-                </div>
-
-                {oc && (
-                  <div className="border-t pt-3 space-y-1.5">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="text-muted-foreground">Hoje:</span>
-                      <span className="font-mono font-semibold">{oc.ocupados}/{oc.capacidade} · {oc.restantes} vagas</span>
+        {veiculos.length > 0 && (
+          <div className="rounded-xl border bg-card overflow-hidden">
+            <div className="hidden md:grid grid-cols-[1.6fr_1fr_0.9fr_1.2fr_1.4fr_0.9fr_auto] gap-3 px-4 py-2 text-[11px] uppercase tracking-wide text-muted-foreground bg-muted/40 border-b">
+              <div>Tipo / Identificação</div>
+              <div>Placa</div>
+              <div>Capacidade</div>
+              <div>Situação</div>
+              <div>Motorista</div>
+              <div>Ocupação hoje</div>
+              <div className="text-right">Ações</div>
+            </div>
+            <ul className="divide-y">
+              {veiculos.map((v) => {
+                const oc = ocupacaoHoje.get(v.id);
+                const pct = oc ? Math.min(100, (oc.ocupados / oc.capacidade) * 100) : 0;
+                return (
+                  <li
+                    key={v.id}
+                    className={`grid grid-cols-1 md:grid-cols-[1.6fr_1fr_0.9fr_1.2fr_1.4fr_0.9fr_auto] gap-3 items-center px-4 py-3 text-sm hover:bg-muted/30 ${!v.ativo ? "opacity-60" : ""}`}
+                  >
+                    <div className="min-w-0">
+                      <div className="font-medium flex items-center gap-2 truncate">
+                        <Truck className="h-4 w-4 text-primary shrink-0" />
+                        <span className="truncate">{v.nome}</span>
+                      </div>
+                      <div className="text-[11px] text-muted-foreground truncate">{TIPO_LABEL[v.tipo as TipoVeiculo]}</div>
                     </div>
-                    <div className="h-2 rounded-full bg-muted overflow-hidden">
-                      <div
-                        className={`h-full transition-all ${oc.alerta === "LOTADO" ? "bg-destructive" : oc.alerta === "POUCAS_VAGAS" ? "bg-warning" : "bg-success"}`}
-                        style={{ width: `${pct}%` }}
-                      />
+                    <div className="font-mono text-xs">{v.placa}</div>
+                    <div className="text-xs">{v.capacidade} lugares</div>
+                    <div>
+                      <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${v.ativo ? "bg-success/15 text-success" : "bg-muted text-muted-foreground"}`}>
+                        {v.ativo ? "ATIVO" : "INATIVO"}
+                      </span>
                     </div>
-                    {oc.alerta === "LOTADO" && (
-                      <p className="text-[10px] font-bold text-destructive uppercase">🚫 Veículo lotado</p>
-                    )}
-                    {oc.alerta === "POUCAS_VAGAS" && (
-                      <p className="text-[10px] font-bold text-warning uppercase">⚠ Atenção: poucas vagas</p>
-                    )}
-                  </div>
-                )}
-
-                <div className="flex gap-1 mt-3 pt-3 border-t">
-                  <button onClick={() => setEditing(v)} className="flex-1 inline-flex items-center justify-center gap-1 text-xs px-2 py-1.5 rounded hover:bg-primary-soft text-primary">
-                    <Pencil className="h-3.5 w-3.5" /> Editar
-                  </button>
-                  <button onClick={() => toggleAtivo(v)} className="flex-1 inline-flex items-center justify-center gap-1 text-xs px-2 py-1.5 rounded hover:bg-muted">
-                    <Power className="h-3.5 w-3.5" /> {v.ativo ? "Desativar" : "Ativar"}
-                  </button>
-                  <button onClick={() => excluir(v)} className="inline-flex items-center justify-center text-xs px-2 py-1.5 rounded hover:bg-destructive/10 text-destructive">
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+                    <div className="text-xs min-w-0">
+                      <div className="truncate">{v.motorista_nome || <span className="text-muted-foreground">—</span>}</div>
+                      <div className="text-[11px] text-muted-foreground truncate">{v.motorista_telefone || ""}</div>
+                    </div>
+                    <div className="text-xs">
+                      {oc ? (
+                        <>
+                          <div className="font-mono">{oc.ocupados}/{oc.capacidade}</div>
+                          <div className="h-1.5 rounded-full bg-muted overflow-hidden mt-1">
+                            <div
+                              className={`h-full ${oc.alerta === "LOTADO" ? "bg-destructive" : oc.alerta === "POUCAS_VAGAS" ? "bg-warning" : "bg-success"}`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-end gap-1">
+                      <button onClick={() => setEditing(v)} className="inline-flex items-center justify-center h-8 w-8 rounded hover:bg-primary-soft text-primary" title="Editar">
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button onClick={() => toggleAtivo(v)} className="inline-flex items-center justify-center h-8 w-8 rounded hover:bg-muted" title={v.ativo ? "Desativar" : "Ativar"}>
+                        <Power className="h-3.5 w-3.5" />
+                      </button>
+                      <button onClick={() => excluir(v)} className="inline-flex items-center justify-center h-8 w-8 rounded hover:bg-destructive/10 text-destructive" title="Excluir">
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
       </div>
+
 
       {(creating || editing) && (
         <VeiculoDialog
