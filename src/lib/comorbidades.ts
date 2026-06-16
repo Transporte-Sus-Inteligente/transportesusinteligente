@@ -15,9 +15,16 @@ export async function listarComorbidades(pacienteId: string): Promise<Comorbidad
   return data ?? [];
 }
 
-function getUsuarioNome(): string {
-  if (typeof window === "undefined") return "Sistema";
-  return localStorage.getItem("usuario_responsavel") || "Sistema";
+async function getUsuarioNome(): Promise<string> {
+  const { data: userData } = await supabase.auth.getUser();
+  const user = userData.user;
+  if (!user) return "Sistema";
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("nome")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  return profile?.nome?.trim() || user.email || "Sistema";
 }
 
 export async function registrarComorbidade(input: {
