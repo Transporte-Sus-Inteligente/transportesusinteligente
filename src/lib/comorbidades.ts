@@ -15,9 +15,16 @@ export async function listarComorbidades(pacienteId: string): Promise<Comorbidad
   return data ?? [];
 }
 
-function getUsuarioNome(): string {
-  if (typeof window === "undefined") return "Sistema";
-  return localStorage.getItem("usuario_responsavel") || "Sistema";
+async function getUsuarioNome(): Promise<string> {
+  const { data: userData } = await supabase.auth.getUser();
+  const user = userData.user;
+  if (!user) return "Sistema";
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("nome")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  return profile?.nome?.trim() || user.email || "Sistema";
 }
 
 export async function registrarComorbidade(input: {
@@ -33,7 +40,7 @@ export async function registrarComorbidade(input: {
     data_inicio: input.data_inicio || new Date().toISOString().slice(0, 10),
     observacao: input.observacao || null,
     registrado_por_user_id: userData.user?.id ?? null,
-    registrado_por_nome: getUsuarioNome(),
+    registrado_por_nome: await getUsuarioNome(),
   };
   const { data, error } = await supabase
     .from("paciente_comorbidades")
@@ -52,7 +59,7 @@ export async function encerrarComorbidade(id: string, motivo?: string, dataFim?:
       data_fim: dataFim || new Date().toISOString().slice(0, 10),
       motivo_encerramento: motivo || null,
       encerrado_por_user_id: userData.user?.id ?? null,
-      encerrado_por_nome: getUsuarioNome(),
+      encerrado_por_nome: await getUsuarioNome(),
     })
     .eq("id", id);
   if (error) throw error;

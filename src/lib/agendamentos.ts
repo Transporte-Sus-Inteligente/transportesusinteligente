@@ -52,13 +52,26 @@ export function getContatoEmergencia(r: Pick<Agendamento, "contato_emergencia">)
   return c && c.nome ? c : null;
 }
 
-export function getUsuario(): string {
-  if (typeof window === "undefined") return "Sistema";
-  return localStorage.getItem("usuario_responsavel") || "Sistema";
+export async function getUsuarioAtual(): Promise<string> {
+  const { data: userData } = await supabase.auth.getUser();
+  const user = userData.user;
+  if (!user) return "Sistema";
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("nome")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  return profile?.nome?.trim() || user.email || "Sistema";
 }
 
-export function setUsuario(nome: string) {
-  localStorage.setItem("usuario_responsavel", nome);
+/** @deprecated Atribuição via localStorage é insegura. Use getUsuarioAtual(). */
+export function getUsuario(): string {
+  return "Sistema";
+}
+
+/** @deprecated No-op preservado por compatibilidade. */
+export function setUsuario(_nome: string) {
+  // Identidade vem da sessão autenticada; este método não persiste mais nada.
 }
 
 export async function listarAgendamentos() {
@@ -72,7 +85,7 @@ export async function listarAgendamentos() {
 }
 
 export async function criarAgendamento(input: AgendamentoInsert) {
-  const usuario = getUsuario();
+  const usuario = await getUsuarioAtual();
   const idade = calcularIdade(input.data_nascimento);
   const { data: userData } = await supabase.auth.getUser();
   const userId = userData.user?.id ?? null;
@@ -115,7 +128,7 @@ export async function criarAgendamento(input: AgendamentoInsert) {
 }
 
 export async function atualizarAgendamento(id: string, patch: AgendamentoUpdate) {
-  const usuario = getUsuario();
+  const usuario = await getUsuarioAtual();
   const { data: anterior } = await supabase
     .from("agendamentos").select("*").eq("id", id).single();
 
