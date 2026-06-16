@@ -257,6 +257,8 @@ function EditDialog({ row, onClose }: { row: Agendamento; onClose: () => void })
 }
 
 function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => void }) {
+  const { isAdmin, isLogistica } = useAuth();
+  const podeForcar = isAdmin || isLogistica;
   const { data: veiculos = [] } = useQuery({ queryKey: ["veiculos"], queryFn: listarVeiculos });
   const { data: motoristas = [] } = useQuery({ queryKey: ["motoristas"], queryFn: listarMotoristas });
   const { data: todos = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
@@ -266,14 +268,51 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
   const [horarioSaida, setHorarioSaida] = useState<string>(row.horario_saida?.slice(0, 5) ?? "");
   const [horarioRetorno, setHorarioRetorno] = useState<string>(row.horario_retorno_previsto?.slice(0, 5) ?? "");
   const [localSaida, setLocalSaida] = useState<string>(row.local_saida ?? "");
+  const [municipioDestino, setMunicipioDestino] = useState<string>(row.municipio_destino ?? "");
   const [obs, setObs] = useState(row.observacao_viagem ?? "");
   const [acomp, setAcomp] = useState(() =>
     getAcompanhantes(row).map((a) => ({ nome: a.nome ?? "", cpf: a.cpf ?? "" }))
   );
   const [saving, setSaving] = useState(false);
+  const [destravar, setDestravar] = useState(false);
+  const [proximos, setProximos] = useState<AgendamentoProximo[]>([]);
 
   const veiculo = veiculos.find((v) => v.id === veiculoId) ?? null;
   const motorista = motoristas.find((m) => m.id === motoristaId) ?? null;
+
+  // Viagem já existente para este veículo + data
+  const viagemExistente: ViagemExistente | null = useMemo(
+    () => (veiculoId ? viagemDoVeiculoNaData(todos, veiculoId, row.data_viagem, row.id) : null),
+    [veiculoId, todos, row.data_viagem, row.id],
+  );
+  const bloqueado = !!viagemExistente && !destravar;
+
+  // Ao escolher veículo com viagem existente, reaproveitar campos automaticamente.
+  useEffect(() => {
+    if (!viagemExistente) return;
+    setDestravar(false);
+    if (viagemExistente.motorista_id) setMotoristaId(viagemExistente.motorista_id);
+    if (viagemExistente.horario_saida) setHorarioSaida(viagemExistente.horario_saida);
+    if (viagemExistente.horario_retorno_previsto) setHorarioRetorno(viagemExistente.horario_retorno_previsto);
+    if (viagemExistente.local_saida) setLocalSaida(viagemExistente.local_saida);
+    if (viagemExistente.municipio_destino) setMunicipioDestino(viagemExistente.municipio_destino);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [veiculoId]);
+
+  // Proximidade por CEP/unidade/bairro/município para a data
+  useEffect(() => {
+    let cancel = false;
+    detectarProximidade({
+      data_viagem: row.data_viagem,
+      unidade_destino: row.unidade_destino,
+      municipio_destino: municipioDestino || row.municipio_destino,
+      bairro_destino: row.bairro,
+      cep_destino: row.cep,
+      horario_procedimento: row.horario_procedimento,
+      ignorarId: row.id,
+    }).then((p) => { if (!cancel) setProximos(p); }).catch(() => {});
+    return () => { cancel = true; };
+  }, [row.id, row.data_viagem, row.unidade_destino, row.cep, row.bairro, row.horario_procedimento, municipioDestino, row.municipio_destino]);
 
   const motoristasFiltrados = useMemo(() => {
     const q = buscaMot.trim().toLowerCase();
@@ -291,10 +330,37 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
   const lugaresNecessarios = lugaresDeAgendamento(row);
   const excede = !!ocupacao && (ocupacao.ocupados + lugaresNecessarios) > ocupacao.capacidade;
 
+  // Conflito: tentando salvar com dados diferentes da viagem existente
+  const divergencias = useMemo(() => {
+    if (!viagemExistente) return [] as string[];
+    const d: string[] = [];
+    if (viagemExistente.motorista_id && motoristaId && viagemExistente.motorista_id !== motoristaId) d.push("motorista");
+    if (viagemExistente.horario_saida && horarioSaida && viagemExistente.horario_saida !== horarioSaida) d.push("horário de saída");
+    if (viagemExistente.horario_retorno_previsto && horarioRetorno && viagemExistente.horario_retorno_previsto !== horarioRetorno) d.push("horário de retorno");
+    if (viagemExistente.municipio_destino && municipioDestino && viagemExistente.municipio_destino.trim().toLowerCase() !== municipioDestino.trim().toLowerCase()) d.push("município");
+    return d;
+  }, [viagemExistente, motoristaId, horarioSaida, horarioRetorno, municipioDestino]);
+
   async function save() {
     if (veiculoId && excede) {
       toast.error("VEÍCULO LOTADO — selecione outro veículo.");
       return;
+    }
+    if (viagemExistente && divergencias.length > 0) {
+      if (!podeForcar) {
+        toast.error(`Este veículo já está vinculado a uma viagem nesta data com outro ${divergencias.join(", ")}. Use a viagem existente ou peça à logística para criar nova viagem em outro horário.`);
+        return;
+      }
+      const justificativa = window.prompt(
+        `Os campos divergem da viagem existente (${divergencias.join(", ")}). Informe a justificativa para sobrescrever:`,
+        "",
+      );
+      if (!justificativa || !justificativa.trim()) {
+        toast.error("Justificativa obrigatória para alterar dados da viagem.");
+        return;
+      }
+      const carimbo = `[OVERRIDE LOGÍSTICA] ${new Date().toLocaleString("pt-BR")}: ${justificativa.trim()}`;
+      setObs((o) => (o ? `${o}\n${carimbo}` : carimbo));
     }
 
     setSaving(true);
@@ -309,6 +375,7 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
         horario_saida: horarioSaida || null,
         horario_retorno_previsto: horarioRetorno || null,
         local_saida: localSaida || null,
+        municipio_destino: municipioDestino || row.municipio_destino,
         observacao_viagem: obs || null,
         acompanhantes: acomp as never,
         nome_acompanhante: acomp.find((a) => a.nome.trim())?.nome || null,
@@ -326,6 +393,49 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
         <p className="text-xs text-muted-foreground">
           Paciente: <strong>{row.nome_paciente}</strong> · {formatBR(row.data_viagem)} · Procedimento {row.horario_procedimento.slice(0, 5)} · {row.municipio_destino} · Ocupa <strong>{lugaresNecessarios} lugar(es)</strong>
         </p>
+
+        {viagemExistente && (
+          <div className="rounded-lg border border-info/40 bg-info/5 p-3 space-y-2">
+            <p className="text-xs flex items-start gap-2">
+              <Info className="h-4 w-4 text-info shrink-0 mt-0.5" />
+              <span>
+                <strong>Este veículo já possui uma viagem cadastrada para {formatBR(row.data_viagem)}.</strong> Os dados foram preenchidos automaticamente para manter a consistência da rota:
+                {" "}motorista <strong>{viagemExistente.motorista_nome ?? "—"}</strong>,
+                {" "}saída <strong>{viagemExistente.horario_saida ?? "—"}</strong>,
+                {" "}retorno <strong>{viagemExistente.horario_retorno_previsto ?? "—"}</strong>,
+                {" "}destino <strong>{viagemExistente.municipio_destino ?? "—"}</strong>
+                {" "}({viagemExistente.total_pacientes} paciente(s) já vinculado(s)).
+              </span>
+            </p>
+            {viagemExistente.conflito && (
+              <p className="text-xs text-warning flex items-center gap-1.5">
+                <AlertTriangle className="h-3.5 w-3.5" /> Atenção: a viagem existente tem registros divergentes — revise antes de confirmar.
+              </p>
+            )}
+            {podeForcar && (
+              <label className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                <input type="checkbox" checked={destravar} onChange={(e) => setDestravar(e.target.checked)} />
+                <Lock className="h-3 w-3" /> Destravar campos (admin/logística) — exigirá justificativa para sobrescrever.
+              </label>
+            )}
+          </div>
+        )}
+
+        {proximos.length > 0 && (
+          <div className="rounded-lg border border-warning/40 bg-warning/5 p-3 text-xs">
+            <p className="font-semibold flex items-center gap-1.5 mb-1"><Info className="h-3.5 w-3.5" /> {proximos.length} paciente(s) com destino próximo nesta data — avalie incluir na mesma viagem:</p>
+            <ul className="list-disc pl-5 space-y-0.5">
+              {proximos.slice(0, 5).map((p, i) => (
+                <li key={i}>
+                  <strong>{p.agendamento.nome_paciente}</strong> · {p.agendamento.unidade_destino} ({p.agendamento.municipio_destino}) · {p.agendamento.horario_procedimento.slice(0, 5)} — <em>{MOTIVO_LABEL[p.motivo]}</em>
+                  {p.agendamento.veiculo_placa ? <> · veículo <strong>{p.agendamento.veiculo_placa}</strong></> : null}
+                </li>
+              ))}
+              {proximos.length > 5 && <li>+{proximos.length - 5} outros…</li>}
+            </ul>
+          </div>
+        )}
+
         <Lbl label="Veículo cadastrado">
           <select className="i" value={veiculoId} onChange={(e) => setVeiculoId(e.target.value)}>
             <option value="">— Sem veículo —</option>
@@ -343,46 +453,52 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
           )}
         </Lbl>
 
-        <Lbl label="Motorista (cadastrado)">
-          <input
-            placeholder="Buscar motorista por nome ou CPF…"
-            value={buscaMot}
-            onChange={(e) => setBuscaMot(e.target.value)}
-            className="i mb-2"
-          />
-          <select className="i" value={motoristaId} onChange={(e) => setMotoristaId(e.target.value)}>
-            <option value="">— Sem motorista —</option>
-            {motoristasFiltrados.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.nome}{m.cpf ? ` · CPF ${m.cpf}` : ""}{m.ativo ? "" : " (inativo)"}
-              </option>
-            ))}
-          </select>
-          {motoristas.length === 0 && (
-            <p className="text-[11px] text-warning mt-1">Nenhum motorista cadastrado. Cadastre em <strong>Motoristas</strong>.</p>
-          )}
-          {motorista && (
-            <p className="text-[11px] text-muted-foreground mt-1">
-              Telefone: <strong>{motorista.telefone ?? "—"}</strong>{motorista.cnh ? ` · CNH: ${motorista.cnh}` : ""}
-            </p>
-          )}
-          {!motoristaId && row.motorista_nome && (
-            <p className="text-[11px] text-muted-foreground mt-1">
-              Motorista anterior (registro antigo): <strong>{row.motorista_nome}</strong>
-            </p>
-          )}
-        </Lbl>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Lbl label="Horário de saída do veículo">
-            <input type="time" className="i" value={horarioSaida} onChange={(e) => setHorarioSaida(e.target.value)} />
+        <fieldset disabled={bloqueado} className={bloqueado ? "opacity-70" : ""}>
+          <Lbl label="Motorista (cadastrado)">
+            <input
+              placeholder="Buscar motorista por nome ou CPF…"
+              value={buscaMot}
+              onChange={(e) => setBuscaMot(e.target.value)}
+              className="i mb-2"
+            />
+            <select className="i" value={motoristaId} onChange={(e) => setMotoristaId(e.target.value)}>
+              <option value="">— Sem motorista —</option>
+              {motoristasFiltrados.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.nome}{m.cpf ? ` · CPF ${m.cpf}` : ""}{m.ativo ? "" : " (inativo)"}
+                </option>
+              ))}
+            </select>
+            {motoristas.length === 0 && (
+              <p className="text-[11px] text-warning mt-1">Nenhum motorista cadastrado. Cadastre em <strong>Motoristas</strong>.</p>
+            )}
+            {motorista && (
+              <p className="text-[11px] text-muted-foreground mt-1">
+                Telefone: <strong>{motorista.telefone ?? "—"}</strong>{motorista.cnh ? ` · CNH: ${motorista.cnh}` : ""}
+              </p>
+            )}
+            {!motoristaId && row.motorista_nome && (
+              <p className="text-[11px] text-muted-foreground mt-1">
+                Motorista anterior (registro antigo): <strong>{row.motorista_nome}</strong>
+              </p>
+            )}
           </Lbl>
-          <Lbl label="Horário de retorno previsto">
-            <input type="time" className="i" value={horarioRetorno} onChange={(e) => setHorarioRetorno(e.target.value)} />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Lbl label="Horário de saída do veículo">
+              <input type="time" className="i" value={horarioSaida} onChange={(e) => setHorarioSaida(e.target.value)} />
+            </Lbl>
+            <Lbl label="Horário de retorno previsto">
+              <input type="time" className="i" value={horarioRetorno} onChange={(e) => setHorarioRetorno(e.target.value)} />
+            </Lbl>
+          </div>
+          <Lbl label="Município de destino da viagem">
+            <MunicipioCombobox value={municipioDestino} onChange={setMunicipioDestino} />
           </Lbl>
-        </div>
-        <Lbl label="Local de saída do transporte">
-          <input className="i" value={localSaida} onChange={(e) => setLocalSaida(e.target.value)} placeholder="Ex.: Garagem da Secretaria de Saúde" />
-        </Lbl>
+          <Lbl label="Local de saída do transporte">
+            <input className="i" value={localSaida} onChange={(e) => setLocalSaida(e.target.value)} placeholder="Ex.: Garagem da Secretaria de Saúde" />
+          </Lbl>
+        </fieldset>
+
         {ocupacao && veiculo && (
           <OcupacaoCard ocupacao={ocupacao} lugaresNecessarios={lugaresNecessarios} excede={excede} />
         )}
