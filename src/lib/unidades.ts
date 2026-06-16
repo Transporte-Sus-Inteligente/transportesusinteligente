@@ -145,7 +145,11 @@ export async function importarPlanilhaUnidades(file: File): Promise<RelatorioImp
 
   const relatorio: RelatorioImportacaoUnidades = { total_linhas: rows.length, criadas: 0, atualizadas: 0, ignoradas: 0, erros: [] };
   const { data: userData } = await supabase.auth.getUser();
-  const usuarioNome = localStorage.getItem("usuario_responsavel") || userData.user?.email || "Sistema";
+  let usuarioNome = userData.user?.email || "Sistema";
+  if (userData.user?.id) {
+    const { data: prof } = await supabase.from("profiles").select("nome").eq("user_id", userData.user.id).maybeSingle();
+    if (prof?.nome?.trim()) usuarioNome = prof.nome.trim();
+  }
 
   for (let i = 0; i < rows.length; i++) {
     const raw = mapearLinha(rows[i]);
