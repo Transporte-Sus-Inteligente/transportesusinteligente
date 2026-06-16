@@ -95,3 +95,61 @@ export function agruparViagens(rows: Agendamento[], veiculos: Veiculo[]): Viagem
   );
   return viagens;
 }
+
+/** Dados consolidados da viagem do veículo numa data (motorista, horários, destino).
+ *  Considera o conjunto de agendamentos ATIVOS daquele veículo no dia e elege o valor
+ *  mais frequente para cada campo, ignorando vazios. Retorna `null` se não houver viagem. */
+export type ViagemExistente = {
+  motorista_id: string | null;
+  motorista_nome: string | null;
+  motorista_telefone: string | null;
+  horario_saida: string | null;
+  horario_retorno_previsto: string | null;
+  local_saida: string | null;
+  municipio_destino: string | null;
+  unidade_destino: string | null;
+  total_pacientes: number;
+  conflito: boolean;
+};
+
+function maisFrequente<T>(values: (T | null | undefined)[]): T | null {
+  const map = new Map<string, { v: T; n: number }>();
+  for (const v of values) {
+    if (v === null || v === undefined || v === "") continue;
+    const k = String(v);
+    const cur = map.get(k);
+    if (cur) cur.n++;
+    else map.set(k, { v, n: 1 });
+  }
+  let best: { v: T; n: number } | null = null;
+  for (const e of map.values()) if (!best || e.n > best.n) best = e;
+  return best?.v ?? null;
+}
+
+export function viagemDoVeiculoNaData(
+  rows: Agendamento[],
+  veiculoId: string,
+  data: string,
+  ignorarId?: string | null,
+): ViagemExistente | null {
+  const lista = rows.filter(
+    (r) => r.veiculo_id === veiculoId && r.data_viagem === data && r.status !== "Cancelado" && r.id !== ignorarId,
+  );
+  if (lista.length === 0) return null;
+  const motoristasIds = new Set(lista.map((a) => a.motorista_id ?? "").filter(Boolean));
+  const horariosSaida = new Set(lista.map((a) => (a.horario_saida ?? "").slice(0, 5)).filter(Boolean));
+  const municipios = new Set(lista.map((a) => (a.municipio_destino ?? "").trim().toLowerCase()).filter(Boolean));
+  const conflito = motoristasIds.size > 1 || horariosSaida.size > 1 || municipios.size > 1;
+  return {
+    motorista_id: maisFrequente(lista.map((a) => a.motorista_id)),
+    motorista_nome: maisFrequente(lista.map((a) => a.motorista_nome)),
+    motorista_telefone: maisFrequente(lista.map((a) => a.motorista_telefone)),
+    horario_saida: maisFrequente(lista.map((a) => a.horario_saida?.slice(0, 5) ?? null)),
+    horario_retorno_previsto: maisFrequente(lista.map((a) => a.horario_retorno_previsto?.slice(0, 5) ?? null)),
+    local_saida: maisFrequente(lista.map((a) => a.local_saida)),
+    municipio_destino: maisFrequente(lista.map((a) => a.municipio_destino)),
+    unidade_destino: maisFrequente(lista.map((a) => a.unidade_destino)),
+    total_pacientes: lista.length,
+    conflito,
+  };
+}
