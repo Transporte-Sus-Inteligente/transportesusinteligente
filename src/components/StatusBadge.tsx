@@ -9,6 +9,7 @@ const COLORS: Record<StatusAgendamento, string> = {
   Realizado: "bg-primary/10 text-primary border-primary/20",
   Faltou: "bg-warning/15 text-warning-foreground border-warning/30",
   Cancelado: "bg-destructive/10 text-destructive border-destructive/20",
+  "Sem contato": "bg-muted text-muted-foreground border-border",
 };
 
 export function StatusBadge({ status }: { status: StatusAgendamento }) {
