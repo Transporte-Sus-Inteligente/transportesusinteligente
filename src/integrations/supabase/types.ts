@@ -281,6 +281,53 @@ export type Database = {
         }
         Relationships: []
       }
+      observacoes_do_paciente: {
+        Row: {
+          ativo: boolean
+          created_at: string
+          criado_por: string | null
+          criado_por_nome: string | null
+          id: string
+          observacao: string
+          paciente_id: string
+          tipo_observacao: string
+          updated_at: string
+          visibilidade: string
+        }
+        Insert: {
+          ativo?: boolean
+          created_at?: string
+          criado_por?: string | null
+          criado_por_nome?: string | null
+          id?: string
+          observacao: string
+          paciente_id: string
+          tipo_observacao?: string
+          updated_at?: string
+          visibilidade?: string
+        }
+        Update: {
+          ativo?: boolean
+          created_at?: string
+          criado_por?: string | null
+          criado_por_nome?: string | null
+          id?: string
+          observacao?: string
+          paciente_id?: string
+          tipo_observacao?: string
+          updated_at?: string
+          visibilidade?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "observacoes_do_paciente_paciente_id_fkey"
+            columns: ["paciente_id"]
+            isOneToOne: false
+            referencedRelation: "pacientes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       paciente_comorbidades: {
         Row: {
           created_at: string
@@ -330,6 +377,47 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "paciente_comorbidades_paciente_id_fkey"
+            columns: ["paciente_id"]
+            isOneToOne: false
+            referencedRelation: "pacientes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      paciente_notas_internas: {
+        Row: {
+          ativo: boolean
+          created_at: string
+          criado_por: string | null
+          criado_por_nome: string | null
+          id: string
+          nota: string
+          paciente_id: string
+          updated_at: string
+        }
+        Insert: {
+          ativo?: boolean
+          created_at?: string
+          criado_por?: string | null
+          criado_por_nome?: string | null
+          id?: string
+          nota: string
+          paciente_id: string
+          updated_at?: string
+        }
+        Update: {
+          ativo?: boolean
+          created_at?: string
+          criado_por?: string | null
+          criado_por_nome?: string | null
+          id?: string
+          nota?: string
+          paciente_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "paciente_notas_internas_paciente_id_fkey"
             columns: ["paciente_id"]
             isOneToOne: false
             referencedRelation: "pacientes"
@@ -436,6 +524,48 @@ export type Database = {
           status?: Database["public"]["Enums"]["access_status"]
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      profissionais: {
+        Row: {
+          ativo: boolean
+          cargo: string | null
+          cpf: string | null
+          created_at: string
+          criado_por: string | null
+          email: string | null
+          id: string
+          nome: string
+          perfil_acesso: string | null
+          telefone: string | null
+          updated_at: string
+        }
+        Insert: {
+          ativo?: boolean
+          cargo?: string | null
+          cpf?: string | null
+          created_at?: string
+          criado_por?: string | null
+          email?: string | null
+          id?: string
+          nome: string
+          perfil_acesso?: string | null
+          telefone?: string | null
+          updated_at?: string
+        }
+        Update: {
+          ativo?: boolean
+          cargo?: string | null
+          cpf?: string | null
+          created_at?: string
+          criado_por?: string | null
+          email?: string | null
+          id?: string
+          nome?: string
+          perfil_acesso?: string | null
+          telefone?: string | null
+          updated_at?: string
         }
         Relationships: []
       }
@@ -625,7 +755,8 @@ export type Database = {
         | "Solicitado"
         | "Aguardando logistica"
         | "Veiculo definido"
-      app_role: "admin" | "logistica" | "marcacao"
+        | "Sem contato"
+      app_role: "admin" | "logistica" | "marcacao" | "atendente"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -763,8 +894,9 @@ export const Constants = {
         "Solicitado",
         "Aguardando logistica",
         "Veiculo definido",
+        "Sem contato",
       ],
-      app_role: ["admin", "logistica", "marcacao"],
+      app_role: ["admin", "logistica", "marcacao", "atendente"],
     },
   },
 } as const
