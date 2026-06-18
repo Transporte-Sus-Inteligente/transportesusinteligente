@@ -1,0 +1,243 @@
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import { PageHeader } from "@/components/AppShell";
+import { StatusBadge } from "@/components/StatusBadge";
+import { useAuth } from "@/lib/auth";
+import {
+  atualizarAgendamento,
+  getAcompanhantes,
+  listarAgendamentos,
+  STATUS_LIST,
+  getUsuarioAtual,
+  type Agendamento,
+  type StatusAgendamento,
+} from "@/lib/agendamentos";
+
+export const Route = createFileRoute("/atendimento")({
+  head: () => ({
+    meta: [
+      { title: "Atendimento — Confirmação de Pacientes" },
+      { name: "description", content: "Tela do atendente para confirmar contato e atualizar status dos agendamentos." },
+    ],
+  }),
+  component: AtendimentoPage,
+});
+
+const STATUS_ATENDENTE: StatusAgendamento[] = ["Confirmado", "Faltou", "Cancelado", "Sem contato"];
+
+function AtendimentoPage() {
+  const nav = useNavigate();
+  const { loading, isAdmin, isAtendente, isAprovado } = useAuth();
+
+  useEffect(() => {
+    if (loading) return;
+    if (!isAprovado || (!isAdmin && !isAtendente)) {
+      nav({ to: "/" });
+    }
+  }, [loading, isAdmin, isAtendente, isAprovado, nav]);
+
+  const hoje = new Date().toISOString().slice(0, 10);
+  const [data, setData] = useState(hoje);
+  const [busca, setBusca] = useState("");
+  const [filtroStatus, setFiltroStatus] = useState<"" | StatusAgendamento>("");
+  const [editando, setEditando] = useState<Agendamento | null>(null);
+
+  const qc = useQueryClient();
+  const { data: rows = [], isLoading } = useQuery({
+    queryKey: ["agendamentos"],
+    queryFn: listarAgendamentos,
+  });
+
+  const filtrados = useMemo(() => {
+    const q = busca.trim().toLowerCase();
+    const qDigits = q.replace(/\D/g, "");
+    return rows
+      .filter((r) => !data || r.data_viagem === data)
+      .filter((r) => !filtroStatus || r.status === filtroStatus)
+      .filter((r) => {
+        if (!q) return true;
+        const nomeMatch = r.nome_paciente?.toLowerCase().includes(q);
+        const cpfMatch = qDigits && r.cpf?.replace(/\D/g, "").includes(qDigits);
+        return nomeMatch || cpfMatch;
+      })
+      .sort((a, b) =>
+        a.data_viagem.localeCompare(b.data_viagem) ||
+        (a.horario_procedimento || "").localeCompare(b.horario_procedimento || "")
+      );
+  }, [rows, data, busca, filtroStatus]);
+
+  if (loading || (!isAdmin && !isAtendente)) {
+    return <div className="min-h-screen grid place-items-center text-sm text-muted-foreground">Carregando…</div>;
+  }
+
+  return (
+    <>
+      <PageHeader
+        title="Atendimento"
+        description={`${filtrados.length} agendamento(s) · ${data || "todas as datas"}`}
+      />
+      <div className="p-8 space-y-4">
+        <div className="rounded-xl border bg-card p-4 grid grid-cols-1 md:grid-cols-4 gap-3">
+          <div>
+            <label className="text-xs text-muted-foreground">Data</label>
+            <input type="date" value={data} onChange={(e) => setData(e.target.value)} className="filter w-full" />
+          </div>
+          <div className="md:col-span-2">
+            <label className="text-xs text-muted-foreground">Buscar (nome ou CPF)</label>
+            <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Paciente ou CPF" className="filter w-full" />
+          </div>
+          <div>
+            <label className="text-xs text-muted-foreground">Status</label>
+            <select value={filtroStatus} onChange={(e) => setFiltroStatus(e.target.value as never)} className="filter w-full">
+              <option value="">Todos</option>
+              {STATUS_LIST.map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+          </div>
+        </div>
+
+        <div className="rounded-xl border bg-card overflow-hidden">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
+              <tr>
+                <th className="text-left px-3 py-2">Data</th>
+                <th className="text-left px-3 py-2">Horário</th>
+                <th className="text-left px-3 py-2">Paciente</th>
+                <th className="text-left px-3 py-2">CPF</th>
+                <th className="text-left px-3 py-2">Unidade</th>
+                <th className="text-left px-3 py-2">Status</th>
+                <th className="text-right px-3 py-2">Ação</th>
+              </tr>
+            </thead>
+            <tbody>
+              {isLoading && (
+                <tr><td colSpan={7} className="px-3 py-6 text-center text-muted-foreground">Carregando…</td></tr>
+              )}
+              {!isLoading && filtrados.length === 0 && (
+                <tr><td colSpan={7} className="px-3 py-6 text-center text-muted-foreground">Nenhum agendamento.</td></tr>
+              )}
+              {filtrados.map((r) => (
+                <tr key={r.id} className="border-t">
+                  <td className="px-3 py-2">{r.data_viagem}</td>
+                  <td className="px-3 py-2">{r.horario_procedimento}</td>
+                  <td className="px-3 py-2">{r.nome_paciente}</td>
+                  <td className="px-3 py-2">{r.cpf}</td>
+                  <td className="px-3 py-2">{r.unidade_destino}</td>
+                  <td className="px-3 py-2"><StatusBadge status={r.status} /></td>
+                  <td className="px-3 py-2 text-right">
+                    <button
+                      onClick={() => setEditando(r)}
+                      className="inline-flex items-center h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs hover:opacity-90"
+                    >
+                      Registrar contato
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {editando && (
+        <ContatoDialog
+          agendamento={editando}
+          onClose={() => setEditando(null)}
+          onSaved={() => {
+            setEditando(null);
+            void qc.invalidateQueries({ queryKey: ["agendamentos"] });
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function ContatoDialog({
+  agendamento,
+  onClose,
+  onSaved,
+}: {
+  agendamento: Agendamento;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const acompAtual = getAcompanhantes(agendamento)[0];
+  const [status, setStatus] = useState<StatusAgendamento>(agendamento.status);
+  const [acompNome, setAcompNome] = useState(acompAtual?.nome ?? "");
+  const [acompCpf, setAcompCpf] = useState(acompAtual?.cpf ?? "");
+  const [obs, setObs] = useState("");
+  const [salvando, setSalvando] = useState(false);
+
+  async function salvar() {
+    setSalvando(true);
+    try {
+      const usuario = await getUsuarioAtual();
+      const agora = new Date();
+      const carimbo = `[${agora.toLocaleString("pt-BR")}] ${usuario} → ${status}${obs.trim() ? `: ${obs.trim()}` : ""}`;
+      const observacoesNovas = [agendamento.observacoes, carimbo].filter(Boolean).join("\n");
+
+      const acompanhantesOriginais = getAcompanhantes(agendamento);
+      const novoAcomp = { nome: acompNome.trim(), cpf: acompCpf.trim() };
+      const novosAcomp = novoAcomp.nome
+        ? [novoAcomp, ...acompanhantesOriginais.slice(1)]
+        : acompanhantesOriginais;
+
+      await atualizarAgendamento(agendamento.id, {
+        status,
+        observacoes: observacoesNovas,
+        acompanhantes: novosAcomp as never,
+      });
+      toast.success("Contato registrado.");
+      onSaved();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erro ao salvar.");
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/50 grid place-items-center p-4" onClick={onClose}>
+      <div className="bg-card rounded-xl border w-full max-w-lg p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
+        <div>
+          <h2 className="text-lg font-semibold">Registrar contato</h2>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            {agendamento.nome_paciente} · {agendamento.data_viagem} {agendamento.horario_procedimento}
+          </p>
+        </div>
+
+        <div className="space-y-3">
+          <div>
+            <label className="text-xs text-muted-foreground">Novo status</label>
+            <select value={status} onChange={(e) => setStatus(e.target.value as StatusAgendamento)} className="filter w-full">
+              {STATUS_ATENDENTE.map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs text-muted-foreground">Acompanhante</label>
+              <input value={acompNome} onChange={(e) => setAcompNome(e.target.value)} className="filter w-full" placeholder="Nome" />
+            </div>
+            <div>
+              <label className="text-xs text-muted-foreground">CPF do acompanhante</label>
+              <input value={acompCpf} onChange={(e) => setAcompCpf(e.target.value)} className="filter w-full" placeholder="CPF" />
+            </div>
+          </div>
+          <div>
+            <label className="text-xs text-muted-foreground">Observação curta</label>
+            <textarea value={obs} onChange={(e) => setObs(e.target.value)} rows={3} className="filter w-full" placeholder="Resumo do contato (opcional)" />
+          </div>
+        </div>
+
+        <div className="flex justify-end gap-2 pt-2">
+          <button onClick={onClose} className="h-9 px-3 rounded-md border text-sm">Cancelar</button>
+          <button onClick={salvar} disabled={salvando} className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm disabled:opacity-50">
+            {salvando ? "Salvando…" : "Salvar"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

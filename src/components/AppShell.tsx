@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
-import { LayoutDashboard, CalendarPlus, ClipboardList, Database, Printer, Heart, User, Truck, Users, LogOut, UserCircle2, Hospital, FileText, UserCog } from "lucide-react";
+import { LayoutDashboard, CalendarPlus, ClipboardList, Database, Printer, Heart, User, Truck, Users, LogOut, UserCircle2, Hospital, FileText, UserCog, PhoneCall } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { useAuth, setorLabel, type AppRole } from "@/lib/auth";
 
@@ -10,6 +10,7 @@ const NAV: NavItem[] = [
   { to: "/unidades", label: "Unidades de Saúde", icon: Hospital, roles: ["admin", "logistica", "marcacao"] },
   { to: "/novo", label: "Novo Agendamento", icon: CalendarPlus, roles: ["admin", "logistica", "marcacao"] },
   { to: "/agenda", label: "Agenda Diária", icon: ClipboardList, roles: ["admin", "logistica", "marcacao"] },
+  { to: "/atendimento", label: "Atendimento", icon: PhoneCall, roles: ["admin", "atendente"] },
   { to: "/veiculos", label: "Veículos", icon: Truck, roles: ["admin", "logistica"] },
   { to: "/motoristas", label: "Motoristas", icon: UserCog, roles: ["admin", "logistica", "marcacao"] },
   { to: "/viagens", label: "Relatórios por Viagem", icon: FileText, roles: ["admin", "logistica"] },
