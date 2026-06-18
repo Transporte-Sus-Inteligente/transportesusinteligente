@@ -25,6 +25,7 @@ type Ctx = {
   isAdmin: boolean;
   isLogistica: boolean;
   isMarcacao: boolean;
+  isAtendente: boolean;
   isAprovado: boolean;
   refresh: () => Promise<void>;
   signOut: () => Promise<void>;
