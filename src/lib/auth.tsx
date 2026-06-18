@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
-export type AppRole = "admin" | "logistica" | "marcacao";
+export type AppRole = "admin" | "logistica" | "marcacao" | "atendente";
 export type AccessStatus = "pendente" | "aprovado" | "negado";
 
 export type Profile = {
@@ -25,6 +25,7 @@ type Ctx = {
   isAdmin: boolean;
   isLogistica: boolean;
   isMarcacao: boolean;
+  isAtendente: boolean;
   isAprovado: boolean;
   refresh: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -78,6 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isAdmin: roles.includes("admin"),
     isLogistica: roles.includes("logistica") || roles.includes("admin"),
     isMarcacao: roles.includes("marcacao"),
+    isAtendente: roles.includes("atendente"),
     isAprovado: profile?.status === "aprovado" && profile?.ativo === true,
     refresh: async () => {
       const { data } = await supabase.auth.getSession();
@@ -99,5 +101,6 @@ export function setorLabel(roles: AppRole[]): string {
   if (roles.includes("admin")) return "Administrador Geral";
   if (roles.includes("logistica")) return "Logística";
   if (roles.includes("marcacao")) return "Marcação";
+  if (roles.includes("atendente")) return "Atendente";
   return "Sem setor";
 }
