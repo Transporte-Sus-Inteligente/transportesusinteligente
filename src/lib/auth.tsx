@@ -101,5 +101,6 @@ export function setorLabel(roles: AppRole[]): string {
   if (roles.includes("admin")) return "Administrador Geral";
   if (roles.includes("logistica")) return "Logística";
   if (roles.includes("marcacao")) return "Marcação";
+  if (roles.includes("atendente")) return "Atendente";
   return "Sem setor";
 }
