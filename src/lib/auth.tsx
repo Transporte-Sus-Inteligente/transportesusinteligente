@@ -79,6 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isAdmin: roles.includes("admin"),
     isLogistica: roles.includes("logistica") || roles.includes("admin"),
     isMarcacao: roles.includes("marcacao"),
+    isAtendente: roles.includes("atendente"),
     isAprovado: profile?.status === "aprovado" && profile?.ativo === true,
     refresh: async () => {
       const { data } = await supabase.auth.getSession();
