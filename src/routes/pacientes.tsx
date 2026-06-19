@@ -274,8 +274,10 @@ function Lbl({ label, full, children }: { label: string; full?: boolean; childre
 
 function HistoricoModal({ paciente, onClose }: { paciente: Paciente; onClose: () => void }) {
   const qc = useQueryClient();
-  const { isAdmin } = useAuth();
-  const [aba, setAba] = useState<"agendamentos" | "comorbidades">("agendamentos");
+  const { isAdmin, isLogistica } = useAuth();
+  const podeVerNotas = isAdmin || isLogistica;
+  type Aba = "agendamentos" | "comorbidades" | "observacoes" | "notas" | "faltas";
+  const [aba, setAba] = useState<Aba>("agendamentos");
   const [novaDesc, setNovaDesc] = useState("");
   const [novaData, setNovaData] = useState<string>(new Date().toISOString().slice(0, 10));
   const [novaObs, setNovaObs] = useState("");
@@ -287,6 +289,15 @@ function HistoricoModal({ paciente, onClose }: { paciente: Paciente; onClose: ()
   const { data: comorbidades = [], isFetching: loadingCo } = useQuery({
     queryKey: ["comorbidades", paciente.id],
     queryFn: () => listarComorbidades(paciente.id),
+  });
+  const { data: observacoes = [] } = useQuery({
+    queryKey: ["observacoes-paciente", paciente.id],
+    queryFn: () => listarObservacoesPaciente(paciente.id, true),
+  });
+  const { data: notasInternas = [] } = useQuery({
+    queryKey: ["notas-internas-paciente", paciente.id],
+    queryFn: () => listarNotasInternasPaciente(paciente.id, true),
+    enabled: podeVerNotas,
   });
 
   const addMut = useMutation({
@@ -335,6 +346,13 @@ function HistoricoModal({ paciente, onClose }: { paciente: Paciente; onClose: ()
   const ativas = comorbidades.filter((c) => !c.data_fim);
   const encerradas = comorbidades.filter((c) => c.data_fim);
 
+  const faltas = agendamentos.filter((a) => a.status === "Faltou");
+  const semContato = agendamentos.filter((a) => a.status === "Sem contato");
+  const cancelados = agendamentos.filter((a) => a.status === "Cancelado");
+  const eventosContato = [...faltas, ...semContato, ...cancelados].sort((a, b) =>
+    (b.data_viagem ?? "").localeCompare(a.data_viagem ?? "")
+  );
+
   return (
     <div className="fixed inset-0 bg-black/40 grid place-items-center z-50 p-4" onClick={onClose}>
       <div className="bg-card rounded-xl border shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-auto" onClick={(e) => e.stopPropagation()}>
@@ -348,12 +366,23 @@ function HistoricoModal({ paciente, onClose }: { paciente: Paciente; onClose: ()
           <button onClick={onClose}><X className="h-4 w-4" /></button>
         </div>
 
-        <div className="px-6 pt-4 border-b flex gap-2">
+        <div className="px-6 pt-4 border-b flex gap-2 flex-wrap">
           <TabBtn ativo={aba === "agendamentos"} onClick={() => setAba("agendamentos")}>
             Agendamentos ({agendamentos.length})
           </TabBtn>
           <TabBtn ativo={aba === "comorbidades"} onClick={() => setAba("comorbidades")}>
-            Comorbidades ({ativas.length} ativa{ativas.length === 1 ? "" : "s"} · {encerradas.length} histórico)
+            Comorbidades ({ativas.length}·{encerradas.length})
+          </TabBtn>
+          <TabBtn ativo={aba === "observacoes"} onClick={() => setAba("observacoes")}>
+            Observações ({observacoes.filter((o) => o.ativo).length})
+          </TabBtn>
+          {podeVerNotas && (
+            <TabBtn ativo={aba === "notas"} onClick={() => setAba("notas")}>
+              <span className="inline-flex items-center gap-1"><Lock className="h-3 w-3" /> Notas Internas ({notasInternas.filter((n) => n.ativo).length})</span>
+            </TabBtn>
+          )}
+          <TabBtn ativo={aba === "faltas"} onClick={() => setAba("faltas")}>
+            Faltas & Contatos ({faltas.length})
           </TabBtn>
         </div>
 
@@ -379,6 +408,52 @@ function HistoricoModal({ paciente, onClose }: { paciente: Paciente; onClose: ()
             </table>
           </div>
         )}
+
+        {aba === "observacoes" && (
+          <ObservacoesTab pacienteId={paciente.id} observacoes={observacoes} />
+        )}
+
+        {aba === "notas" && podeVerNotas && (
+          <NotasInternasTab pacienteId={paciente.id} notas={notasInternas} />
+        )}
+
+        {aba === "faltas" && (
+          <div className="p-6 space-y-4">
+            <div className="grid grid-cols-3 gap-3">
+              <ResumoCard label="Faltas" valor={faltas.length} cor="destructive" />
+              <ResumoCard label="Sem contato" valor={semContato.length} cor="warning" />
+              <ResumoCard label="Cancelados" valor={cancelados.length} cor="muted" />
+            </div>
+            {eventosContato.length === 0 && (
+              <p className="text-sm text-muted-foreground text-center py-8">Nenhum registro de falta ou contato.</p>
+            )}
+            <ul className="space-y-2">
+              {eventosContato.map((r) => {
+                const acomps = getAcompanhantesPreenchidos(r);
+                return (
+                  <li key={r.id} className="rounded-lg border p-3 text-sm">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div>
+                        <strong>{fmtDataBR(r.data_viagem)}</strong> · {r.horario_procedimento?.slice(0, 5)}
+                        <span className="ml-2 text-xs px-2 py-0.5 rounded bg-muted">{r.status}</span>
+                      </div>
+                      <span className="text-xs text-muted-foreground">{r.procedimento}</span>
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-1">{r.municipio_destino} · {r.unidade_destino}</p>
+                    {r.observacoes && <p className="text-xs mt-2 whitespace-pre-wrap">{r.observacoes}</p>}
+                    {acomps.length > 0 && (
+                      <p className="text-xs mt-1 text-muted-foreground">
+                        Acompanhante: {acomps.map((a) => `${a.nome}${a.cpf ? ` (CPF ${a.cpf})` : ""}`).join("; ")}
+                      </p>
+                    )}
+                    {r.atualizado_por && <p className="text-xs mt-1 text-muted-foreground">Registrado por: {r.atualizado_por}</p>}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+
 
         {aba === "comorbidades" && (
           <div className="p-6 space-y-5">
