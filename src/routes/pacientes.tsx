@@ -24,7 +24,28 @@ import {
   type ComorbidadeRow,
 } from "@/lib/comorbidades";
 import { useAuth } from "@/lib/auth";
-import { CalendarPlus, FileSpreadsheet, FileText, Plus, RotateCcw, Search, StopCircle, Trash2, Upload, X, Pencil } from "lucide-react";
+import {
+  listarObservacoesPaciente,
+  criarObservacaoPaciente,
+  atualizarObservacaoPaciente,
+  inativarObservacaoPaciente,
+  type ObservacaoPaciente,
+} from "@/lib/observacoesPaciente";
+import {
+  listarNotasInternasPaciente,
+  criarNotaInternaPaciente,
+  inativarNotaInternaPaciente,
+  type NotaInternaPaciente,
+} from "@/lib/notasInternasPaciente";
+import { getAcompanhantesPreenchidos } from "@/lib/agendamentos";
+import { CalendarPlus, FileSpreadsheet, FileText, Plus, RotateCcw, Search, StopCircle, Trash2, Upload, X, Pencil, Lock } from "lucide-react";
+
+function fmtDataHoraBR(d?: string | null) {
+  if (!d) return "—";
+  const dt = new Date(d);
+  if (isNaN(dt.getTime())) return d;
+  return dt.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+}
 
 function fmtDataBR(d?: string | null) {
   if (!d) return "—";
