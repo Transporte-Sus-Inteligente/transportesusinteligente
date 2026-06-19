@@ -581,3 +581,193 @@ function ItemComorbidade({
     </li>
   );
 }
+
+function ResumoCard({ label, valor, cor }: { label: string; valor: number; cor: "destructive" | "warning" | "muted" }) {
+  const cls =
+    cor === "destructive" ? "bg-destructive/10 text-destructive border-destructive/30"
+    : cor === "warning" ? "bg-warning/10 text-warning-foreground border-warning/30"
+    : "bg-muted/40 border-border";
+  return (
+    <div className={`rounded-lg border p-3 ${cls}`}>
+      <p className="text-xs uppercase tracking-wide opacity-80">{label}</p>
+      <p className="text-2xl font-bold">{valor}</p>
+    </div>
+  );
+}
+
+function ObservacoesTab({ pacienteId, observacoes }: { pacienteId: string; observacoes: ObservacaoPaciente[] }) {
+  const qc = useQueryClient();
+  const { isAdmin } = useAuth();
+  const [texto, setTexto] = useState("");
+  const [tipo, setTipo] = useState("geral");
+  const [visibilidade, setVisibilidade] = useState("equipe");
+
+  const criarMut = useMutation({
+    mutationFn: () => criarObservacaoPaciente(pacienteId, texto, tipo, visibilidade),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["observacoes-paciente", pacienteId] });
+      setTexto("");
+      toast.success("Observação registrada.");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const inativarMut = useMutation({
+    mutationFn: inativarObservacaoPaciente,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["observacoes-paciente", pacienteId] });
+      toast.success("Observação inativada.");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const reativarMut = useMutation({
+    mutationFn: (id: string) => atualizarObservacaoPaciente(id, { ativo: true }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["observacoes-paciente", pacienteId] });
+      toast.success("Observação reativada.");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  return (
+    <div className="p-6 space-y-4">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!texto.trim()) { toast.error("Digite a observação."); return; }
+          criarMut.mutate();
+        }}
+        className="rounded-lg border bg-muted/30 p-4 space-y-3"
+      >
+        <textarea
+          value={texto}
+          onChange={(e) => setTexto(e.target.value)}
+          placeholder="Nova observação sobre o paciente…"
+          className="w-full min-h-20 p-3 rounded border bg-card text-sm"
+          required
+        />
+        <div className="flex gap-3 flex-wrap items-end">
+          <label className="text-xs">
+            <span className="block text-muted-foreground mb-1">Tipo</span>
+            <select className="h-9 px-2 rounded border bg-card text-sm" value={tipo} onChange={(e) => setTipo(e.target.value)}>
+              <option value="geral">Geral</option>
+              <option value="clinica">Clínica</option>
+              <option value="logistica">Logística</option>
+              <option value="social">Social</option>
+            </select>
+          </label>
+          <label className="text-xs">
+            <span className="block text-muted-foreground mb-1">Visibilidade</span>
+            <select className="h-9 px-2 rounded border bg-card text-sm" value={visibilidade} onChange={(e) => setVisibilidade(e.target.value)}>
+              <option value="equipe">Equipe</option>
+              <option value="restrita">Restrita</option>
+            </select>
+          </label>
+          <button type="submit" disabled={criarMut.isPending} className="ml-auto h-10 px-4 rounded bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-60">
+            {criarMut.isPending ? "Salvando…" : "Adicionar"}
+          </button>
+        </div>
+      </form>
+
+      {observacoes.length === 0 && <p className="text-sm text-muted-foreground text-center py-6">Sem observações.</p>}
+      <ul className="space-y-2">
+        {observacoes.map((o) => (
+          <li key={o.id} className={`rounded-lg border p-3 ${o.ativo ? "bg-card" : "bg-muted/30 opacity-70"}`}>
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <p className="text-xs text-muted-foreground">
+                  {fmtDataHoraBR(o.created_at)} · <strong>{o.criado_por_nome ?? "Sistema"}</strong>
+                  {o.tipo_observacao && <span className="ml-2 px-1.5 py-0.5 rounded bg-muted text-[10px] uppercase">{o.tipo_observacao}</span>}
+                  {o.visibilidade && <span className="ml-1 px-1.5 py-0.5 rounded bg-muted text-[10px] uppercase">{o.visibilidade}</span>}
+                  {!o.ativo && <span className="ml-2 text-destructive">(inativa)</span>}
+                </p>
+                <p className="text-sm mt-1 whitespace-pre-wrap">{o.observacao}</p>
+              </div>
+              <div className="flex gap-1 shrink-0">
+                {o.ativo
+                  ? <button title="Inativar" onClick={() => { if (confirm("Inativar esta observação?")) inativarMut.mutate(o.id); }} className="p-1.5 rounded hover:bg-destructive/10 text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
+                  : isAdmin && <button title="Reativar" onClick={() => reativarMut.mutate(o.id)} className="p-1.5 rounded hover:bg-muted"><RotateCcw className="h-3.5 w-3.5" /></button>
+                }
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function NotasInternasTab({ pacienteId, notas }: { pacienteId: string; notas: NotaInternaPaciente[] }) {
+  const qc = useQueryClient();
+  const [texto, setTexto] = useState("");
+
+  const criarMut = useMutation({
+    mutationFn: () => criarNotaInternaPaciente(pacienteId, texto),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["notas-internas-paciente", pacienteId] });
+      setTexto("");
+      toast.success("Nota interna registrada.");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const inativarMut = useMutation({
+    mutationFn: inativarNotaInternaPaciente,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["notas-internas-paciente", pacienteId] });
+      toast.success("Nota inativada.");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  return (
+    <div className="p-6 space-y-4">
+      <div className="rounded-lg border border-warning/40 bg-warning/5 p-3 text-xs">
+        <Lock className="h-3.5 w-3.5 inline mr-1" />
+        Visível apenas para Administrador e Logística. Nunca aparece em comprovantes ou PDFs.
+      </div>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!texto.trim()) { toast.error("Digite a nota."); return; }
+          criarMut.mutate();
+        }}
+        className="rounded-lg border bg-muted/30 p-4 space-y-3"
+      >
+        <textarea
+          value={texto}
+          onChange={(e) => setTexto(e.target.value)}
+          placeholder="Nota interna da equipe…"
+          className="w-full min-h-20 p-3 rounded border bg-card text-sm"
+          required
+        />
+        <div className="flex justify-end">
+          <button type="submit" disabled={criarMut.isPending} className="h-10 px-4 rounded bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-60">
+            {criarMut.isPending ? "Salvando…" : "Adicionar nota"}
+          </button>
+        </div>
+      </form>
+
+      {notas.length === 0 && <p className="text-sm text-muted-foreground text-center py-6">Sem notas internas.</p>}
+      <ul className="space-y-2">
+        {notas.map((n) => (
+          <li key={n.id} className={`rounded-lg border p-3 ${n.ativo ? "bg-card" : "bg-muted/30 opacity-70"}`}>
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <p className="text-xs text-muted-foreground">
+                  {fmtDataHoraBR(n.created_at)} · <strong>{n.criado_por_nome ?? "Sistema"}</strong>
+                  {!n.ativo && <span className="ml-2 text-destructive">(inativa)</span>}
+                </p>
+                <p className="text-sm mt-1 whitespace-pre-wrap">{n.nota}</p>
+              </div>
+              {n.ativo && (
+                <button title="Inativar" onClick={() => { if (confirm("Inativar esta nota?")) inativarMut.mutate(n.id); }} className="p-1.5 rounded hover:bg-destructive/10 text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
