@@ -17,6 +17,7 @@ const NAV: NavItem[] = [
   { to: "/base", label: "Base de Dados", icon: Database, roles: ["admin", "logistica", "marcacao"] },
   { to: "/relatorio", label: "Relatório", icon: Printer, roles: ["admin", "logistica"] },
   { to: "/admin/usuarios", label: "Usuários", icon: Users, roles: ["admin"] },
+  { to: "/admin/profissionais", label: "Profissionais", icon: UserCheck, roles: ["admin"] },
 ];
 
 const PUBLIC_ROUTES = ["/login", "/signup", "/pendente"];
