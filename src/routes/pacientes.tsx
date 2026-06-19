@@ -24,7 +24,28 @@ import {
   type ComorbidadeRow,
 } from "@/lib/comorbidades";
 import { useAuth } from "@/lib/auth";
-import { CalendarPlus, FileSpreadsheet, FileText, Plus, RotateCcw, Search, StopCircle, Trash2, Upload, X, Pencil } from "lucide-react";
+import {
+  listarObservacoesPaciente,
+  criarObservacaoPaciente,
+  atualizarObservacaoPaciente,
+  inativarObservacaoPaciente,
+  type ObservacaoPaciente,
+} from "@/lib/observacoesPaciente";
+import {
+  listarNotasInternasPaciente,
+  criarNotaInternaPaciente,
+  inativarNotaInternaPaciente,
+  type NotaInternaPaciente,
+} from "@/lib/notasInternasPaciente";
+import { getAcompanhantesPreenchidos } from "@/lib/agendamentos";
+import { CalendarPlus, FileSpreadsheet, FileText, Plus, RotateCcw, Search, StopCircle, Trash2, Upload, X, Pencil, Lock } from "lucide-react";
+
+function fmtDataHoraBR(d?: string | null) {
+  if (!d) return "—";
+  const dt = new Date(d);
+  if (isNaN(dt.getTime())) return d;
+  return dt.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+}
 
 function fmtDataBR(d?: string | null) {
   if (!d) return "—";
@@ -253,8 +274,10 @@ function Lbl({ label, full, children }: { label: string; full?: boolean; childre
 
 function HistoricoModal({ paciente, onClose }: { paciente: Paciente; onClose: () => void }) {
   const qc = useQueryClient();
-  const { isAdmin } = useAuth();
-  const [aba, setAba] = useState<"agendamentos" | "comorbidades">("agendamentos");
+  const { isAdmin, isLogistica } = useAuth();
+  const podeVerNotas = isAdmin || isLogistica;
+  type Aba = "agendamentos" | "comorbidades" | "observacoes" | "notas" | "faltas";
+  const [aba, setAba] = useState<Aba>("agendamentos");
   const [novaDesc, setNovaDesc] = useState("");
   const [novaData, setNovaData] = useState<string>(new Date().toISOString().slice(0, 10));
   const [novaObs, setNovaObs] = useState("");
@@ -266,6 +289,15 @@ function HistoricoModal({ paciente, onClose }: { paciente: Paciente; onClose: ()
   const { data: comorbidades = [], isFetching: loadingCo } = useQuery({
     queryKey: ["comorbidades", paciente.id],
     queryFn: () => listarComorbidades(paciente.id),
+  });
+  const { data: observacoes = [] } = useQuery({
+    queryKey: ["observacoes-paciente", paciente.id],
+    queryFn: () => listarObservacoesPaciente(paciente.id, true),
+  });
+  const { data: notasInternas = [] } = useQuery({
+    queryKey: ["notas-internas-paciente", paciente.id],
+    queryFn: () => listarNotasInternasPaciente(paciente.id, true),
+    enabled: podeVerNotas,
   });
 
   const addMut = useMutation({
@@ -314,6 +346,13 @@ function HistoricoModal({ paciente, onClose }: { paciente: Paciente; onClose: ()
   const ativas = comorbidades.filter((c) => !c.data_fim);
   const encerradas = comorbidades.filter((c) => c.data_fim);
 
+  const faltas = agendamentos.filter((a) => a.status === "Faltou");
+  const semContato = agendamentos.filter((a) => a.status === "Sem contato");
+  const cancelados = agendamentos.filter((a) => a.status === "Cancelado");
+  const eventosContato = [...faltas, ...semContato, ...cancelados].sort((a, b) =>
+    (b.data_viagem ?? "").localeCompare(a.data_viagem ?? "")
+  );
+
   return (
     <div className="fixed inset-0 bg-black/40 grid place-items-center z-50 p-4" onClick={onClose}>
       <div className="bg-card rounded-xl border shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-auto" onClick={(e) => e.stopPropagation()}>
@@ -327,12 +366,23 @@ function HistoricoModal({ paciente, onClose }: { paciente: Paciente; onClose: ()
           <button onClick={onClose}><X className="h-4 w-4" /></button>
         </div>
 
-        <div className="px-6 pt-4 border-b flex gap-2">
+        <div className="px-6 pt-4 border-b flex gap-2 flex-wrap">
           <TabBtn ativo={aba === "agendamentos"} onClick={() => setAba("agendamentos")}>
             Agendamentos ({agendamentos.length})
           </TabBtn>
           <TabBtn ativo={aba === "comorbidades"} onClick={() => setAba("comorbidades")}>
-            Comorbidades ({ativas.length} ativa{ativas.length === 1 ? "" : "s"} · {encerradas.length} histórico)
+            Comorbidades ({ativas.length}·{encerradas.length})
+          </TabBtn>
+          <TabBtn ativo={aba === "observacoes"} onClick={() => setAba("observacoes")}>
+            Observações ({observacoes.filter((o) => o.ativo).length})
+          </TabBtn>
+          {podeVerNotas && (
+            <TabBtn ativo={aba === "notas"} onClick={() => setAba("notas")}>
+              <span className="inline-flex items-center gap-1"><Lock className="h-3 w-3" /> Notas Internas ({notasInternas.filter((n) => n.ativo).length})</span>
+            </TabBtn>
+          )}
+          <TabBtn ativo={aba === "faltas"} onClick={() => setAba("faltas")}>
+            Faltas & Contatos ({faltas.length})
           </TabBtn>
         </div>
 
@@ -358,6 +408,52 @@ function HistoricoModal({ paciente, onClose }: { paciente: Paciente; onClose: ()
             </table>
           </div>
         )}
+
+        {aba === "observacoes" && (
+          <ObservacoesTab pacienteId={paciente.id} observacoes={observacoes} />
+        )}
+
+        {aba === "notas" && podeVerNotas && (
+          <NotasInternasTab pacienteId={paciente.id} notas={notasInternas} />
+        )}
+
+        {aba === "faltas" && (
+          <div className="p-6 space-y-4">
+            <div className="grid grid-cols-3 gap-3">
+              <ResumoCard label="Faltas" valor={faltas.length} cor="destructive" />
+              <ResumoCard label="Sem contato" valor={semContato.length} cor="warning" />
+              <ResumoCard label="Cancelados" valor={cancelados.length} cor="muted" />
+            </div>
+            {eventosContato.length === 0 && (
+              <p className="text-sm text-muted-foreground text-center py-8">Nenhum registro de falta ou contato.</p>
+            )}
+            <ul className="space-y-2">
+              {eventosContato.map((r) => {
+                const acomps = getAcompanhantesPreenchidos(r);
+                return (
+                  <li key={r.id} className="rounded-lg border p-3 text-sm">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div>
+                        <strong>{fmtDataBR(r.data_viagem)}</strong> · {r.horario_procedimento?.slice(0, 5)}
+                        <span className="ml-2 text-xs px-2 py-0.5 rounded bg-muted">{r.status}</span>
+                      </div>
+                      <span className="text-xs text-muted-foreground">{r.procedimento}</span>
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-1">{r.municipio_destino} · {r.unidade_destino}</p>
+                    {r.observacoes && <p className="text-xs mt-2 whitespace-pre-wrap">{r.observacoes}</p>}
+                    {acomps.length > 0 && (
+                      <p className="text-xs mt-1 text-muted-foreground">
+                        Acompanhante: {acomps.map((a) => `${a.nome}${a.cpf ? ` (CPF ${a.cpf})` : ""}`).join("; ")}
+                      </p>
+                    )}
+                    {r.atualizado_por && <p className="text-xs mt-1 text-muted-foreground">Registrado por: {r.atualizado_por}</p>}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+
 
         {aba === "comorbidades" && (
           <div className="p-6 space-y-5">
@@ -483,5 +579,195 @@ function ItemComorbidade({
         </div>
       </div>
     </li>
+  );
+}
+
+function ResumoCard({ label, valor, cor }: { label: string; valor: number; cor: "destructive" | "warning" | "muted" }) {
+  const cls =
+    cor === "destructive" ? "bg-destructive/10 text-destructive border-destructive/30"
+    : cor === "warning" ? "bg-warning/10 text-warning-foreground border-warning/30"
+    : "bg-muted/40 border-border";
+  return (
+    <div className={`rounded-lg border p-3 ${cls}`}>
+      <p className="text-xs uppercase tracking-wide opacity-80">{label}</p>
+      <p className="text-2xl font-bold">{valor}</p>
+    </div>
+  );
+}
+
+function ObservacoesTab({ pacienteId, observacoes }: { pacienteId: string; observacoes: ObservacaoPaciente[] }) {
+  const qc = useQueryClient();
+  const { isAdmin } = useAuth();
+  const [texto, setTexto] = useState("");
+  const [tipo, setTipo] = useState("geral");
+  const [visibilidade, setVisibilidade] = useState("equipe");
+
+  const criarMut = useMutation({
+    mutationFn: () => criarObservacaoPaciente(pacienteId, texto, tipo, visibilidade),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["observacoes-paciente", pacienteId] });
+      setTexto("");
+      toast.success("Observação registrada.");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const inativarMut = useMutation({
+    mutationFn: inativarObservacaoPaciente,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["observacoes-paciente", pacienteId] });
+      toast.success("Observação inativada.");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const reativarMut = useMutation({
+    mutationFn: (id: string) => atualizarObservacaoPaciente(id, { ativo: true }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["observacoes-paciente", pacienteId] });
+      toast.success("Observação reativada.");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  return (
+    <div className="p-6 space-y-4">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!texto.trim()) { toast.error("Digite a observação."); return; }
+          criarMut.mutate();
+        }}
+        className="rounded-lg border bg-muted/30 p-4 space-y-3"
+      >
+        <textarea
+          value={texto}
+          onChange={(e) => setTexto(e.target.value)}
+          placeholder="Nova observação sobre o paciente…"
+          className="w-full min-h-20 p-3 rounded border bg-card text-sm"
+          required
+        />
+        <div className="flex gap-3 flex-wrap items-end">
+          <label className="text-xs">
+            <span className="block text-muted-foreground mb-1">Tipo</span>
+            <select className="h-9 px-2 rounded border bg-card text-sm" value={tipo} onChange={(e) => setTipo(e.target.value)}>
+              <option value="geral">Geral</option>
+              <option value="clinica">Clínica</option>
+              <option value="logistica">Logística</option>
+              <option value="social">Social</option>
+            </select>
+          </label>
+          <label className="text-xs">
+            <span className="block text-muted-foreground mb-1">Visibilidade</span>
+            <select className="h-9 px-2 rounded border bg-card text-sm" value={visibilidade} onChange={(e) => setVisibilidade(e.target.value)}>
+              <option value="equipe">Equipe</option>
+              <option value="restrita">Restrita</option>
+            </select>
+          </label>
+          <button type="submit" disabled={criarMut.isPending} className="ml-auto h-10 px-4 rounded bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-60">
+            {criarMut.isPending ? "Salvando…" : "Adicionar"}
+          </button>
+        </div>
+      </form>
+
+      {observacoes.length === 0 && <p className="text-sm text-muted-foreground text-center py-6">Sem observações.</p>}
+      <ul className="space-y-2">
+        {observacoes.map((o) => (
+          <li key={o.id} className={`rounded-lg border p-3 ${o.ativo ? "bg-card" : "bg-muted/30 opacity-70"}`}>
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <p className="text-xs text-muted-foreground">
+                  {fmtDataHoraBR(o.created_at)} · <strong>{o.criado_por_nome ?? "Sistema"}</strong>
+                  {o.tipo_observacao && <span className="ml-2 px-1.5 py-0.5 rounded bg-muted text-[10px] uppercase">{o.tipo_observacao}</span>}
+                  {o.visibilidade && <span className="ml-1 px-1.5 py-0.5 rounded bg-muted text-[10px] uppercase">{o.visibilidade}</span>}
+                  {!o.ativo && <span className="ml-2 text-destructive">(inativa)</span>}
+                </p>
+                <p className="text-sm mt-1 whitespace-pre-wrap">{o.observacao}</p>
+              </div>
+              <div className="flex gap-1 shrink-0">
+                {o.ativo
+                  ? <button title="Inativar" onClick={() => { if (confirm("Inativar esta observação?")) inativarMut.mutate(o.id); }} className="p-1.5 rounded hover:bg-destructive/10 text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
+                  : isAdmin && <button title="Reativar" onClick={() => reativarMut.mutate(o.id)} className="p-1.5 rounded hover:bg-muted"><RotateCcw className="h-3.5 w-3.5" /></button>
+                }
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function NotasInternasTab({ pacienteId, notas }: { pacienteId: string; notas: NotaInternaPaciente[] }) {
+  const qc = useQueryClient();
+  const [texto, setTexto] = useState("");
+
+  const criarMut = useMutation({
+    mutationFn: () => criarNotaInternaPaciente(pacienteId, texto),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["notas-internas-paciente", pacienteId] });
+      setTexto("");
+      toast.success("Nota interna registrada.");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const inativarMut = useMutation({
+    mutationFn: inativarNotaInternaPaciente,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["notas-internas-paciente", pacienteId] });
+      toast.success("Nota inativada.");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  return (
+    <div className="p-6 space-y-4">
+      <div className="rounded-lg border border-warning/40 bg-warning/5 p-3 text-xs">
+        <Lock className="h-3.5 w-3.5 inline mr-1" />
+        Visível apenas para Administrador e Logística. Nunca aparece em comprovantes ou PDFs.
+      </div>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!texto.trim()) { toast.error("Digite a nota."); return; }
+          criarMut.mutate();
+        }}
+        className="rounded-lg border bg-muted/30 p-4 space-y-3"
+      >
+        <textarea
+          value={texto}
+          onChange={(e) => setTexto(e.target.value)}
+          placeholder="Nota interna da equipe…"
+          className="w-full min-h-20 p-3 rounded border bg-card text-sm"
+          required
+        />
+        <div className="flex justify-end">
+          <button type="submit" disabled={criarMut.isPending} className="h-10 px-4 rounded bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-60">
+            {criarMut.isPending ? "Salvando…" : "Adicionar nota"}
+          </button>
+        </div>
+      </form>
+
+      {notas.length === 0 && <p className="text-sm text-muted-foreground text-center py-6">Sem notas internas.</p>}
+      <ul className="space-y-2">
+        {notas.map((n) => (
+          <li key={n.id} className={`rounded-lg border p-3 ${n.ativo ? "bg-card" : "bg-muted/30 opacity-70"}`}>
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <p className="text-xs text-muted-foreground">
+                  {fmtDataHoraBR(n.created_at)} · <strong>{n.criado_por_nome ?? "Sistema"}</strong>
+                  {!n.ativo && <span className="ml-2 text-destructive">(inativa)</span>}
+                </p>
+                <p className="text-sm mt-1 whitespace-pre-wrap">{n.nota}</p>
+              </div>
+              {n.ativo && (
+                <button title="Inativar" onClick={() => { if (confirm("Inativar esta nota?")) inativarMut.mutate(n.id); }} className="p-1.5 rounded hover:bg-destructive/10 text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
