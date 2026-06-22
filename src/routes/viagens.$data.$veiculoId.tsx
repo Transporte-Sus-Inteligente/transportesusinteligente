@@ -41,6 +41,41 @@ function ViagemDetalhe() {
     ) ?? null;
   }, [rows, veiculos, data, veiculoId, motorista, saida, retorno]);
 
+  // Ordem sugerida da rota (município → bairro → prefixo CEP → unidade)
+  const pacientesOrdenados = useMemo(() => {
+    if (!viagem) return [];
+    return ordemSugeridaRota(viagem.pacientes, (r) => ({
+      municipio: r.municipio_destino,
+      bairro: r.bairro,
+      cep: r.cep,
+      unidade: r.unidade_destino,
+      horario: r.horario_procedimento,
+    }));
+  }, [viagem]);
+
+  // Sugestões de proximidade (agendamentos da mesma data fora desta viagem)
+  const [proximos, setProximos] = useState<AgendamentoProximo[]>([]);
+  useEffect(() => {
+    if (!viagem) { setProximos([]); return; }
+    const idsViagem = new Set(viagem.pacientes.map((p) => p.id));
+    // Usa o destino principal como referência base
+    const base = viagem.pacientes[0];
+    if (!base) { setProximos([]); return; }
+    let cancel = false;
+    detectarProximidade({
+      data_viagem: viagem.data_viagem,
+      unidade_destino: viagem.unidade_destino_principal,
+      municipio_destino: viagem.municipio_destino_principal,
+      bairro_destino: base.bairro,
+      cep_destino: base.cep,
+      horario_procedimento: base.horario_procedimento,
+    }).then((r) => {
+      if (cancel) return;
+      setProximos(r.filter((p) => !idsViagem.has(p.agendamento.id)));
+    }).catch(() => { if (!cancel) setProximos([]); });
+    return () => { cancel = true; };
+  }, [viagem]);
+
   if (!(isAdmin || isLogistica)) {
     return <div className="p-10 text-sm text-muted-foreground">Acesso restrito à Logística/Administrador.</div>;
   }
