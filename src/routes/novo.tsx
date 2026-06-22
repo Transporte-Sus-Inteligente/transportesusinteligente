@@ -13,9 +13,10 @@ import {
 import { listarVeiculos, lugaresDeAgendamento } from "@/lib/veiculos";
 import { listarMotoristas } from "@/lib/motoristas";
 import { ocupacaoDaViagem } from "@/lib/viagens";
+import { detectarProximidade } from "@/lib/proximidade";
 import { PageHeader } from "@/components/AppShell";
 import { useAuth } from "@/lib/auth";
-import { Save, Plus, Trash2, Search, UserPlus, Check, AlertTriangle, Truck } from "lucide-react";
+import { Save, Plus, Trash2, Search, UserPlus, Check, AlertTriangle, Truck, MapPin } from "lucide-react";
 import { UnidadeCombobox, MunicipioCombobox } from "@/components/UnidadeCombobox";
 
 const optStr = (s: unknown) => (typeof s === "string" && s ? s : undefined);
