@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -10,13 +10,29 @@ import {
   buscarPacientes, obterPaciente, upsertPaciente, formatarCPF,
   type Paciente, type PacienteInsert,
 } from "@/lib/pacientes";
+import { listarVeiculos, lugaresDeAgendamento } from "@/lib/veiculos";
+import { listarMotoristas } from "@/lib/motoristas";
+import { ocupacaoDaViagem } from "@/lib/viagens";
 import { PageHeader } from "@/components/AppShell";
 import { useAuth } from "@/lib/auth";
-import { Save, Plus, Trash2, Search, UserPlus, Check, AlertTriangle } from "lucide-react";
+import { Save, Plus, Trash2, Search, UserPlus, Check, AlertTriangle, Truck } from "lucide-react";
 import { UnidadeCombobox, MunicipioCombobox } from "@/components/UnidadeCombobox";
 
+const optStr = (s: unknown) => (typeof s === "string" && s ? s : undefined);
+
 export const Route = createFileRoute("/novo")({
-  validateSearch: (s: Record<string, unknown>) => ({ paciente: typeof s.paciente === "string" ? s.paciente : undefined }),
+  validateSearch: (s: Record<string, unknown>) => ({
+    paciente: optStr(s.paciente),
+    viagem_data: optStr(s.viagem_data),
+    viagem_veiculo: optStr(s.viagem_veiculo),
+    viagem_motorista: optStr(s.viagem_motorista),
+    viagem_saida: optStr(s.viagem_saida),
+    viagem_retorno: optStr(s.viagem_retorno),
+    viagem_municipio: optStr(s.viagem_municipio),
+    viagem_unidade: optStr(s.viagem_unidade),
+    viagem_local_saida: optStr(s.viagem_local_saida),
+    viagem_obs: optStr(s.viagem_obs),
+  }),
   head: () => ({
     meta: [
       { title: "Novo Agendamento — Transporte de Pacientes" },
@@ -25,6 +41,7 @@ export const Route = createFileRoute("/novo")({
   }),
   component: NovoAgendamento,
 });
+
 
 type LinhaAgenda = {
   id: string;
