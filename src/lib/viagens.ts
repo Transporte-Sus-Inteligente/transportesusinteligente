@@ -214,5 +214,32 @@ export function viagemDoVeiculoNoPeriodo(
   };
 }
 
+/** Calcula ocupação (paciente + acompanhantes) de uma viagem específica (período exato). */
+export function ocupacaoDaViagem(
+  veiculo: { capacidade: number } | null | undefined,
+  rows: Agendamento[],
+  data: string,
+  veiculoId: string,
+  saida: string,
+  retorno: string,
+  ignorarId?: string | null,
+): { ocupados: number; capacidade: number; restantes: number; lotado: boolean } | null {
+  if (!veiculo) return null;
+  const s = hhmm(saida);
+  const r = hhmm(retorno);
+  const lista = rows.filter(
+    (a) =>
+      a.veiculo_id === veiculoId &&
+      a.data_viagem === data &&
+      a.status !== "Cancelado" &&
+      a.id !== ignorarId &&
+      hhmm(a.horario_saida) === s &&
+      hhmm(a.horario_retorno_previsto) === r,
+  );
+  const ocupados = lista.reduce((sum, a) => sum + 1 + getAcompanhantes(a).length, 0);
+  const restantes = Math.max(0, veiculo.capacidade - ocupados);
+  return { ocupados, capacidade: veiculo.capacidade, restantes, lotado: ocupados >= veiculo.capacidade };
+}
+
 /** Re-exporta o detector de sobreposição para conveniência. */
 export { detectarConflitoHorario };
