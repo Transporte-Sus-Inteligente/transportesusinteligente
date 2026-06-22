@@ -9,7 +9,8 @@ import {
 } from "@/lib/veiculos";
 import { listarAgendamentos } from "@/lib/agendamentos";
 import { PageHeader } from "@/components/AppShell";
-import { Truck, Plus, Pencil, Save, X, Trash2, Power } from "lucide-react";
+import { useAuth } from "@/lib/auth";
+import { Truck, Plus, Pencil, Save, X, Trash2, Power, Lock } from "lucide-react";
 
 export const Route = createFileRoute("/veiculos")({
   head: () => ({
@@ -22,11 +23,23 @@ export const Route = createFileRoute("/veiculos")({
 });
 
 function VeiculosPage() {
+  const { loading, isAdmin, isLogistica, isAprovado } = useAuth();
+  if (loading) return <div className="p-10 text-sm text-muted-foreground">Carregando…</div>;
+  if (!isAprovado || !(isAdmin || isLogistica)) {
+    return (
+      <div className="p-10 max-w-md mx-auto text-center space-y-2">
+        <Lock className="h-8 w-8 mx-auto text-muted-foreground" />
+        <h2 className="font-semibold">Acesso restrito</h2>
+        <p className="text-sm text-muted-foreground">Apenas Administrador ou Logística podem acessar o cadastro de veículos.</p>
+      </div>
+    );
+  }
   const qc = useQueryClient();
   const { data: veiculos = [] } = useQuery({ queryKey: ["veiculos"], queryFn: listarVeiculos });
   const { data: agendamentos = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
   const [editing, setEditing] = useState<Veiculo | null>(null);
   const [creating, setCreating] = useState(false);
+
 
   const hoje = new Date().toISOString().slice(0, 10);
   const ocupacaoHoje = useMemo(() => {
