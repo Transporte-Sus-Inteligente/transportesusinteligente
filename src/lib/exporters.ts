@@ -304,8 +304,7 @@ export function gerarRelatorioViagemPDF(viagem: Viagem) {
   doc.setTextColor(0);
 
   // Bloco de assinatura por paciente (acompanhantes em branco para o motorista preencher)
-  // @ts-expect-error lastAutoTable plugin
-  let y: number = (doc.lastAutoTable?.finalY ?? 100) + 6;
+  let y: number = yAviso + 8;
 
   for (let i = 0; i < viagem.pacientes.length; i++) {
     const r = viagem.pacientes[i];
