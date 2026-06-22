@@ -367,6 +367,22 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
       toast.error("VEÍCULO LOTADO — selecione outro veículo.");
       return;
     }
+    // BLOQUEIO DE SOBREPOSIÇÃO: mesmo veículo + mesma data + horários que se sobrepõem
+    // a OUTRA viagem (período diferente). Apenas admin/logística podem sobrescrever.
+    if (conflitoHorario) {
+      const cs = conflitoHorario.horario_saida?.slice(0, 5) ?? "?";
+      const cr = conflitoHorario.horario_retorno_previsto?.slice(0, 5) ?? "?";
+      if (!podeForcar) {
+        toast.error(
+          `Este veículo já possui viagem cadastrada neste período (${cs}–${cr}). ` +
+          `Escolha outro horário, outro veículo ou ajuste a viagem existente.`,
+        );
+        return;
+      }
+      if (!window.confirm(
+        `Sobreposição detectada com viagem ${cs}–${cr}. Deseja continuar mesmo assim?`,
+      )) return;
+    }
     if (viagemExistente && divergencias.length > 0) {
       if (!podeForcar) {
         toast.error(`Este veículo já está vinculado a uma viagem nesta data com outro ${divergencias.join(", ")}. Use a viagem existente ou peça à logística para criar nova viagem em outro horário.`);
@@ -383,6 +399,7 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
       const carimbo = `[OVERRIDE LOGÍSTICA] ${new Date().toLocaleString("pt-BR")}: ${justificativa.trim()}`;
       setObs((o) => (o ? `${o}\n${carimbo}` : carimbo));
     }
+
 
     setSaving(true);
     try {
