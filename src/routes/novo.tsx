@@ -317,6 +317,13 @@ function NovoAgendamento() {
                   />
                   <input className="inp md:col-span-3" placeholder="Observações desta data (opcional)" value={l.observacoes} onChange={(e) => updateLinha(l.id, { observacoes: e.target.value })} />
                 </div>
+                <ProximidadeAlerta
+                  data={l.data_viagem}
+                  unidade={l.unidade_destino}
+                  municipio={l.municipio_destino}
+                  cep={paciente?.cep ?? null}
+                  bairro={paciente?.bairro ?? null}
+                />
               </div>
             ))}
             <button type="button" onClick={() => setLinhas((s) => [...s, novaLinha()])} className="inline-flex items-center gap-2 text-sm text-primary hover:underline">
