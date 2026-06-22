@@ -116,46 +116,81 @@ function ViagemDetalhe() {
           <div className="col-span-2"><strong>DESTINO PRINCIPAL:</strong> {viagem.unidade_destino_principal.toUpperCase()} — {viagem.municipio_destino_principal.toUpperCase()}</div>
         </section>
 
-        <h2 className="text-sm font-bold uppercase mb-1">Relação de Pacientes ({viagem.total_pacientes})</h2>
+        {proximos.length > 0 && (
+          <section className="no-print rounded-lg border border-warning/40 bg-warning/5 p-3 mb-4 text-xs">
+            <div className="flex items-start gap-2">
+              <Info className="h-4 w-4 text-warning shrink-0 mt-0.5" />
+              <div className="flex-1">
+                <p className="font-semibold mb-1">Existem pacientes ou unidades próximas nesta data. Avalie incluir na mesma viagem.</p>
+                <ul className="space-y-1">
+                  {proximos.slice(0, 8).map((p) => (
+                    <li key={p.agendamento.id} className="leading-tight">
+                      <strong>{p.agendamento.nome_paciente}</strong> · {p.agendamento.unidade_destino} ({p.agendamento.municipio_destino})
+                      {p.agendamento.bairro ? ` · ${p.agendamento.bairro}` : ""}
+                      {p.agendamento.cep ? ` · CEP ${p.agendamento.cep}` : ""}
+                      {" — "}<em>{NIVEL_LABEL[p.nivel]} · {MOTIVO_LABEL[p.motivo]}</em>
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-[10px] text-muted-foreground mt-1">Sugestão apenas — não adiciona automaticamente à viagem.</p>
+              </div>
+            </div>
+          </section>
+        )}
+
+        <h2 className="text-sm font-bold uppercase mb-1 flex items-center gap-2">
+          <MapPin className="h-3.5 w-3.5 text-primary" /> Rota Sugerida — Relação de Pacientes ({viagem.total_pacientes})
+        </h2>
+        <p className="text-[11px] text-gray-600 mb-2 italic">
+          Ordem sugerida por município → bairro → prefixo do CEP → unidade. Validar com a logística antes da execução.
+        </p>
         <table className="w-full text-xs border mb-4">
           <thead className="bg-gray-100">
             <tr>
-              <th className="border px-2 py-1 text-left">#</th>
+              <th className="border px-2 py-1 text-left">Ordem</th>
               <th className="border px-2 py-1 text-left">Paciente / CPF / CNS</th>
-              <th className="border px-2 py-1 text-left">Cidade / Endereço / Tel.</th>
-              <th className="border px-2 py-1 text-left">Procedimento / Destino</th>
+              <th className="border px-2 py-1 text-left">Acompanhante(s) / CPF</th>
+              <th className="border px-2 py-1 text-left">Endereço / Bairro / CEP</th>
+              <th className="border px-2 py-1 text-left">Unidade / Destino</th>
               <th className="border px-2 py-1 text-left">Horário</th>
-              <th className="border px-2 py-1 text-left">Acomp.</th>
             </tr>
           </thead>
           <tbody>
-            {viagem.pacientes.map((r, i) => {
-              const endereco = [r.logradouro, r.numero, r.complemento, r.bairro].filter(Boolean).join(", ");
-              const qtd = getAcompanhantes(r).length;
+            {pacientesOrdenados.map(({ item: r, ordem }) => {
+              const endereco = [r.logradouro, r.numero, r.complemento].filter(Boolean).join(", ");
+              const acomp = getAcompanhantes(r);
               return (
                 <tr key={r.id}>
-                  <td className="border px-2 py-1 align-top">{i + 1}</td>
+                  <td className="border px-2 py-1 align-top font-mono text-center">{ordem}</td>
                   <td className="border px-2 py-1 align-top">
                     <div className="font-semibold uppercase">{r.nome_paciente}</div>
                     <div>CPF {r.cpf}</div>
                     {r.cns && <div>CNS {r.cns}</div>}
-                  </td>
-                  <td className="border px-2 py-1 align-top">
-                    <div>{r.cidade ?? "—"}</div>
-                    <div>{endereco || "—"}</div>
                     <div>{r.telefone}</div>
                   </td>
                   <td className="border px-2 py-1 align-top">
-                    <div className="font-semibold">{r.procedimento}</div>
-                    <div>{r.unidade_destino} — {r.municipio_destino}</div>
+                    {acomp.length === 0 ? "—" : acomp.map((a, i) => (
+                      <div key={i}>
+                        {i + 1}) {a.nome || "(a preencher)"}{a.cpf ? ` · CPF ${a.cpf}` : ""}{a.vinculo ? ` (${a.vinculo})` : ""}
+                      </div>
+                    ))}
+                  </td>
+                  <td className="border px-2 py-1 align-top">
+                    <div>{endereco || "—"}</div>
+                    <div>{r.bairro ?? "—"} · {r.cidade ?? "—"}</div>
+                    <div className="font-mono">CEP {r.cep ?? "—"}</div>
+                  </td>
+                  <td className="border px-2 py-1 align-top">
+                    <div className="font-semibold">{r.unidade_destino}</div>
+                    <div>{r.municipio_destino}</div>
                   </td>
                   <td className="border px-2 py-1 align-top font-mono">{r.horario_procedimento.slice(0, 5)}</td>
-                  <td className="border px-2 py-1 align-top text-center">{qtd}</td>
                 </tr>
               );
             })}
           </tbody>
         </table>
+
 
         {/* Bloco em branco para o motorista preencher acompanhantes */}
         {viagem.pacientes.map((r, i) => {
