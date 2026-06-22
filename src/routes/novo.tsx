@@ -13,9 +13,10 @@ import {
 import { listarVeiculos, lugaresDeAgendamento } from "@/lib/veiculos";
 import { listarMotoristas } from "@/lib/motoristas";
 import { ocupacaoDaViagem } from "@/lib/viagens";
+import { detectarProximidade } from "@/lib/proximidade";
 import { PageHeader } from "@/components/AppShell";
 import { useAuth } from "@/lib/auth";
-import { Save, Plus, Trash2, Search, UserPlus, Check, AlertTriangle, Truck } from "lucide-react";
+import { Save, Plus, Trash2, Search, UserPlus, Check, AlertTriangle, Truck, MapPin } from "lucide-react";
 import { UnidadeCombobox, MunicipioCombobox } from "@/components/UnidadeCombobox";
 
 const optStr = (s: unknown) => (typeof s === "string" && s ? s : undefined);
@@ -316,6 +317,13 @@ function NovoAgendamento() {
                   />
                   <input className="inp md:col-span-3" placeholder="Observações desta data (opcional)" value={l.observacoes} onChange={(e) => updateLinha(l.id, { observacoes: e.target.value })} />
                 </div>
+                <ProximidadeAlerta
+                  data={l.data_viagem}
+                  unidade={l.unidade_destino}
+                  municipio={l.municipio_destino}
+                  cep={paciente?.cep ?? null}
+                  bairro={paciente?.bairro ?? null}
+                />
               </div>
             ))}
             <button type="button" onClick={() => setLinhas((s) => [...s, novaLinha()])} className="inline-flex items-center gap-2 text-sm text-primary hover:underline">
@@ -481,3 +489,38 @@ function Section({ title, children }: { title: string; children: React.ReactNode
     </fieldset>
   );
 }
+
+function ProximidadeAlerta({ data, unidade, municipio, cep, bairro }: {
+  data: string; unidade: string; municipio: string; cep: string | null; bairro: string | null;
+}) {
+  const ativo = !!data && (!!unidade.trim() || !!municipio.trim() || !!(cep ?? "").trim());
+  const { data: proximos = [] } = useQuery({
+    queryKey: ["proximidade-novo", data, unidade, municipio, cep, bairro],
+    queryFn: () => detectarProximidade({
+      data_viagem: data,
+      unidade_destino: unidade || null,
+      municipio_destino: municipio || null,
+      bairro_destino: bairro,
+      cep_destino: cep,
+    }),
+    enabled: ativo,
+  });
+  if (!ativo || proximos.length === 0) return null;
+  const top = proximos.slice(0, 4);
+  return (
+    <div className="mt-1 rounded-md border border-info/40 bg-info/5 p-2 text-xs">
+      <div className="flex items-center gap-1 font-medium text-info">
+        <MapPin className="h-3.5 w-3.5" /> Existem pacientes ou destinos próximos nesta data.
+      </div>
+      <ul className="mt-1 space-y-0.5 text-muted-foreground">
+        {top.map((p) => (
+          <li key={p.agendamento.id}>
+            • {p.agendamento.nome_paciente} · {p.agendamento.unidade_destino} ({p.agendamento.municipio_destino}) — {p.motivo.replace("_", " ").toLowerCase()}
+          </li>
+        ))}
+        {proximos.length > top.length && <li>… e mais {proximos.length - top.length}.</li>}
+      </ul>
+    </div>
+  );
+}
+

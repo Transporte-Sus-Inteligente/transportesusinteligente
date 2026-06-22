@@ -21,7 +21,7 @@ export type ContatoEmergencia = {
 };
 
 export const STATUS_LIST: StatusAgendamento[] = [
-  "Agendado", "Confirmado", "Realizado", "Faltou", "Cancelado",
+  "Agendado", "Confirmado", "Realizado", "Faltou", "Cancelado", "Sem contato",
 ];
 
 export const RACA_COR_LIST = ["BRANCA", "PRETA", "PARDA", "AMARELA", "CAUCASIANO"] as const;

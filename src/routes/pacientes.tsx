@@ -353,18 +353,31 @@ function HistoricoModal({ paciente, onClose }: { paciente: Paciente; onClose: ()
     (b.data_viagem ?? "").localeCompare(a.data_viagem ?? "")
   );
 
+  const totalAg = agendamentos.length;
+  const totalRealizados = agendamentos.filter((a) => a.status === "Realizado" || a.status === "Confirmado").length;
+  const pctComparecimento = totalAg > 0 ? Math.round((totalRealizados / totalAg) * 100) : 0;
+
   return (
     <div className="fixed inset-0 bg-black/40 grid place-items-center z-50 p-4" onClick={onClose}>
       <div className="bg-card rounded-xl border shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-auto" onClick={(e) => e.stopPropagation()}>
-        <div className="px-6 py-4 border-b flex items-center justify-between">
-          <div>
+        <div className="px-6 py-4 border-b flex items-center justify-between gap-4">
+          <div className="flex-1">
             <h2 className="font-semibold">Prontuário · {paciente.nome}</h2>
             <p className="text-xs text-muted-foreground">
               CPF {formatarCPF(paciente.cpf)} · {paciente.cidade ?? "—"}
             </p>
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+              <span><strong>{totalAg}</strong> agendamentos</span>
+              <span className="text-destructive"><strong>{faltas.length}</strong> faltas</span>
+              <span className="text-warning"><strong>{semContato.length}</strong> sem contato</span>
+              <span className={pctComparecimento >= 80 ? "text-success" : pctComparecimento >= 50 ? "text-warning" : "text-destructive"}>
+                Comparecimento: <strong>{pctComparecimento}%</strong>
+              </span>
+            </div>
           </div>
           <button onClick={onClose}><X className="h-4 w-4" /></button>
         </div>
+
 
         <div className="px-6 pt-4 border-b flex gap-2 flex-wrap">
           <TabBtn ativo={aba === "agendamentos"} onClick={() => setAba("agendamentos")}>

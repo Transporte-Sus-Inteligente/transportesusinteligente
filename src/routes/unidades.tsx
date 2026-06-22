@@ -9,7 +9,7 @@ import {
   importarPlanilhaUnidades, listarImportacoes, gerarModeloPlanilhaUnidades,
   formatarCEP, type Unidade, type UnidadeInsert, type RelatorioImportacaoUnidades,
 } from "@/lib/unidades";
-import { Upload, FileDown, Plus, Search, Trash2, Pencil, Hospital } from "lucide-react";
+import { Upload, FileDown, Plus, Search, Trash2, Pencil, Hospital, Lock } from "lucide-react";
 
 export const Route = createFileRoute("/unidades")({
   head: () => ({
@@ -26,7 +26,17 @@ function vazia(): UnidadeInsert {
 }
 
 function UnidadesPage() {
-  const { isAdmin, isLogistica } = useAuth();
+  const { loading, isAdmin, isLogistica, isAprovado } = useAuth();
+  if (loading) return <div className="p-10 text-sm text-muted-foreground">Carregando…</div>;
+  if (!isAprovado || !(isAdmin || isLogistica)) {
+    return (
+      <div className="p-10 max-w-md mx-auto text-center space-y-2">
+        <Lock className="h-8 w-8 mx-auto text-muted-foreground" />
+        <h2 className="font-semibold">Acesso restrito</h2>
+        <p className="text-sm text-muted-foreground">Apenas Administrador ou Logística podem acessar a base de unidades.</p>
+      </div>
+    );
+  }
   const podeEditar = isAdmin || isLogistica;
   const qc = useQueryClient();
   const [termo, setTermo] = useState("");
