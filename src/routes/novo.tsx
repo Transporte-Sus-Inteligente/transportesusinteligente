@@ -217,7 +217,7 @@ function NovoAgendamento() {
             <div className="flex-1 space-y-1">
               <p className="font-semibold">Anexando paciente a viagem existente</p>
               <p className="text-xs text-muted-foreground">
-                {formatarDataInline(search.viagem_data!)} ·{" "}
+                {search.viagem_data!.split("-").reverse().join("/")} ·{" "}
                 <strong>{veiculoCtx?.nome ?? "Veículo"}</strong> {veiculoCtx?.placa ? <span className="font-mono">({veiculoCtx.placa})</span> : null} ·{" "}
                 Motorista <strong>{motoristaCtx?.nome ?? "—"}</strong> ·{" "}
                 Saída <strong>{search.viagem_saida}</strong> → Retorno <strong>{search.viagem_retorno}</strong> ·{" "}
