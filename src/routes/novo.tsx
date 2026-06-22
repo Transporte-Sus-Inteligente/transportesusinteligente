@@ -73,8 +73,22 @@ function NovoAgendamento() {
   const nav = useNavigate();
   const search = Route.useSearch();
 
+  const temContextoViagem = !!(search.viagem_data && search.viagem_veiculo && search.viagem_saida && search.viagem_retorno);
+
   const [paciente, setPaciente] = useState<Paciente | null>(null);
-  const [linhas, setLinhas] = useState<LinhaAgenda[]>([novaLinha()]);
+  const [linhas, setLinhas] = useState<LinhaAgenda[]>(() => {
+    const base = novaLinha();
+    if (temContextoViagem) {
+      return [{
+        ...base,
+        data_viagem: search.viagem_data!,
+        horario_procedimento: search.viagem_saida!,
+        municipio_destino: search.viagem_municipio ?? "",
+        unidade_destino: search.viagem_unidade ?? "",
+      }];
+    }
+    return [base];
+  });
   const [saving, setSaving] = useState(false);
   const [novoPaciente, setNovoPaciente] = useState<PacienteInsert | null>(null);
 
@@ -85,6 +99,20 @@ function NovoAgendamento() {
   }, [search.paciente, paciente?.id]);
 
   const { data: todos = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
+  const { data: veiculos = [] } = useQuery({ queryKey: ["veiculos"], queryFn: listarVeiculos, enabled: temContextoViagem });
+  const { data: motoristas = [] } = useQuery({ queryKey: ["motoristas"], queryFn: listarMotoristas, enabled: temContextoViagem });
+
+  const veiculoCtx = temContextoViagem ? veiculos.find((v) => v.id === search.viagem_veiculo) ?? null : null;
+  const motoristaCtx = temContextoViagem ? motoristas.find((m) => m.id === search.viagem_motorista) ?? null : null;
+
+  const ocupViagem = useMemo(() => {
+    if (!temContextoViagem || !veiculoCtx) return null;
+    return ocupacaoDaViagem(
+      veiculoCtx, todos,
+      search.viagem_data!, search.viagem_veiculo!,
+      search.viagem_saida!, search.viagem_retorno!,
+    );
+  }, [temContextoViagem, veiculoCtx, todos, search.viagem_data, search.viagem_veiculo, search.viagem_saida, search.viagem_retorno]);
 
   // Conflito: mesmo paciente já agendado em alguma das datas
   const conflitosDatas = useMemo(() => {
@@ -114,11 +142,20 @@ function NovoAgendamento() {
         return;
       }
     }
+    if (temContextoViagem && ocupViagem) {
+      const necessarios = 1 + (linhas[0]?.acompanhantes ?? 0);
+      if (ocupViagem.ocupados + necessarios > ocupViagem.capacidade) {
+        toast.error(`Viagem lotada — restam ${ocupViagem.restantes} vaga(s), paciente ocupa ${necessarios}.`);
+        return;
+      }
+    }
     setSaving(true);
     try {
       const idade = calcularIdade(paciente.data_nascimento);
-      for (const l of linhas) {
+      for (let i = 0; i < linhas.length; i++) {
+        const l = linhas[i];
         const acompPlaceholders = Array.from({ length: l.acompanhantes }, () => ({ nome: "", cpf: "", telefone: "", vinculo: "", observacao: "" }));
+        const anexar = temContextoViagem && i === 0;
         const payload: AgendamentoInsert = {
           nome_paciente: paciente.nome,
           cpf: paciente.cpf,
@@ -143,19 +180,32 @@ function NovoAgendamento() {
           necessita_acompanhante: l.acompanhantes > 0,
           acompanhantes: acompPlaceholders as never,
           observacoes: l.observacoes || null,
-          status: podeVerAcompDetalhes ? "Agendado" : "Aguardando logistica",
+          status: anexar || podeVerAcompDetalhes ? "Agendado" : "Aguardando logistica",
           paciente_id: paciente.id,
+          ...(anexar ? {
+            veiculo_id: search.viagem_veiculo!,
+            veiculo: veiculoCtx?.nome ?? null,
+            veiculo_placa: veiculoCtx?.placa ?? null,
+            motorista_id: search.viagem_motorista || null,
+            motorista_nome: motoristaCtx?.nome ?? null,
+            motorista_telefone: motoristaCtx?.telefone ?? null,
+            horario_saida: search.viagem_saida!,
+            horario_retorno_previsto: search.viagem_retorno!,
+            local_saida: search.viagem_local_saida ?? null,
+            observacao_viagem: search.viagem_obs ?? null,
+          } : {}),
         } as AgendamentoInsert & { paciente_id: string };
         await criarAgendamento(payload);
       }
       toast.success(`${linhas.length} agendamento(s) salvo(s) para ${paciente.nome}.`);
-      nav({ to: "/agenda" });
+      nav({ to: temContextoViagem ? "/viagens" : "/agenda" });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao salvar");
     } finally {
       setSaving(false);
     }
   }
+
 
   return (
     <>
