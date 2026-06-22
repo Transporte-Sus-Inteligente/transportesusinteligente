@@ -459,6 +459,35 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
           </div>
         )}
 
+        {conflitoHorario && (
+          <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-xs flex items-start gap-2">
+            <AlertTriangle className="h-4 w-4 text-destructive shrink-0 mt-0.5" />
+            <span>
+              <strong>Sobreposição de horário neste veículo.</strong> Já existe viagem cadastrada de{" "}
+              <strong>{conflitoHorario.horario_saida?.slice(0, 5)}</strong> às{" "}
+              <strong>{conflitoHorario.horario_retorno_previsto?.slice(0, 5)}</strong>{" "}
+              em {formatBR(row.data_viagem)}. Escolha outro horário, outro veículo ou ajuste a viagem existente.
+            </span>
+          </div>
+        )}
+
+        {outrasViagens.length > 0 && !viagemExistente && (
+          <div className="rounded-lg border bg-muted/30 p-3 text-xs space-y-1">
+            <p className="font-semibold flex items-center gap-1.5"><Info className="h-3.5 w-3.5" /> Outras viagens deste veículo em {formatBR(row.data_viagem)}:</p>
+            <ul className="list-disc pl-5">
+              {outrasViagens.map((v, i) => (
+                <li key={i}>
+                  <strong>{v.horario_saida}</strong>–<strong>{v.horario_retorno_previsto}</strong>{" "}
+                  · {v.pacientes.length} paciente(s)
+                </li>
+              ))}
+            </ul>
+            <p className="text-muted-foreground">Você pode criar uma nova viagem em horário diferente sem sobreposição.</p>
+          </div>
+        )}
+
+
+
         {proximos.length > 0 && (
           <div className="rounded-lg border border-warning/40 bg-warning/5 p-3 text-xs">
             <p className="font-semibold flex items-center gap-1.5 mb-1"><Info className="h-3.5 w-3.5" /> {proximos.length} paciente(s) com destino próximo nesta data — avalie incluir na mesma viagem:</p>
