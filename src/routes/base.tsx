@@ -280,24 +280,39 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
   const veiculo = veiculos.find((v) => v.id === veiculoId) ?? null;
   const motorista = motoristas.find((m) => m.id === motoristaId) ?? null;
 
-  // Viagem já existente para este veículo + data
+  // Viagem já existente para este veículo + data no MESMO PERÍODO exato (saída/retorno)
   const viagemExistente: ViagemExistente | null = useMemo(
-    () => (veiculoId ? viagemDoVeiculoNaData(todos, veiculoId, row.data_viagem, row.id) : null),
+    () => (veiculoId && horarioSaida && horarioRetorno
+      ? viagemDoVeiculoNoPeriodo(todos, veiculoId, row.data_viagem, horarioSaida, horarioRetorno, row.id)
+      : null),
+    [veiculoId, todos, row.data_viagem, row.id, horarioSaida, horarioRetorno],
+  );
+
+  // Outras viagens (períodos diferentes) do mesmo veículo no dia — informativo
+  const outrasViagens = useMemo(
+    () => (veiculoId ? viagensDoVeiculoNaData(todos, veiculoId, row.data_viagem, row.id) : []),
     [veiculoId, todos, row.data_viagem, row.id],
   );
+
+  // Conflito de horário (sobreposição) com OUTRA viagem do mesmo veículo
+  const conflitoHorario = useMemo(
+    () => (veiculoId && horarioSaida && horarioRetorno
+      ? detectarConflitoHorario(veiculoId, row.data_viagem, horarioSaida, horarioRetorno, row.id, todos)
+      : null),
+    [veiculoId, row.data_viagem, horarioSaida, horarioRetorno, row.id, todos],
+  );
+
   const bloqueado = !!viagemExistente && !destravar;
 
-  // Ao escolher veículo com viagem existente, reaproveitar campos automaticamente.
+  // Ao escolher um veículo cujo período coincide com viagem existente, reaproveitar campos.
   useEffect(() => {
     if (!viagemExistente) return;
     setDestravar(false);
     if (viagemExistente.motorista_id) setMotoristaId(viagemExistente.motorista_id);
-    if (viagemExistente.horario_saida) setHorarioSaida(viagemExistente.horario_saida);
-    if (viagemExistente.horario_retorno_previsto) setHorarioRetorno(viagemExistente.horario_retorno_previsto);
     if (viagemExistente.local_saida) setLocalSaida(viagemExistente.local_saida);
     if (viagemExistente.municipio_destino) setMunicipioDestino(viagemExistente.municipio_destino);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [veiculoId]);
+  }, [viagemExistente?.motorista_id, viagemExistente?.local_saida, viagemExistente?.municipio_destino]);
 
   // Proximidade por CEP/unidade/bairro/município para a data
   useEffect(() => {
@@ -322,24 +337,30 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
   }, [motoristas, buscaMot, motoristaId]);
 
   const ocupacao = useMemo(() => {
-    if (!veiculo) return null;
-    const lista = todos.filter((a) => a.veiculo_id === veiculo.id && a.data_viagem === row.data_viagem && a.id !== row.id);
+    if (!veiculo || !horarioSaida || !horarioRetorno) return null;
+    // Ocupação calculada POR VIAGEM (mesmo período saída/retorno), não pelo dia inteiro.
+    const lista = todos.filter((a) =>
+      a.veiculo_id === veiculo.id &&
+      a.data_viagem === row.data_viagem &&
+      a.id !== row.id &&
+      (a.horario_saida ?? "").slice(0, 5) === horarioSaida &&
+      (a.horario_retorno_previsto ?? "").slice(0, 5) === horarioRetorno,
+    );
     return calcularOcupacao(veiculo, lista);
-  }, [veiculo, todos, row.data_viagem, row.id]);
+  }, [veiculo, todos, row.data_viagem, row.id, horarioSaida, horarioRetorno]);
 
   const lugaresNecessarios = lugaresDeAgendamento(row);
   const excede = !!ocupacao && (ocupacao.ocupados + lugaresNecessarios) > ocupacao.capacidade;
 
-  // Conflito: tentando salvar com dados diferentes da viagem existente
+  // Divergências apenas quando o período coincide (mesma viagem existente)
   const divergencias = useMemo(() => {
     if (!viagemExistente) return [] as string[];
     const d: string[] = [];
     if (viagemExistente.motorista_id && motoristaId && viagemExistente.motorista_id !== motoristaId) d.push("motorista");
-    if (viagemExistente.horario_saida && horarioSaida && viagemExistente.horario_saida !== horarioSaida) d.push("horário de saída");
-    if (viagemExistente.horario_retorno_previsto && horarioRetorno && viagemExistente.horario_retorno_previsto !== horarioRetorno) d.push("horário de retorno");
     if (viagemExistente.municipio_destino && municipioDestino && viagemExistente.municipio_destino.trim().toLowerCase() !== municipioDestino.trim().toLowerCase()) d.push("município");
     return d;
-  }, [viagemExistente, motoristaId, horarioSaida, horarioRetorno, municipioDestino]);
+  }, [viagemExistente, motoristaId, municipioDestino]);
+
 
   async function save() {
     if (veiculoId && excede) {
