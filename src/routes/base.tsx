@@ -6,14 +6,14 @@ import {
   atualizarAgendamento, cancelarAgendamento, listarAgendamentos,
   STATUS_LIST, type Agendamento, type StatusAgendamento, getAcompanhantes,
 } from "@/lib/agendamentos";
-import { listarVeiculos, calcularOcupacao, lugaresDeAgendamento } from "@/lib/veiculos";
+import { listarVeiculos, calcularOcupacao, lugaresDeAgendamento, detectarConflitoHorario } from "@/lib/veiculos";
 import { listarMotoristas } from "@/lib/motoristas";
 import { exportarExcel, gerarRelatorioPDF } from "@/lib/exporters";
 import { PageHeader } from "@/components/AppShell";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Download, Pencil, X, Save, Printer, Truck, FileDown, CalendarPlus, AlertTriangle, Info, Lock } from "lucide-react";
 import { UnidadeCombobox, MunicipioCombobox } from "@/components/UnidadeCombobox";
-import { viagemDoVeiculoNaData, type ViagemExistente } from "@/lib/viagens";
+import { viagemDoVeiculoNoPeriodo, viagensDoVeiculoNaData, type ViagemExistente } from "@/lib/viagens";
 import { detectarProximidade, MOTIVO_LABEL, type AgendamentoProximo } from "@/lib/proximidade";
 import { useAuth } from "@/lib/auth";
 
@@ -280,24 +280,39 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
   const veiculo = veiculos.find((v) => v.id === veiculoId) ?? null;
   const motorista = motoristas.find((m) => m.id === motoristaId) ?? null;
 
-  // Viagem já existente para este veículo + data
+  // Viagem já existente para este veículo + data no MESMO PERÍODO exato (saída/retorno)
   const viagemExistente: ViagemExistente | null = useMemo(
-    () => (veiculoId ? viagemDoVeiculoNaData(todos, veiculoId, row.data_viagem, row.id) : null),
+    () => (veiculoId && horarioSaida && horarioRetorno
+      ? viagemDoVeiculoNoPeriodo(todos, veiculoId, row.data_viagem, horarioSaida, horarioRetorno, row.id)
+      : null),
+    [veiculoId, todos, row.data_viagem, row.id, horarioSaida, horarioRetorno],
+  );
+
+  // Outras viagens (períodos diferentes) do mesmo veículo no dia — informativo
+  const outrasViagens = useMemo(
+    () => (veiculoId ? viagensDoVeiculoNaData(todos, veiculoId, row.data_viagem, row.id) : []),
     [veiculoId, todos, row.data_viagem, row.id],
   );
+
+  // Conflito de horário (sobreposição) com OUTRA viagem do mesmo veículo
+  const conflitoHorario = useMemo(
+    () => (veiculoId && horarioSaida && horarioRetorno
+      ? detectarConflitoHorario(veiculoId, row.data_viagem, horarioSaida, horarioRetorno, row.id, todos)
+      : null),
+    [veiculoId, row.data_viagem, horarioSaida, horarioRetorno, row.id, todos],
+  );
+
   const bloqueado = !!viagemExistente && !destravar;
 
-  // Ao escolher veículo com viagem existente, reaproveitar campos automaticamente.
+  // Ao escolher um veículo cujo período coincide com viagem existente, reaproveitar campos.
   useEffect(() => {
     if (!viagemExistente) return;
     setDestravar(false);
     if (viagemExistente.motorista_id) setMotoristaId(viagemExistente.motorista_id);
-    if (viagemExistente.horario_saida) setHorarioSaida(viagemExistente.horario_saida);
-    if (viagemExistente.horario_retorno_previsto) setHorarioRetorno(viagemExistente.horario_retorno_previsto);
     if (viagemExistente.local_saida) setLocalSaida(viagemExistente.local_saida);
     if (viagemExistente.municipio_destino) setMunicipioDestino(viagemExistente.municipio_destino);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [veiculoId]);
+  }, [viagemExistente?.motorista_id, viagemExistente?.local_saida, viagemExistente?.municipio_destino]);
 
   // Proximidade por CEP/unidade/bairro/município para a data
   useEffect(() => {
@@ -322,29 +337,51 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
   }, [motoristas, buscaMot, motoristaId]);
 
   const ocupacao = useMemo(() => {
-    if (!veiculo) return null;
-    const lista = todos.filter((a) => a.veiculo_id === veiculo.id && a.data_viagem === row.data_viagem && a.id !== row.id);
+    if (!veiculo || !horarioSaida || !horarioRetorno) return null;
+    // Ocupação calculada POR VIAGEM (mesmo período saída/retorno), não pelo dia inteiro.
+    const lista = todos.filter((a) =>
+      a.veiculo_id === veiculo.id &&
+      a.data_viagem === row.data_viagem &&
+      a.id !== row.id &&
+      (a.horario_saida ?? "").slice(0, 5) === horarioSaida &&
+      (a.horario_retorno_previsto ?? "").slice(0, 5) === horarioRetorno,
+    );
     return calcularOcupacao(veiculo, lista);
-  }, [veiculo, todos, row.data_viagem, row.id]);
+  }, [veiculo, todos, row.data_viagem, row.id, horarioSaida, horarioRetorno]);
 
   const lugaresNecessarios = lugaresDeAgendamento(row);
   const excede = !!ocupacao && (ocupacao.ocupados + lugaresNecessarios) > ocupacao.capacidade;
 
-  // Conflito: tentando salvar com dados diferentes da viagem existente
+  // Divergências apenas quando o período coincide (mesma viagem existente)
   const divergencias = useMemo(() => {
     if (!viagemExistente) return [] as string[];
     const d: string[] = [];
     if (viagemExistente.motorista_id && motoristaId && viagemExistente.motorista_id !== motoristaId) d.push("motorista");
-    if (viagemExistente.horario_saida && horarioSaida && viagemExistente.horario_saida !== horarioSaida) d.push("horário de saída");
-    if (viagemExistente.horario_retorno_previsto && horarioRetorno && viagemExistente.horario_retorno_previsto !== horarioRetorno) d.push("horário de retorno");
     if (viagemExistente.municipio_destino && municipioDestino && viagemExistente.municipio_destino.trim().toLowerCase() !== municipioDestino.trim().toLowerCase()) d.push("município");
     return d;
-  }, [viagemExistente, motoristaId, horarioSaida, horarioRetorno, municipioDestino]);
+  }, [viagemExistente, motoristaId, municipioDestino]);
+
 
   async function save() {
     if (veiculoId && excede) {
       toast.error("VEÍCULO LOTADO — selecione outro veículo.");
       return;
+    }
+    // BLOQUEIO DE SOBREPOSIÇÃO: mesmo veículo + mesma data + horários que se sobrepõem
+    // a OUTRA viagem (período diferente). Apenas admin/logística podem sobrescrever.
+    if (conflitoHorario) {
+      const cs = conflitoHorario.horario_saida?.slice(0, 5) ?? "?";
+      const cr = conflitoHorario.horario_retorno_previsto?.slice(0, 5) ?? "?";
+      if (!podeForcar) {
+        toast.error(
+          `Este veículo já possui viagem cadastrada neste período (${cs}–${cr}). ` +
+          `Escolha outro horário, outro veículo ou ajuste a viagem existente.`,
+        );
+        return;
+      }
+      if (!window.confirm(
+        `Sobreposição detectada com viagem ${cs}–${cr}. Deseja continuar mesmo assim?`,
+      )) return;
     }
     if (viagemExistente && divergencias.length > 0) {
       if (!podeForcar) {
@@ -362,6 +399,7 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
       const carimbo = `[OVERRIDE LOGÍSTICA] ${new Date().toLocaleString("pt-BR")}: ${justificativa.trim()}`;
       setObs((o) => (o ? `${o}\n${carimbo}` : carimbo));
     }
+
 
     setSaving(true);
     try {
@@ -420,6 +458,35 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
             )}
           </div>
         )}
+
+        {conflitoHorario && (
+          <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-xs flex items-start gap-2">
+            <AlertTriangle className="h-4 w-4 text-destructive shrink-0 mt-0.5" />
+            <span>
+              <strong>Sobreposição de horário neste veículo.</strong> Já existe viagem cadastrada de{" "}
+              <strong>{conflitoHorario.horario_saida?.slice(0, 5)}</strong> às{" "}
+              <strong>{conflitoHorario.horario_retorno_previsto?.slice(0, 5)}</strong>{" "}
+              em {formatBR(row.data_viagem)}. Escolha outro horário, outro veículo ou ajuste a viagem existente.
+            </span>
+          </div>
+        )}
+
+        {outrasViagens.length > 0 && !viagemExistente && (
+          <div className="rounded-lg border bg-muted/30 p-3 text-xs space-y-1">
+            <p className="font-semibold flex items-center gap-1.5"><Info className="h-3.5 w-3.5" /> Outras viagens deste veículo em {formatBR(row.data_viagem)}:</p>
+            <ul className="list-disc pl-5">
+              {outrasViagens.map((v, i) => (
+                <li key={i}>
+                  <strong>{v.horario_saida}</strong>–<strong>{v.horario_retorno_previsto}</strong>{" "}
+                  · {v.pacientes.length} paciente(s)
+                </li>
+              ))}
+            </ul>
+            <p className="text-muted-foreground">Você pode criar uma nova viagem em horário diferente sem sobreposição.</p>
+          </div>
+        )}
+
+
 
         {proximos.length > 0 && (
           <div className="rounded-lg border border-warning/40 bg-warning/5 p-3 text-xs">

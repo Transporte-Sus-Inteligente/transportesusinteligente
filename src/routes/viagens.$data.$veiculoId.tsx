@@ -12,6 +12,7 @@ export const Route = createFileRoute("/viagens/$data/$veiculoId")({
   validateSearch: (s: Record<string, unknown>) => ({
     motorista: typeof s.motorista === "string" ? s.motorista : "",
     saida: typeof s.saida === "string" ? s.saida : "",
+    retorno: typeof s.retorno === "string" ? s.retorno : "",
   }),
   head: () => ({
     meta: [{ title: "Relatório da Viagem — Transporte de Pacientes" }],
@@ -22,7 +23,7 @@ export const Route = createFileRoute("/viagens/$data/$veiculoId")({
 function ViagemDetalhe() {
   const { isAdmin, isLogistica } = useAuth();
   const { data, veiculoId } = Route.useParams();
-  const { motorista, saida } = Route.useSearch();
+  const { motorista, saida, retorno } = Route.useSearch();
   const nav = useNavigate();
 
   const { data: rows = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
@@ -34,9 +35,10 @@ function ViagemDetalhe() {
     return viagens.find((v) =>
       v.veiculo_id === veiculoId &&
       (v.motorista_ref ?? "") === (motorista ?? "") &&
-      v.horario_saida.slice(0, 5) === saida.slice(0, 5),
+      v.horario_saida.slice(0, 5) === saida.slice(0, 5) &&
+      (!retorno || v.horario_retorno_previsto.slice(0, 5) === retorno.slice(0, 5)),
     ) ?? null;
-  }, [rows, veiculos, data, veiculoId, motorista, saida]);
+  }, [rows, veiculos, data, veiculoId, motorista, saida, retorno]);
 
   if (!(isAdmin || isLogistica)) {
     return <div className="p-10 text-sm text-muted-foreground">Acesso restrito à Logística/Administrador.</div>;
