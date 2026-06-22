@@ -9,7 +9,7 @@ import {
   importarPlanilhaUnidades, listarImportacoes, gerarModeloPlanilhaUnidades,
   formatarCEP, type Unidade, type UnidadeInsert, type RelatorioImportacaoUnidades,
 } from "@/lib/unidades";
-import { Upload, FileDown, Plus, Search, Trash2, Pencil, Hospital } from "lucide-react";
+import { Upload, FileDown, Plus, Search, Trash2, Pencil, Hospital, Lock } from "lucide-react";
 
 export const Route = createFileRoute("/unidades")({
   head: () => ({
