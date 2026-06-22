@@ -211,6 +211,33 @@ function NovoAgendamento() {
     <>
       <PageHeader title="Novo Agendamento" description="Busque um paciente cadastrado e adicione uma ou mais datas." />
       <form onSubmit={onSubmit} className="p-8 space-y-6 max-w-5xl">
+        {temContextoViagem && (
+          <div className="rounded-xl border border-info/40 bg-info/5 p-4 text-sm flex items-start gap-3">
+            <Truck className="h-5 w-5 text-info shrink-0 mt-0.5" />
+            <div className="flex-1 space-y-1">
+              <p className="font-semibold">Anexando paciente a viagem existente</p>
+              <p className="text-xs text-muted-foreground">
+                {formatarDataInline(search.viagem_data!)} ·{" "}
+                <strong>{veiculoCtx?.nome ?? "Veículo"}</strong> {veiculoCtx?.placa ? <span className="font-mono">({veiculoCtx.placa})</span> : null} ·{" "}
+                Motorista <strong>{motoristaCtx?.nome ?? "—"}</strong> ·{" "}
+                Saída <strong>{search.viagem_saida}</strong> → Retorno <strong>{search.viagem_retorno}</strong> ·{" "}
+                Destino <strong>{search.viagem_unidade}</strong> ({search.viagem_municipio})
+              </p>
+              {ocupViagem && (
+                <p className={`text-xs font-mono ${ocupViagem.lotado ? "text-destructive" : ocupViagem.restantes <= 3 ? "text-warning" : "text-success"}`}>
+                  Vagas: {ocupViagem.ocupados}/{ocupViagem.capacidade} ocupadas · {ocupViagem.restantes} restantes
+                  {paciente && (() => {
+                    const necessarios = 1 + (linhas[0]?.acompanhantes ?? 0);
+                    const cabe = ocupViagem.ocupados + necessarios <= ocupViagem.capacidade;
+                    return <> · este paciente ocupa {necessarios} {cabe ? "✓" : "✗ não cabe"}</>;
+                  })()}
+                </p>
+              )}
+              <Link to="/viagens" className="text-xs text-primary underline">Cancelar e voltar a Viagens</Link>
+            </div>
+          </div>
+        )}
+
         {!paciente ? (
           <Section title="1. Buscar paciente">
             <div className="md:col-span-2">
