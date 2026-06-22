@@ -1,14 +1,16 @@
 import { getAcompanhantes, type Agendamento } from "@/lib/agendamentos";
-import type { Veiculo } from "@/lib/veiculos";
+import { detectarConflitoHorario, type Veiculo } from "@/lib/veiculos";
 
-/** Chave da viagem: data + veiculo + motorista (id ou nome legado) + horário de saída.
- *  Evita misturar viagens diferentes do mesmo veículo no mesmo dia. */
+/** Chave da viagem: data + veiculo + motorista (id ou nome legado) + horário de saída + horário de retorno.
+ *  O mesmo veículo pode ter MAIS DE UMA viagem no mesmo dia, desde que os horários (saída/retorno)
+ *  não se sobreponham. */
 export type ViagemKey = {
   data_viagem: string;
   veiculo_id: string;
   motorista_ref: string; // motorista_id ou "nome:<texto>" para registros antigos sem id
   motorista_nome: string;
   horario_saida: string;
+  horario_retorno_previsto: string;
 };
 
 export type Viagem = ViagemKey & {
@@ -32,23 +34,42 @@ function motoristaRef(a: Pick<Agendamento, "motorista_id" | "motorista_nome">): 
   return nome ? `nome:${nome}` : "";
 }
 
-export function viagemKey(a: Pick<Agendamento, "data_viagem" | "veiculo_id" | "motorista_id" | "motorista_nome" | "horario_saida">): string | null {
+function hhmm(t: string | null | undefined): string {
+  return (t ?? "").slice(0, 5);
+}
+
+export function viagemKey(
+  a: Pick<Agendamento, "data_viagem" | "veiculo_id" | "motorista_id" | "motorista_nome" | "horario_saida" | "horario_retorno_previsto">,
+): string | null {
   if (!a.veiculo_id || !a.horario_saida) return null;
   return [
     a.data_viagem,
     a.veiculo_id,
     motoristaRef(a),
-    a.horario_saida.slice(0, 5),
+    hhmm(a.horario_saida),
+    hhmm(a.horario_retorno_previsto),
   ].join(SEP);
 }
 
-export function parseViagemId(id: string): { data_viagem: string; veiculo_id: string; motorista_ref: string; horario_saida: string } | null {
-  const [data, veiculo_id, motorista_ref, horario_saida] = id.split(SEP);
+export function parseViagemId(id: string): {
+  data_viagem: string;
+  veiculo_id: string;
+  motorista_ref: string;
+  horario_saida: string;
+  horario_retorno_previsto: string;
+} | null {
+  const [data, veiculo_id, motorista_ref, horario_saida, horario_retorno_previsto] = id.split(SEP);
   if (!data || !veiculo_id || !horario_saida) return null;
-  return { data_viagem: data, veiculo_id, motorista_ref: motorista_ref ?? "", horario_saida };
+  return {
+    data_viagem: data,
+    veiculo_id,
+    motorista_ref: motorista_ref ?? "",
+    horario_saida,
+    horario_retorno_previsto: horario_retorno_previsto ?? "",
+  };
 }
 
-/** Agrupa agendamentos em viagens distintas pela chave composta. */
+/** Agrupa agendamentos em viagens distintas pela chave composta (saída + retorno). */
 export function agruparViagens(rows: Agendamento[], veiculos: Veiculo[]): Viagem[] {
   const vmap = new Map(veiculos.map((v) => [v.id, v]));
   const mapa = new Map<string, Agendamento[]>();
@@ -96,9 +117,9 @@ export function agruparViagens(rows: Agendamento[], veiculos: Veiculo[]): Viagem
   return viagens;
 }
 
-/** Dados consolidados da viagem do veículo numa data (motorista, horários, destino).
- *  Considera o conjunto de agendamentos ATIVOS daquele veículo no dia e elege o valor
- *  mais frequente para cada campo, ignorando vazios. Retorna `null` se não houver viagem. */
+/** Resumo de uma viagem existente (mesmo veículo + data + período exato saída/retorno),
+ *  usado pelo dialog de logística para reaproveitar dados quando o usuário escolhe
+ *  veículo/horários que coincidem com uma viagem já cadastrada. */
 export type ViagemExistente = {
   motorista_id: string | null;
   motorista_nome: string | null;
@@ -126,30 +147,72 @@ function maisFrequente<T>(values: (T | null | undefined)[]): T | null {
   return best?.v ?? null;
 }
 
-export function viagemDoVeiculoNaData(
+/** Lista TODAS as viagens (períodos distintos) de um veículo numa data, sem o agendamento `ignorarId`. */
+export function viagensDoVeiculoNaData(
   rows: Agendamento[],
   veiculoId: string,
   data: string,
   ignorarId?: string | null,
-): ViagemExistente | null {
+): { horario_saida: string; horario_retorno_previsto: string; pacientes: Agendamento[] }[] {
   const lista = rows.filter(
-    (r) => r.veiculo_id === veiculoId && r.data_viagem === data && r.status !== "Cancelado" && r.id !== ignorarId,
+    (r) =>
+      r.veiculo_id === veiculoId &&
+      r.data_viagem === data &&
+      r.status !== "Cancelado" &&
+      r.id !== ignorarId &&
+      r.horario_saida &&
+      r.horario_retorno_previsto,
+  );
+  const buckets = new Map<string, Agendamento[]>();
+  for (const a of lista) {
+    const k = `${hhmm(a.horario_saida)}|${hhmm(a.horario_retorno_previsto)}`;
+    if (!buckets.has(k)) buckets.set(k, []);
+    buckets.get(k)!.push(a);
+  }
+  return [...buckets.entries()].map(([k, pacientes]) => {
+    const [s, r] = k.split("|");
+    return { horario_saida: s, horario_retorno_previsto: r, pacientes };
+  });
+}
+
+/** Retorna a viagem existente do veículo no MESMO PERÍODO (saída + retorno) exatos,
+ *  para reaproveitar dados no dialog de logística. */
+export function viagemDoVeiculoNoPeriodo(
+  rows: Agendamento[],
+  veiculoId: string,
+  data: string,
+  saida: string,
+  retorno: string,
+  ignorarId?: string | null,
+): ViagemExistente | null {
+  const s = hhmm(saida);
+  const r = hhmm(retorno);
+  if (!s || !r) return null;
+  const lista = rows.filter(
+    (a) =>
+      a.veiculo_id === veiculoId &&
+      a.data_viagem === data &&
+      a.status !== "Cancelado" &&
+      a.id !== ignorarId &&
+      hhmm(a.horario_saida) === s &&
+      hhmm(a.horario_retorno_previsto) === r,
   );
   if (lista.length === 0) return null;
   const motoristasIds = new Set(lista.map((a) => a.motorista_id ?? "").filter(Boolean));
-  const horariosSaida = new Set(lista.map((a) => (a.horario_saida ?? "").slice(0, 5)).filter(Boolean));
   const municipios = new Set(lista.map((a) => (a.municipio_destino ?? "").trim().toLowerCase()).filter(Boolean));
-  const conflito = motoristasIds.size > 1 || horariosSaida.size > 1 || municipios.size > 1;
   return {
     motorista_id: maisFrequente(lista.map((a) => a.motorista_id)),
     motorista_nome: maisFrequente(lista.map((a) => a.motorista_nome)),
     motorista_telefone: maisFrequente(lista.map((a) => a.motorista_telefone)),
-    horario_saida: maisFrequente(lista.map((a) => a.horario_saida?.slice(0, 5) ?? null)),
-    horario_retorno_previsto: maisFrequente(lista.map((a) => a.horario_retorno_previsto?.slice(0, 5) ?? null)),
+    horario_saida: s,
+    horario_retorno_previsto: r,
     local_saida: maisFrequente(lista.map((a) => a.local_saida)),
     municipio_destino: maisFrequente(lista.map((a) => a.municipio_destino)),
     unidade_destino: maisFrequente(lista.map((a) => a.unidade_destino)),
     total_pacientes: lista.length,
-    conflito,
+    conflito: motoristasIds.size > 1 || municipios.size > 1,
   };
 }
+
+/** Re-exporta o detector de sobreposição para conveniência. */
+export { detectarConflitoHorario };
