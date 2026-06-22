@@ -489,3 +489,38 @@ function Section({ title, children }: { title: string; children: React.ReactNode
     </fieldset>
   );
 }
+
+function ProximidadeAlerta({ data, unidade, municipio, cep, bairro }: {
+  data: string; unidade: string; municipio: string; cep: string | null; bairro: string | null;
+}) {
+  const ativo = !!data && (!!unidade.trim() || !!municipio.trim() || !!(cep ?? "").trim());
+  const { data: proximos = [] } = useQuery({
+    queryKey: ["proximidade-novo", data, unidade, municipio, cep, bairro],
+    queryFn: () => detectarProximidade({
+      data_viagem: data,
+      unidade_destino: unidade || null,
+      municipio_destino: municipio || null,
+      bairro_destino: bairro,
+      cep_destino: cep,
+    }),
+    enabled: ativo,
+  });
+  if (!ativo || proximos.length === 0) return null;
+  const top = proximos.slice(0, 4);
+  return (
+    <div className="mt-1 rounded-md border border-info/40 bg-info/5 p-2 text-xs">
+      <div className="flex items-center gap-1 font-medium text-info">
+        <MapPin className="h-3.5 w-3.5" /> Existem pacientes ou destinos próximos nesta data.
+      </div>
+      <ul className="mt-1 space-y-0.5 text-muted-foreground">
+        {top.map((p) => (
+          <li key={p.agendamento.id}>
+            • {p.agendamento.nome_paciente} · {p.agendamento.unidade_destino} ({p.agendamento.municipio_destino}) — {p.motivo.replace("_", " ").toLowerCase()}
+          </li>
+        ))}
+        {proximos.length > top.length && <li>… e mais {proximos.length - top.length}.</li>}
+      </ul>
+    </div>
+  );
+}
+
