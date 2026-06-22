@@ -12,6 +12,7 @@ export const Route = createFileRoute("/viagens/$data/$veiculoId")({
   validateSearch: (s: Record<string, unknown>) => ({
     motorista: typeof s.motorista === "string" ? s.motorista : "",
     saida: typeof s.saida === "string" ? s.saida : "",
+    retorno: typeof s.retorno === "string" ? s.retorno : "",
   }),
   head: () => ({
     meta: [{ title: "Relatório da Viagem — Transporte de Pacientes" }],
