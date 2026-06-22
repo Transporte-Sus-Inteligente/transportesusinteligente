@@ -1,19 +1,22 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { listarAgendamentos } from "@/lib/agendamentos";
-import { listarVeiculos } from "@/lib/veiculos";
-import { agruparViagens, type Viagem } from "@/lib/viagens";
+import { listarVeiculos, detectarConflitoHorario, lugaresDeAgendamento } from "@/lib/veiculos";
+import { listarMotoristas } from "@/lib/motoristas";
+import { agruparViagens, ocupacaoDaViagem, type Viagem } from "@/lib/viagens";
 import { PageHeader } from "@/components/AppShell";
-import { Truck, FileText } from "lucide-react";
+import { Truck, FileText, Plus, UserPlus, X, Save, AlertTriangle, Users } from "lucide-react";
 import { formatarDataBR } from "@/lib/exporters";
 import { useAuth } from "@/lib/auth";
+import { MunicipioCombobox, UnidadeCombobox } from "@/components/UnidadeCombobox";
 
 export const Route = createFileRoute("/viagens/")({
   head: () => ({
     meta: [
       { title: "Viagens — Transporte de Pacientes" },
-      { name: "description", content: "Relatório por viagem: agrupa pacientes por veículo, motorista e horário de saída." },
+      { name: "description", content: "Gestão operacional de viagens: criar viagem, anexar pacientes e acompanhar vagas." },
     ],
   }),
   component: ViagensPage,
@@ -31,6 +34,7 @@ function ViagensPage() {
   const [filtroMotorista, setFiltroMotorista] = useState("");
   const [filtroUnidade, setFiltroUnidade] = useState("");
   const [filtroPaciente, setFiltroPaciente] = useState("");
+  const [criando, setCriando] = useState(false);
 
   const { data: rows = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
   const { data: veiculos = [] } = useQuery({ queryKey: ["veiculos"], queryFn: listarVeiculos });
@@ -51,10 +55,18 @@ function ViagensPage() {
   return (
     <>
       <PageHeader
-        title="Relatórios por Viagem"
-        description="Cada viagem é uma combinação única de data + veículo + motorista + horário de saída."
+        title="Viagens"
+        description="Cada viagem = data + veículo + motorista + saída + retorno. Crie a viagem e depois anexe pacientes."
         actions={
-          <input type="date" value={data} onChange={(e) => setData(e.target.value)} className="h-9 px-3 border rounded text-sm" />
+          <div className="flex items-center gap-2">
+            <input type="date" value={data} onChange={(e) => setData(e.target.value)} className="h-9 px-3 border rounded text-sm" />
+            <button
+              onClick={() => setCriando(true)}
+              className="inline-flex items-center gap-2 h-9 px-3 rounded bg-primary text-primary-foreground text-sm font-semibold"
+            >
+              <Plus className="h-4 w-4" /> Criar nova viagem
+            </button>
+          </div>
         }
       />
       <div className="p-8 space-y-4">
@@ -67,7 +79,7 @@ function ViagensPage() {
 
         {filtradas.length === 0 && (
           <div className="rounded-xl border bg-card p-10 text-center text-sm text-muted-foreground">
-            Nenhuma viagem com veículo, motorista e horário de saída definidos em {formatarDataBR(data)}.
+            Nenhuma viagem cadastrada em {formatarDataBR(data)}. Use <strong>Criar nova viagem</strong> para começar.
           </div>
         )}
 
@@ -77,30 +89,213 @@ function ViagensPage() {
 
         <style>{`.filter { height:2.25rem; padding:0 0.625rem; border:1px solid var(--color-border); border-radius:0.375rem; font-size:0.8125rem; background:var(--color-background); outline:none; }`}</style>
       </div>
+
+      {criando && <CriarViagemDialog dataInicial={data} onClose={() => setCriando(false)} />}
     </>
   );
 }
 
 function ViagemCard({ v }: { v: Viagem }) {
+  const ocup = v.veiculo
+    ? { capacidade: v.veiculo.capacidade, ocupados: v.pacientes.reduce((s, p) => s + lugaresDeAgendamento(p), 0) }
+    : null;
+  const restantes = ocup ? Math.max(0, ocup.capacidade - ocup.ocupados) : null;
+  const lotado = ocup ? ocup.ocupados >= ocup.capacidade : false;
+
+  const anexarSearch = {
+    viagem_data: v.data_viagem,
+    viagem_veiculo: v.veiculo_id,
+    viagem_motorista: v.motorista_ref?.startsWith("id:") ? v.motorista_ref.slice(3) : "",
+    viagem_saida: v.horario_saida.slice(0, 5),
+    viagem_retorno: v.horario_retorno_previsto.slice(0, 5),
+    viagem_municipio: v.municipio_destino_principal,
+    viagem_unidade: v.unidade_destino_principal,
+  };
+
   return (
     <div className="rounded-xl border bg-card overflow-hidden">
-      <div className="px-5 py-3 border-b bg-muted/30 flex items-center justify-between gap-3">
+      <div className="px-5 py-3 border-b bg-muted/30 flex items-center justify-between gap-3 flex-wrap">
         <div>
-          <h3 className="font-semibold flex items-center gap-2"><Truck className="h-4 w-4 text-primary" /> {v.veiculo_nome} · <span className="font-mono">{v.veiculo_placa}</span></h3>
+          <h3 className="font-semibold flex items-center gap-2">
+            <Truck className="h-4 w-4 text-primary" /> {v.veiculo_nome} · <span className="font-mono">{v.veiculo_placa}</span>
+          </h3>
           <p className="text-xs text-muted-foreground">
-            Saída <strong>{v.horario_saida.slice(0, 5)}</strong> · Motorista <strong>{v.motorista_nome || "—"}</strong> · Destino: {v.unidade_destino_principal} ({v.municipio_destino_principal})
+            Saída <strong>{v.horario_saida.slice(0, 5)}</strong> · Retorno <strong>{v.horario_retorno_previsto.slice(0, 5) || "—"}</strong> ·
+            {" "}Motorista <strong>{v.motorista_nome || "—"}</strong> ·
+            {" "}Destino: {v.unidade_destino_principal} ({v.municipio_destino_principal})
           </p>
-          <p className="text-xs text-muted-foreground">{v.total_pacientes} paciente(s) · {v.total_acompanhantes_solicitados} acompanhante(s) solicitado(s)</p>
+          <p className="text-xs text-muted-foreground flex items-center gap-2">
+            <Users className="h-3 w-3" /> {v.total_pacientes} paciente(s) · {v.total_acompanhantes_solicitados} acompanhante(s)
+            {ocup && (
+              <span className={`font-mono ${lotado ? "text-destructive" : restantes! <= 3 ? "text-warning" : "text-success"}`}>
+                · {ocup.ocupados}/{ocup.capacidade} vagas ({restantes} restantes)
+              </span>
+            )}
+          </p>
         </div>
-        <Link
-          to="/viagens/$data/$veiculoId"
-          params={{ data: v.data_viagem, veiculoId: v.veiculo_id }}
-          search={{ motorista: v.motorista_ref ?? "", saida: v.horario_saida, retorno: v.horario_retorno_previsto }}
-          className="inline-flex items-center gap-1.5 h-9 px-3 rounded bg-primary text-primary-foreground text-xs"
-        >
-          <FileText className="h-3.5 w-3.5" /> Gerar relatório da viagem
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link
+            to="/novo"
+            search={anexarSearch}
+            className={`inline-flex items-center gap-1.5 h-9 px-3 rounded text-xs font-semibold ${lotado ? "bg-muted text-muted-foreground pointer-events-none" : "bg-primary text-primary-foreground"}`}
+            title={lotado ? "Viagem lotada" : "Anexar paciente a esta viagem"}
+          >
+            <UserPlus className="h-3.5 w-3.5" /> Adicionar paciente
+          </Link>
+          <Link
+            to="/viagens/$data/$veiculoId"
+            params={{ data: v.data_viagem, veiculoId: v.veiculo_id }}
+            search={{ motorista: v.motorista_ref ?? "", saida: v.horario_saida, retorno: v.horario_retorno_previsto }}
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded border text-xs"
+          >
+            <FileText className="h-3.5 w-3.5" /> Relatório
+          </Link>
+        </div>
       </div>
     </div>
+  );
+}
+
+function CriarViagemDialog({ dataInicial, onClose }: { dataInicial: string; onClose: () => void }) {
+  const nav = useNavigate();
+  const { data: veiculos = [] } = useQuery({ queryKey: ["veiculos"], queryFn: listarVeiculos });
+  const { data: motoristas = [] } = useQuery({ queryKey: ["motoristas"], queryFn: listarMotoristas });
+  const { data: agendamentos = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
+
+  const [data, setData] = useState(dataInicial);
+  const [veiculoId, setVeiculoId] = useState("");
+  const [motoristaId, setMotoristaId] = useState("");
+  const [saida, setSaida] = useState("06:00");
+  const [retorno, setRetorno] = useState("18:00");
+  const [municipio, setMunicipio] = useState("");
+  const [unidade, setUnidade] = useState("");
+  const [localSaida, setLocalSaida] = useState("");
+  const [obs, setObs] = useState("");
+
+  const conflito = useMemo(
+    () => (veiculoId && saida && retorno ? detectarConflitoHorario(veiculoId, data, saida, retorno, null, agendamentos) : null),
+    [veiculoId, data, saida, retorno, agendamentos],
+  );
+
+  function avancar() {
+    if (!data || !veiculoId || !motoristaId || !saida || !retorno || !municipio || !unidade) {
+      toast.error("Preencha data, veículo, motorista, horários e destino.");
+      return;
+    }
+    if (saida >= retorno) {
+      toast.error("Horário de retorno deve ser maior que o de saída.");
+      return;
+    }
+    if (conflito) {
+      toast.error(
+        `Conflito: este veículo já tem viagem ${conflito.horario_saida?.slice(0, 5)}–${conflito.horario_retorno_previsto?.slice(0, 5)} nesta data.`,
+      );
+      return;
+    }
+    nav({
+      to: "/novo",
+      search: {
+        viagem_data: data,
+        viagem_veiculo: veiculoId,
+        viagem_motorista: motoristaId,
+        viagem_saida: saida,
+        viagem_retorno: retorno,
+        viagem_municipio: municipio,
+        viagem_unidade: unidade,
+        viagem_local_saida: localSaida,
+        viagem_obs: obs,
+      },
+    });
+  }
+
+  const veiculo = veiculos.find((v) => v.id === veiculoId);
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/40 grid place-items-center p-4" onClick={onClose}>
+      <div className="bg-card rounded-xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        <header className="px-6 py-4 border-b flex items-center justify-between">
+          <div>
+            <h2 className="font-semibold">Criar nova viagem</h2>
+            <p className="text-xs text-muted-foreground">Defina veículo, motorista, horários e destino. Depois você anexa o primeiro paciente.</p>
+          </div>
+          <button onClick={onClose} className="p-1 hover:bg-muted rounded"><X className="h-4 w-4" /></button>
+        </header>
+        <div className="p-6 space-y-3 text-sm">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <L label="Data"><input type="date" className="i" value={data} onChange={(e) => setData(e.target.value)} /></L>
+            <L label="Saída"><input type="time" className="i" value={saida} onChange={(e) => setSaida(e.target.value)} /></L>
+            <L label="Retorno previsto"><input type="time" className="i" value={retorno} onChange={(e) => setRetorno(e.target.value)} /></L>
+          </div>
+          <L label="Veículo">
+            <select className="i" value={veiculoId} onChange={(e) => setVeiculoId(e.target.value)}>
+              <option value="">— Selecione o veículo —</option>
+              {veiculos.filter((v) => v.ativo).map((v) => (
+                <option key={v.id} value={v.id}>{v.nome} · {v.placa} · {v.capacidade} lugares</option>
+              ))}
+            </select>
+            {veiculo && (
+              <p className="text-[11px] text-muted-foreground mt-1">
+                {veiculo.nome} · {veiculo.placa} · capacidade {veiculo.capacidade}
+              </p>
+            )}
+          </L>
+          <L label="Motorista">
+            <select className="i" value={motoristaId} onChange={(e) => setMotoristaId(e.target.value)}>
+              <option value="">— Selecione o motorista —</option>
+              {motoristas.filter((m) => m.ativo).map((m) => (
+                <option key={m.id} value={m.id}>{m.nome}{m.cpf ? ` · CPF ${m.cpf}` : ""}</option>
+              ))}
+            </select>
+          </L>
+          <L label="Município de destino">
+            <MunicipioCombobox value={municipio} onChange={setMunicipio} />
+          </L>
+          <L label="Unidade / endereço de destino">
+            <UnidadeCombobox
+              value={unidade}
+              municipio={municipio}
+              onChange={(nome, u) => { setUnidade(nome); if (u?.municipio) setMunicipio(u.municipio); }}
+            />
+          </L>
+          <L label="Local de saída do transporte">
+            <input className="i" value={localSaida} onChange={(e) => setLocalSaida(e.target.value)} placeholder="Ex.: Garagem da Secretaria de Saúde" />
+          </L>
+          <L label="Observação da viagem">
+            <textarea className="i min-h-16" value={obs} onChange={(e) => setObs(e.target.value)} />
+          </L>
+
+          {conflito && (
+            <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-xs flex items-start gap-2">
+              <AlertTriangle className="h-4 w-4 text-destructive shrink-0 mt-0.5" />
+              <span>
+                <strong>Sobreposição:</strong> este veículo já tem viagem{" "}
+                <strong>{conflito.horario_saida?.slice(0, 5)}–{conflito.horario_retorno_previsto?.slice(0, 5)}</strong>{" "}
+                em {formatarDataBR(data)}. Ajuste os horários ou escolha outro veículo.
+              </span>
+            </div>
+          )}
+        </div>
+        <footer className="px-6 py-4 border-t flex justify-end gap-2">
+          <button onClick={onClose} className="h-9 px-4 rounded-lg border text-sm">Cancelar</button>
+          <button onClick={avancar} disabled={!!conflito} className="h-9 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-50">
+            <Save className="h-4 w-4" /> Criar e adicionar paciente
+          </button>
+        </footer>
+        <style>{`
+          .i { width:100%; height:2.25rem; padding:0 0.625rem; border:1px solid var(--color-border); border-radius:0.375rem; font-size:0.875rem; background:var(--color-background); outline:none; }
+          textarea.i { padding:0.5rem 0.625rem; height:auto; }
+          .i:focus { border-color: var(--color-primary); }
+        `}</style>
+      </div>
+    </div>
+  );
+}
+
+function L({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="block">
+      <span className="block text-xs font-medium text-muted-foreground mb-1">{label}</span>
+      {children}
+    </label>
   );
 }

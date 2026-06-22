@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -10,13 +10,29 @@ import {
   buscarPacientes, obterPaciente, upsertPaciente, formatarCPF,
   type Paciente, type PacienteInsert,
 } from "@/lib/pacientes";
+import { listarVeiculos, lugaresDeAgendamento } from "@/lib/veiculos";
+import { listarMotoristas } from "@/lib/motoristas";
+import { ocupacaoDaViagem } from "@/lib/viagens";
 import { PageHeader } from "@/components/AppShell";
 import { useAuth } from "@/lib/auth";
-import { Save, Plus, Trash2, Search, UserPlus, Check, AlertTriangle } from "lucide-react";
+import { Save, Plus, Trash2, Search, UserPlus, Check, AlertTriangle, Truck } from "lucide-react";
 import { UnidadeCombobox, MunicipioCombobox } from "@/components/UnidadeCombobox";
 
+const optStr = (s: unknown) => (typeof s === "string" && s ? s : undefined);
+
 export const Route = createFileRoute("/novo")({
-  validateSearch: (s: Record<string, unknown>) => ({ paciente: typeof s.paciente === "string" ? s.paciente : undefined }),
+  validateSearch: (s: Record<string, unknown>) => ({
+    paciente: optStr(s.paciente),
+    viagem_data: optStr(s.viagem_data),
+    viagem_veiculo: optStr(s.viagem_veiculo),
+    viagem_motorista: optStr(s.viagem_motorista),
+    viagem_saida: optStr(s.viagem_saida),
+    viagem_retorno: optStr(s.viagem_retorno),
+    viagem_municipio: optStr(s.viagem_municipio),
+    viagem_unidade: optStr(s.viagem_unidade),
+    viagem_local_saida: optStr(s.viagem_local_saida),
+    viagem_obs: optStr(s.viagem_obs),
+  }),
   head: () => ({
     meta: [
       { title: "Novo Agendamento — Transporte de Pacientes" },
@@ -25,6 +41,7 @@ export const Route = createFileRoute("/novo")({
   }),
   component: NovoAgendamento,
 });
+
 
 type LinhaAgenda = {
   id: string;
@@ -56,8 +73,22 @@ function NovoAgendamento() {
   const nav = useNavigate();
   const search = Route.useSearch();
 
+  const temContextoViagem = !!(search.viagem_data && search.viagem_veiculo && search.viagem_saida && search.viagem_retorno);
+
   const [paciente, setPaciente] = useState<Paciente | null>(null);
-  const [linhas, setLinhas] = useState<LinhaAgenda[]>([novaLinha()]);
+  const [linhas, setLinhas] = useState<LinhaAgenda[]>(() => {
+    const base = novaLinha();
+    if (temContextoViagem) {
+      return [{
+        ...base,
+        data_viagem: search.viagem_data!,
+        horario_procedimento: search.viagem_saida!,
+        municipio_destino: search.viagem_municipio ?? "",
+        unidade_destino: search.viagem_unidade ?? "",
+      }];
+    }
+    return [base];
+  });
   const [saving, setSaving] = useState(false);
   const [novoPaciente, setNovoPaciente] = useState<PacienteInsert | null>(null);
 
@@ -68,6 +99,20 @@ function NovoAgendamento() {
   }, [search.paciente, paciente?.id]);
 
   const { data: todos = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
+  const { data: veiculos = [] } = useQuery({ queryKey: ["veiculos"], queryFn: listarVeiculos, enabled: temContextoViagem });
+  const { data: motoristas = [] } = useQuery({ queryKey: ["motoristas"], queryFn: listarMotoristas, enabled: temContextoViagem });
+
+  const veiculoCtx = temContextoViagem ? veiculos.find((v) => v.id === search.viagem_veiculo) ?? null : null;
+  const motoristaCtx = temContextoViagem ? motoristas.find((m) => m.id === search.viagem_motorista) ?? null : null;
+
+  const ocupViagem = useMemo(() => {
+    if (!temContextoViagem || !veiculoCtx) return null;
+    return ocupacaoDaViagem(
+      veiculoCtx, todos,
+      search.viagem_data!, search.viagem_veiculo!,
+      search.viagem_saida!, search.viagem_retorno!,
+    );
+  }, [temContextoViagem, veiculoCtx, todos, search.viagem_data, search.viagem_veiculo, search.viagem_saida, search.viagem_retorno]);
 
   // Conflito: mesmo paciente já agendado em alguma das datas
   const conflitosDatas = useMemo(() => {
@@ -97,11 +142,20 @@ function NovoAgendamento() {
         return;
       }
     }
+    if (temContextoViagem && ocupViagem) {
+      const necessarios = 1 + (linhas[0]?.acompanhantes ?? 0);
+      if (ocupViagem.ocupados + necessarios > ocupViagem.capacidade) {
+        toast.error(`Viagem lotada — restam ${ocupViagem.restantes} vaga(s), paciente ocupa ${necessarios}.`);
+        return;
+      }
+    }
     setSaving(true);
     try {
       const idade = calcularIdade(paciente.data_nascimento);
-      for (const l of linhas) {
+      for (let i = 0; i < linhas.length; i++) {
+        const l = linhas[i];
         const acompPlaceholders = Array.from({ length: l.acompanhantes }, () => ({ nome: "", cpf: "", telefone: "", vinculo: "", observacao: "" }));
+        const anexar = temContextoViagem && i === 0;
         const payload: AgendamentoInsert = {
           nome_paciente: paciente.nome,
           cpf: paciente.cpf,
@@ -126,13 +180,25 @@ function NovoAgendamento() {
           necessita_acompanhante: l.acompanhantes > 0,
           acompanhantes: acompPlaceholders as never,
           observacoes: l.observacoes || null,
-          status: podeVerAcompDetalhes ? "Agendado" : "Aguardando logistica",
+          status: anexar || podeVerAcompDetalhes ? "Agendado" : "Aguardando logistica",
           paciente_id: paciente.id,
+          ...(anexar ? {
+            veiculo_id: search.viagem_veiculo!,
+            veiculo: veiculoCtx?.nome ?? null,
+            veiculo_placa: veiculoCtx?.placa ?? null,
+            motorista_id: search.viagem_motorista || null,
+            motorista_nome: motoristaCtx?.nome ?? null,
+            motorista_telefone: motoristaCtx?.telefone ?? null,
+            horario_saida: search.viagem_saida!,
+            horario_retorno_previsto: search.viagem_retorno!,
+            local_saida: search.viagem_local_saida ?? null,
+            observacao_viagem: search.viagem_obs ?? null,
+          } : {}),
         } as AgendamentoInsert & { paciente_id: string };
         await criarAgendamento(payload);
       }
       toast.success(`${linhas.length} agendamento(s) salvo(s) para ${paciente.nome}.`);
-      nav({ to: "/agenda" });
+      nav({ to: temContextoViagem ? "/viagens" : "/agenda" });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao salvar");
     } finally {
@@ -140,10 +206,38 @@ function NovoAgendamento() {
     }
   }
 
+
   return (
     <>
       <PageHeader title="Novo Agendamento" description="Busque um paciente cadastrado e adicione uma ou mais datas." />
       <form onSubmit={onSubmit} className="p-8 space-y-6 max-w-5xl">
+        {temContextoViagem && (
+          <div className="rounded-xl border border-info/40 bg-info/5 p-4 text-sm flex items-start gap-3">
+            <Truck className="h-5 w-5 text-info shrink-0 mt-0.5" />
+            <div className="flex-1 space-y-1">
+              <p className="font-semibold">Anexando paciente a viagem existente</p>
+              <p className="text-xs text-muted-foreground">
+                {search.viagem_data!.split("-").reverse().join("/")} ·{" "}
+                <strong>{veiculoCtx?.nome ?? "Veículo"}</strong> {veiculoCtx?.placa ? <span className="font-mono">({veiculoCtx.placa})</span> : null} ·{" "}
+                Motorista <strong>{motoristaCtx?.nome ?? "—"}</strong> ·{" "}
+                Saída <strong>{search.viagem_saida}</strong> → Retorno <strong>{search.viagem_retorno}</strong> ·{" "}
+                Destino <strong>{search.viagem_unidade}</strong> ({search.viagem_municipio})
+              </p>
+              {ocupViagem && (
+                <p className={`text-xs font-mono ${ocupViagem.lotado ? "text-destructive" : ocupViagem.restantes <= 3 ? "text-warning" : "text-success"}`}>
+                  Vagas: {ocupViagem.ocupados}/{ocupViagem.capacidade} ocupadas · {ocupViagem.restantes} restantes
+                  {paciente && (() => {
+                    const necessarios = 1 + (linhas[0]?.acompanhantes ?? 0);
+                    const cabe = ocupViagem.ocupados + necessarios <= ocupViagem.capacidade;
+                    return <> · este paciente ocupa {necessarios} {cabe ? "✓" : "✗ não cabe"}</>;
+                  })()}
+                </p>
+              )}
+              <Link to="/viagens" className="text-xs text-primary underline">Cancelar e voltar a Viagens</Link>
+            </div>
+          </div>
+        )}
+
         {!paciente ? (
           <Section title="1. Buscar paciente">
             <div className="md:col-span-2">
