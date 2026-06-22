@@ -1,11 +1,12 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useMemo } from "react";
+import { useMemo, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { listarAgendamentos, getAcompanhantes } from "@/lib/agendamentos";
 import { listarVeiculos } from "@/lib/veiculos";
 import { agruparViagens } from "@/lib/viagens";
 import { formatarDataBR, gerarRelatorioViagemPDF } from "@/lib/exporters";
-import { Printer, FileDown, ArrowLeft } from "lucide-react";
+import { ordemSugeridaRota, detectarProximidade, MOTIVO_LABEL, NIVEL_LABEL, type AgendamentoProximo } from "@/lib/proximidade";
+import { Printer, FileDown, ArrowLeft, MapPin, Info } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 
 export const Route = createFileRoute("/viagens/$data/$veiculoId")({
