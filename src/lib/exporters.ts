@@ -226,6 +226,7 @@ export function gerarRelatorioPDF(rows: Agendamento[], inicio: string, fim?: str
 
 /** Relatório de uma viagem específica (data + veículo + motorista + horário de saída). */
 import type { Viagem } from "./viagens";
+import { ordemSugeridaRota } from "./proximidade";
 
 export function gerarRelatorioViagemPDF(viagem: Viagem) {
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
@@ -233,54 +234,74 @@ export function gerarRelatorioViagemPDF(viagem: Viagem) {
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(14);
-  doc.text("RELATÓRIO DE TRANSPORTE DE PACIENTES", pageWidth / 2, 14, { align: "center" });
+  doc.text("ROTA SUGERIDA DA VIAGEM", pageWidth / 2, 14, { align: "center" });
   doc.setFontSize(10);
   doc.setFont("helvetica", "normal");
   doc.text("Secretaria Municipal de Saúde · Barra do Piraí", pageWidth / 2, 20, { align: "center" });
 
   // Bloco da viagem
-  const blocoY = 28;
+  const blocoY = 26;
   doc.setDrawColor(180);
-  doc.rect(10, blocoY, pageWidth - 20, 30);
+  doc.rect(10, blocoY, pageWidth - 20, 40);
   doc.setFontSize(10);
-  doc.setFont("helvetica", "bold");
   const linhas: [string, string][] = [
     ["DATA:", formatarDataBR(viagem.data_viagem)],
-    ["HORÁRIO DE SAÍDA:", viagem.horario_saida.slice(0, 5)],
-    ["VEÍCULO:", viagem.veiculo_nome.toUpperCase()],
-    ["PLACA:", (viagem.veiculo_placa || "—").toUpperCase()],
-    ["MOTORISTA:", (viagem.motorista_nome || "—").toUpperCase()],
+    ["SAÍDA:", `${viagem.horario_saida.slice(0, 5)}   ·   RETORNO: ${viagem.horario_retorno_previsto?.slice(0, 5) || "—"}`],
+    ["VEÍCULO:", `${viagem.veiculo_nome.toUpperCase()}   ·   PLACA: ${(viagem.veiculo_placa || "—").toUpperCase()}`],
+    ["MOTORISTA:", `${(viagem.motorista_nome || "—").toUpperCase()}${viagem.motorista_telefone ? `   ·   TEL.: ${viagem.motorista_telefone}` : ""}`],
     ["DESTINO PRINCIPAL:", `${viagem.unidade_destino_principal} — ${viagem.municipio_destino_principal}`.toUpperCase()],
+    ["PACIENTES / ACOMPANHANTES:", `${viagem.total_pacientes} paciente(s) · ${viagem.total_acompanhantes_solicitados} acompanhante(s)`],
   ];
   let ly = blocoY + 5;
   for (const [k, v] of linhas) {
     doc.setFont("helvetica", "bold");
     doc.text(k, 12, ly);
     doc.setFont("helvetica", "normal");
-    doc.text(v, 50, ly);
-    ly += 4.2;
+    doc.text(v, 55, ly);
+    ly += 5.2;
   }
 
-  // Tabela de pacientes
+  // Ordem sugerida da rota — sem API externa
+  const ordenados = ordemSugeridaRota(viagem.pacientes, (r) => ({
+    municipio: r.municipio_destino,
+    bairro: r.bairro,
+    cep: r.cep,
+    unidade: r.unidade_destino,
+    horario: r.horario_procedimento,
+  }));
+
+  // Tabela de pacientes na ordem sugerida
   autoTable(doc, {
-    startY: blocoY + 34,
+    startY: blocoY + 44,
     styles: { fontSize: 8, cellPadding: 1.8, valign: "top" },
     headStyles: { fillColor: [40, 80, 130], halign: "left" },
-    head: [["#", "PACIENTE / CPF", "CNS / TEL.", "CIDADE / ENDEREÇO", "PROCEDIMENTO / DESTINO", "HORÁRIO", "ACOMP."]],
-    body: viagem.pacientes.map((r, i) => {
-      const endereco = [r.logradouro, r.numero, r.complemento, r.bairro].filter(Boolean).join(", ");
-      const acomp = getAcompanhantes(r).length;
+    head: [["#", "PACIENTE / CPF", "ACOMPANHANTE(S) / CPF", "ENDEREÇO / BAIRRO / CEP", "UNIDADE / DESTINO", "HORÁRIO"]],
+    body: ordenados.map(({ item: r, ordem }) => {
+      const endereco = [r.logradouro, r.numero, r.complemento].filter(Boolean).join(", ");
+      const acomp = getAcompanhantes(r);
+      const acompTxt = acomp.length === 0
+        ? "—"
+        : acomp.map((a, i) => `${i + 1}) ${a.nome ?? "(a preencher)"}${a.cpf ? ` · CPF ${a.cpf}` : ""}${a.vinculo ? ` (${a.vinculo})` : ""}`).join("\n");
       return [
-        String(i + 1),
+        String(ordem),
         `${r.nome_paciente}\nCPF ${r.cpf}`,
-        `${r.cns ? `CNS ${r.cns}\n` : ""}${r.telefone ?? ""}`,
-        `${r.cidade ?? "—"}\n${endereco || "—"}`,
-        `${r.procedimento}\n${r.unidade_destino} — ${r.municipio_destino}`,
+        acompTxt,
+        `${endereco || "—"}\n${r.bairro ?? "—"} · ${r.cidade ?? "—"}\nCEP ${r.cep ?? "—"}`,
+        `${r.unidade_destino}\n${r.municipio_destino}`,
         r.horario_procedimento.slice(0, 5),
-        String(acomp),
       ];
     }),
   });
+
+  // Aviso de rota sugestiva
+  // @ts-expect-error lastAutoTable plugin
+  let yAviso: number = (doc.lastAutoTable?.finalY ?? 100) + 4;
+  doc.setFont("helvetica", "italic");
+  doc.setFontSize(8);
+  doc.setTextColor(120, 60, 0);
+  const aviso = "Rota SUGERIDA com base em município, bairro e prefixo do CEP. Deve ser validada pela logística antes da execução.";
+  doc.text(aviso, 10, yAviso, { maxWidth: pageWidth - 20 });
+  doc.setTextColor(0);
 
   // Bloco de assinatura por paciente (acompanhantes em branco para o motorista preencher)
   // @ts-expect-error lastAutoTable plugin
