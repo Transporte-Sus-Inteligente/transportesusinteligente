@@ -104,7 +104,48 @@ function NovoAgendamento() {
   const { data: motoristas = [] } = useQuery({ queryKey: ["motoristas"], queryFn: listarMotoristas, enabled: temContextoViagem });
 
   const veiculoCtx = temContextoViagem ? veiculos.find((v) => v.id === search.viagem_veiculo) ?? null : null;
-  const motoristaCtx = temContextoViagem ? motoristas.find((m) => m.id === search.viagem_motorista) ?? null : null;
+
+  // Localiza a viagem já existente no mesmo veículo + data + horário de saída + retorno
+  // para REAPROVEITAR automaticamente motorista, destino, local de saída e observações,
+  // mesmo que a URL não traga todos esses campos (ex.: motorista legado salvo como nome).
+  const viagemExistente = useMemo(() => {
+    if (!temContextoViagem) return null;
+    return viagemDoVeiculoNoPeriodo(
+      todos,
+      search.viagem_veiculo!,
+      search.viagem_data!,
+      search.viagem_saida!,
+      search.viagem_retorno!,
+    );
+  }, [temContextoViagem, todos, search.viagem_veiculo, search.viagem_data, search.viagem_saida, search.viagem_retorno]);
+
+  // Valores efetivos: URL > viagem existente. Aceita "07:00" e "07:00:00" como iguais
+  // (viagemDoVeiculoNoPeriodo já normaliza via hhmm).
+  const motoristaIdEfetivo = (search.viagem_motorista || viagemExistente?.motorista_id) ?? "";
+  const motoristaCtx = temContextoViagem
+    ? motoristas.find((m) => m.id === motoristaIdEfetivo) ?? null
+    : null;
+  const motoristaNomeEfetivo = motoristaCtx?.nome ?? viagemExistente?.motorista_nome ?? null;
+  const motoristaTelEfetivo = motoristaCtx?.telefone ?? viagemExistente?.motorista_telefone ?? null;
+  const municipioEfetivo = search.viagem_municipio ?? viagemExistente?.municipio_destino ?? "";
+  const unidadeEfetiva = search.viagem_unidade ?? viagemExistente?.unidade_destino ?? "";
+  const localSaidaEfetivo = search.viagem_local_saida ?? viagemExistente?.local_saida ?? null;
+  const obsViagemEfetiva = search.viagem_obs ?? null;
+
+  // Quando a viagem existente é descoberta, preencher município/unidade da primeira linha
+  // se ainda estiverem vazios (não sobrescreve o que o usuário já digitou).
+  useEffect(() => {
+    if (!temContextoViagem || !viagemExistente) return;
+    setLinhas((prev) => {
+      if (prev.length === 0) return prev;
+      const [first, ...rest] = prev;
+      const patch: Partial<LinhaAgenda> = {};
+      if (!first.municipio_destino && viagemExistente.municipio_destino) patch.municipio_destino = viagemExistente.municipio_destino;
+      if (!first.unidade_destino && viagemExistente.unidade_destino) patch.unidade_destino = viagemExistente.unidade_destino;
+      if (Object.keys(patch).length === 0) return prev;
+      return [{ ...first, ...patch }, ...rest];
+    });
+  }, [temContextoViagem, viagemExistente?.municipio_destino, viagemExistente?.unidade_destino]);
 
   const ocupViagem = useMemo(() => {
     if (!temContextoViagem || !veiculoCtx) return null;
