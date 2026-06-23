@@ -123,15 +123,20 @@ export function ordemSugeridaRota<T>(
 ): ParadaRota<T>[] {
   const arr = [...itens].map((item) => ({ item, k: acessor(item) }));
   arr.sort((a, b) => {
+    // Prioridade 1: horário do compromisso — nunca voltar a um horário anterior depois de um posterior.
+    const ha = (a.k.horario ?? "").slice(0, 5);
+    const hb = (b.k.horario ?? "").slice(0, 5);
+    if (ha && hb && ha !== hb) return ha.localeCompare(hb);
+    if (ha && !hb) return -1;
+    if (!ha && hb) return 1;
+    // Prioridade 2..5: município → bairro → unidade → prefixo CEP.
     const mun = norm(a.k.municipio).localeCompare(norm(b.k.municipio));
     if (mun) return mun;
     const bairro = norm(a.k.bairro).localeCompare(norm(b.k.bairro));
     if (bairro) return bairro;
-    const cep = prefixoCEP(a.k.cep).localeCompare(prefixoCEP(b.k.cep));
-    if (cep) return cep;
     const uni = norm(a.k.unidade).localeCompare(norm(b.k.unidade));
     if (uni) return uni;
-    return (a.k.horario ?? "").localeCompare(b.k.horario ?? "");
+    return prefixoCEP(a.k.cep).localeCompare(prefixoCEP(b.k.cep));
   });
   return arr.map((x, i) => ({ item: x.item, ordem: i + 1 }));
 }

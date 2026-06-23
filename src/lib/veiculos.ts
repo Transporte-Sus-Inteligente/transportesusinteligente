@@ -62,7 +62,10 @@ export function calcularOcupacao(
   return { capacidade: veiculo.capacidade, ocupados, restantes, lotado, alerta };
 }
 
-/** Verifica se há sobreposição de horário (saída → retorno) com outro agendamento ATIVO do mesmo veículo no mesmo dia. */
+/** Verifica se há sobreposição de horário (saída → retorno) com OUTRA viagem do mesmo veículo no mesmo dia.
+ *  IMPORTANTE: agendamentos com o MESMO período exato (saída e retorno idênticos) pertencem à MESMA viagem
+ *  e NÃO são considerados conflito — devem ser anexados à viagem existente. Só bloqueia quando o usuário
+ *  estiver criando uma NOVA viagem com intervalo diferente que se sobreponha. */
 export function detectarConflitoHorario(
   veiculoId: string,
   data: string,
@@ -82,7 +85,9 @@ export function detectarConflitoHorario(
     if (!a.horario_saida || !a.horario_retorno_previsto) continue;
     const as = a.horario_saida.slice(0, 5);
     const ar = a.horario_retorno_previsto.slice(0, 5);
-    // overlap: as < r && s < ar
+    // Mesma viagem (período idêntico) → não é conflito, é anexação.
+    if (as === s && ar === r) continue;
+    // Sobreposição real: períodos diferentes que se cruzam.
     if (as < r && s < ar) return a;
   }
   return null;
