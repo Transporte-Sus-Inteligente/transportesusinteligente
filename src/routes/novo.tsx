@@ -258,12 +258,18 @@ function NovoAgendamento() {
             <Truck className="h-5 w-5 text-info shrink-0 mt-0.5" />
             <div className="flex-1 space-y-1">
               <p className="font-semibold">Anexando paciente a viagem existente</p>
+              {viagemExistente && (
+                <p className="text-[11px] text-info">
+                  Viagem existente encontrada. Motorista, horários e destino foram preenchidos automaticamente.
+                </p>
+              )}
               <p className="text-xs text-muted-foreground">
                 {search.viagem_data!.split("-").reverse().join("/")} ·{" "}
                 <strong>{veiculoCtx?.nome ?? "Veículo"}</strong> {veiculoCtx?.placa ? <span className="font-mono">({veiculoCtx.placa})</span> : null} ·{" "}
-                Motorista <strong>{motoristaCtx?.nome ?? "—"}</strong> ·{" "}
+                Motorista <strong>{motoristaNomeEfetivo ?? "—"}</strong>{motoristaTelEfetivo ? <> (<span className="font-mono">{motoristaTelEfetivo}</span>)</> : null} ·{" "}
                 Saída <strong>{search.viagem_saida}</strong> → Retorno <strong>{search.viagem_retorno}</strong> ·{" "}
-                Destino <strong>{search.viagem_unidade}</strong> ({search.viagem_municipio})
+                Destino <strong>{unidadeEfetiva || "—"}</strong> ({municipioEfetivo || "—"})
+                {localSaidaEfetivo ? <> · Local de saída <strong>{localSaidaEfetivo}</strong></> : null}
               </p>
               {ocupViagem && (
                 <p className={`text-xs font-mono ${ocupViagem.lotado ? "text-destructive" : ocupViagem.restantes <= 3 ? "text-warning" : "text-success"}`}>
