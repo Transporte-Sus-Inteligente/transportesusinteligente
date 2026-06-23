@@ -228,13 +228,13 @@ function NovoAgendamento() {
             veiculo_id: search.viagem_veiculo!,
             veiculo: veiculoCtx?.nome ?? null,
             veiculo_placa: veiculoCtx?.placa ?? null,
-            motorista_id: search.viagem_motorista || null,
-            motorista_nome: motoristaCtx?.nome ?? null,
-            motorista_telefone: motoristaCtx?.telefone ?? null,
+            motorista_id: motoristaIdEfetivo || null,
+            motorista_nome: motoristaNomeEfetivo,
+            motorista_telefone: motoristaTelEfetivo,
             horario_saida: search.viagem_saida!,
             horario_retorno_previsto: search.viagem_retorno!,
-            local_saida: search.viagem_local_saida ?? null,
-            observacao_viagem: search.viagem_obs ?? null,
+            local_saida: localSaidaEfetivo,
+            observacao_viagem: obsViagemEfetiva,
           } : {}),
         } as AgendamentoInsert & { paciente_id: string };
         await criarAgendamento(payload);
