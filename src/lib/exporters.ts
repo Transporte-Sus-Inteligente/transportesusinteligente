@@ -299,7 +299,7 @@ export function gerarRelatorioViagemPDF(viagem: Viagem) {
   doc.setFont("helvetica", "italic");
   doc.setFontSize(8);
   doc.setTextColor(120, 60, 0);
-  const aviso = "Rota SUGERIDA com base em município, bairro e prefixo do CEP. Deve ser validada pela logística antes da execução.";
+  const aviso = "Rota SUGERIDA com prioridade por horário de compromisso e proximidade operacional (município → bairro → unidade → CEP). Validar com a logística antes da execução.";
   doc.text(aviso, 10, yAviso, { maxWidth: pageWidth - 20 });
   doc.setTextColor(0);
 
