@@ -12,7 +12,7 @@ import {
 } from "@/lib/pacientes";
 import { listarVeiculos, lugaresDeAgendamento } from "@/lib/veiculos";
 import { listarMotoristas } from "@/lib/motoristas";
-import { ocupacaoDaViagem } from "@/lib/viagens";
+import { ocupacaoDaViagem, viagemDoVeiculoNoPeriodo } from "@/lib/viagens";
 import { detectarProximidade } from "@/lib/proximidade";
 import { PageHeader } from "@/components/AppShell";
 import { useAuth } from "@/lib/auth";
