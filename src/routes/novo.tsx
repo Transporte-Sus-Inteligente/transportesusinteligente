@@ -12,7 +12,7 @@ import {
 } from "@/lib/pacientes";
 import { listarVeiculos, lugaresDeAgendamento } from "@/lib/veiculos";
 import { listarMotoristas } from "@/lib/motoristas";
-import { ocupacaoDaViagem } from "@/lib/viagens";
+import { ocupacaoDaViagem, viagemDoVeiculoNoPeriodo } from "@/lib/viagens";
 import { detectarProximidade } from "@/lib/proximidade";
 import { PageHeader } from "@/components/AppShell";
 import { useAuth } from "@/lib/auth";
@@ -104,7 +104,48 @@ function NovoAgendamento() {
   const { data: motoristas = [] } = useQuery({ queryKey: ["motoristas"], queryFn: listarMotoristas, enabled: temContextoViagem });
 
   const veiculoCtx = temContextoViagem ? veiculos.find((v) => v.id === search.viagem_veiculo) ?? null : null;
-  const motoristaCtx = temContextoViagem ? motoristas.find((m) => m.id === search.viagem_motorista) ?? null : null;
+
+  // Localiza a viagem já existente no mesmo veículo + data + horário de saída + retorno
+  // para REAPROVEITAR automaticamente motorista, destino, local de saída e observações,
+  // mesmo que a URL não traga todos esses campos (ex.: motorista legado salvo como nome).
+  const viagemExistente = useMemo(() => {
+    if (!temContextoViagem) return null;
+    return viagemDoVeiculoNoPeriodo(
+      todos,
+      search.viagem_veiculo!,
+      search.viagem_data!,
+      search.viagem_saida!,
+      search.viagem_retorno!,
+    );
+  }, [temContextoViagem, todos, search.viagem_veiculo, search.viagem_data, search.viagem_saida, search.viagem_retorno]);
+
+  // Valores efetivos: URL > viagem existente. Aceita "07:00" e "07:00:00" como iguais
+  // (viagemDoVeiculoNoPeriodo já normaliza via hhmm).
+  const motoristaIdEfetivo = (search.viagem_motorista || viagemExistente?.motorista_id) ?? "";
+  const motoristaCtx = temContextoViagem
+    ? motoristas.find((m) => m.id === motoristaIdEfetivo) ?? null
+    : null;
+  const motoristaNomeEfetivo = motoristaCtx?.nome ?? viagemExistente?.motorista_nome ?? null;
+  const motoristaTelEfetivo = motoristaCtx?.telefone ?? viagemExistente?.motorista_telefone ?? null;
+  const municipioEfetivo = search.viagem_municipio ?? viagemExistente?.municipio_destino ?? "";
+  const unidadeEfetiva = search.viagem_unidade ?? viagemExistente?.unidade_destino ?? "";
+  const localSaidaEfetivo = search.viagem_local_saida ?? viagemExistente?.local_saida ?? null;
+  const obsViagemEfetiva = search.viagem_obs ?? null;
+
+  // Quando a viagem existente é descoberta, preencher município/unidade da primeira linha
+  // se ainda estiverem vazios (não sobrescreve o que o usuário já digitou).
+  useEffect(() => {
+    if (!temContextoViagem || !viagemExistente) return;
+    setLinhas((prev) => {
+      if (prev.length === 0) return prev;
+      const [first, ...rest] = prev;
+      const patch: Partial<LinhaAgenda> = {};
+      if (!first.municipio_destino && viagemExistente.municipio_destino) patch.municipio_destino = viagemExistente.municipio_destino;
+      if (!first.unidade_destino && viagemExistente.unidade_destino) patch.unidade_destino = viagemExistente.unidade_destino;
+      if (Object.keys(patch).length === 0) return prev;
+      return [{ ...first, ...patch }, ...rest];
+    });
+  }, [temContextoViagem, viagemExistente?.municipio_destino, viagemExistente?.unidade_destino]);
 
   const ocupViagem = useMemo(() => {
     if (!temContextoViagem || !veiculoCtx) return null;
@@ -187,13 +228,13 @@ function NovoAgendamento() {
             veiculo_id: search.viagem_veiculo!,
             veiculo: veiculoCtx?.nome ?? null,
             veiculo_placa: veiculoCtx?.placa ?? null,
-            motorista_id: search.viagem_motorista || null,
-            motorista_nome: motoristaCtx?.nome ?? null,
-            motorista_telefone: motoristaCtx?.telefone ?? null,
+            motorista_id: motoristaIdEfetivo || null,
+            motorista_nome: motoristaNomeEfetivo,
+            motorista_telefone: motoristaTelEfetivo,
             horario_saida: search.viagem_saida!,
             horario_retorno_previsto: search.viagem_retorno!,
-            local_saida: search.viagem_local_saida ?? null,
-            observacao_viagem: search.viagem_obs ?? null,
+            local_saida: localSaidaEfetivo,
+            observacao_viagem: obsViagemEfetiva,
           } : {}),
         } as AgendamentoInsert & { paciente_id: string };
         await criarAgendamento(payload);
@@ -217,12 +258,18 @@ function NovoAgendamento() {
             <Truck className="h-5 w-5 text-info shrink-0 mt-0.5" />
             <div className="flex-1 space-y-1">
               <p className="font-semibold">Anexando paciente a viagem existente</p>
+              {viagemExistente && (
+                <p className="text-[11px] text-info">
+                  Viagem existente encontrada. Motorista, horários e destino foram preenchidos automaticamente.
+                </p>
+              )}
               <p className="text-xs text-muted-foreground">
                 {search.viagem_data!.split("-").reverse().join("/")} ·{" "}
                 <strong>{veiculoCtx?.nome ?? "Veículo"}</strong> {veiculoCtx?.placa ? <span className="font-mono">({veiculoCtx.placa})</span> : null} ·{" "}
-                Motorista <strong>{motoristaCtx?.nome ?? "—"}</strong> ·{" "}
+                Motorista <strong>{motoristaNomeEfetivo ?? "—"}</strong>{motoristaTelEfetivo ? <> (<span className="font-mono">{motoristaTelEfetivo}</span>)</> : null} ·{" "}
                 Saída <strong>{search.viagem_saida}</strong> → Retorno <strong>{search.viagem_retorno}</strong> ·{" "}
-                Destino <strong>{search.viagem_unidade}</strong> ({search.viagem_municipio})
+                Destino <strong>{unidadeEfetiva || "—"}</strong> ({municipioEfetivo || "—"})
+                {localSaidaEfetivo ? <> · Local de saída <strong>{localSaidaEfetivo}</strong></> : null}
               </p>
               {ocupViagem && (
                 <p className={`text-xs font-mono ${ocupViagem.lotado ? "text-destructive" : ocupViagem.restantes <= 3 ? "text-warning" : "text-success"}`}>
