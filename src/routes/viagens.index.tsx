@@ -102,14 +102,19 @@ function ViagemCard({ v }: { v: Viagem }) {
   const restantes = ocup ? Math.max(0, ocup.capacidade - ocup.ocupados) : null;
   const lotado = ocup ? ocup.ocupados >= ocup.capacidade : false;
 
+  const primeiro = v.pacientes[0];
   const anexarSearch = {
     viagem_data: v.data_viagem,
     viagem_veiculo: v.veiculo_id,
-    viagem_motorista: v.motorista_ref?.startsWith("id:") ? v.motorista_ref.slice(3) : "",
+    viagem_motorista: v.motorista_ref?.startsWith("id:")
+      ? v.motorista_ref.slice(3)
+      : (primeiro?.motorista_id ?? ""),
     viagem_saida: v.horario_saida.slice(0, 5),
     viagem_retorno: v.horario_retorno_previsto.slice(0, 5),
     viagem_municipio: v.municipio_destino_principal,
     viagem_unidade: v.unidade_destino_principal,
+    viagem_local_saida: primeiro?.local_saida ?? "",
+    viagem_obs: primeiro?.observacao_viagem ?? "",
   };
 
   return (
