@@ -17,6 +17,16 @@ import { localizarViagemPorHorarioPaciente, viagensDoVeiculoNaData, type ViagemE
 import { detectarProximidade, MOTIVO_LABEL, type AgendamentoProximo } from "@/lib/proximidade";
 import { useAuth } from "@/lib/auth";
 
+function horaHHMM(valor: string | null | undefined): string {
+  const match = String(valor ?? "").trim().match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  if (!match) return "";
+  return `${match[1].padStart(2, "0")}:${match[2]}`;
+}
+
+function textoBusca(valor: string | null | undefined): string {
+  return (valor ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+}
+
 export const Route = createFileRoute("/base")({
   head: () => ({
     meta: [
@@ -316,7 +326,11 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
   useEffect(() => {
     if (!viagemExistente) return;
     setDestravar(false);
+    const motoristaLocalizado = viagemExistente.motorista_id
+      ? null
+      : motoristas.find((m) => textoBusca(m.nome) === textoBusca(viagemExistente.motorista_nome));
     if (viagemExistente.motorista_id) setMotoristaId(viagemExistente.motorista_id);
+    else if (motoristaLocalizado) setMotoristaId(motoristaLocalizado.id);
     else setMotoristaId("");
     if (viagemExistente.horario_saida) setHorarioSaida(viagemExistente.horario_saida);
     if (viagemExistente.horario_retorno_previsto) setHorarioRetorno(viagemExistente.horario_retorno_previsto);
@@ -324,7 +338,7 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
     if (viagemExistente.municipio_destino) setMunicipioDestino(viagemExistente.municipio_destino);
     if (viagemExistente.observacao_viagem) setObs(viagemExistente.observacao_viagem);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viagemExistente?.motorista_id, viagemExistente?.horario_saida, viagemExistente?.horario_retorno_previsto, viagemExistente?.local_saida, viagemExistente?.municipio_destino, viagemExistente?.observacao_viagem]);
+  }, [viagemExistente?.motorista_id, viagemExistente?.motorista_nome, viagemExistente?.horario_saida, viagemExistente?.horario_retorno_previsto, viagemExistente?.local_saida, viagemExistente?.municipio_destino, viagemExistente?.observacao_viagem, motoristas]);
 
   // Proximidade por CEP/unidade/bairro/município para a data
   useEffect(() => {
@@ -355,8 +369,8 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
       a.veiculo_id === veiculo.id &&
       a.data_viagem === row.data_viagem &&
       a.id !== row.id &&
-      (a.horario_saida ?? "").slice(0, 5) === horarioSaida &&
-      (a.horario_retorno_previsto ?? "").slice(0, 5) === horarioRetorno,
+      horaHHMM(a.horario_saida) === horaHHMM(horarioSaida) &&
+      horaHHMM(a.horario_retorno_previsto) === horaHHMM(horarioRetorno),
     );
     return calcularOcupacao(veiculo, lista);
   }, [veiculo, todos, row.data_viagem, row.id, horarioSaida, horarioRetorno]);
