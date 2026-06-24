@@ -13,9 +13,19 @@ import { PageHeader } from "@/components/AppShell";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Download, Pencil, X, Save, Printer, Truck, FileDown, CalendarPlus, AlertTriangle, Info, Lock } from "lucide-react";
 import { UnidadeCombobox, MunicipioCombobox } from "@/components/UnidadeCombobox";
-import { viagemDoVeiculoNoPeriodo, viagensDoVeiculoNaData, type ViagemExistente } from "@/lib/viagens";
+import { localizarViagemPorHorarioPaciente, viagensDoVeiculoNaData, type ViagemExistente } from "@/lib/viagens";
 import { detectarProximidade, MOTIVO_LABEL, type AgendamentoProximo } from "@/lib/proximidade";
 import { useAuth } from "@/lib/auth";
+
+function horaHHMM(valor: string | null | undefined): string {
+  const match = String(valor ?? "").trim().match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  if (!match) return "";
+  return `${match[1].padStart(2, "0")}:${match[2]}`;
+}
+
+function textoBusca(valor: string | null | undefined): string {
+  return (valor ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+}
 
 export const Route = createFileRoute("/base")({
   head: () => ({
@@ -279,13 +289,21 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
 
   const veiculo = veiculos.find((v) => v.id === veiculoId) ?? null;
   const motorista = motoristas.find((m) => m.id === motoristaId) ?? null;
+  const lugaresNecessarios = lugaresDeAgendamento(row);
 
-  // Viagem já existente para este veículo + data no MESMO PERÍODO exato (saída/retorno)
+  // Viagem já existente para este veículo + data cujo intervalo contém o horário do procedimento.
+  // Não exige saída/retorno previamente digitados: esses campos são puxados da viagem encontrada.
   const viagemExistente: ViagemExistente | null = useMemo(
-    () => (veiculoId && horarioSaida && horarioRetorno
-      ? viagemDoVeiculoNoPeriodo(todos, veiculoId, row.data_viagem, horarioSaida, horarioRetorno, row.id)
+    () => (veiculoId
+      ? localizarViagemPorHorarioPaciente(todos, veiculoId, row.data_viagem, row.horario_procedimento, {
+        municipio_destino: municipioDestino || row.municipio_destino,
+        unidade_destino: row.unidade_destino,
+        veiculo,
+        ignorarId: row.id,
+        lugaresNecessarios,
+      })
       : null),
-    [veiculoId, todos, row.data_viagem, row.id, horarioSaida, horarioRetorno],
+    [veiculoId, todos, row.data_viagem, row.horario_procedimento, row.municipio_destino, row.unidade_destino, row.id, municipioDestino, veiculo, lugaresNecessarios],
   );
 
   // Outras viagens (períodos diferentes) do mesmo veículo no dia — informativo
@@ -304,15 +322,23 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
 
   const bloqueado = !!viagemExistente && !destravar;
 
-  // Ao escolher um veículo cujo período coincide com viagem existente, reaproveitar campos.
+  // Ao escolher um veículo com viagem compatível ao horário do procedimento, reaproveitar campos.
   useEffect(() => {
     if (!viagemExistente) return;
     setDestravar(false);
+    const motoristaLocalizado = viagemExistente.motorista_id
+      ? null
+      : motoristas.find((m) => textoBusca(m.nome) === textoBusca(viagemExistente.motorista_nome));
     if (viagemExistente.motorista_id) setMotoristaId(viagemExistente.motorista_id);
+    else if (motoristaLocalizado) setMotoristaId(motoristaLocalizado.id);
+    else setMotoristaId("");
+    if (viagemExistente.horario_saida) setHorarioSaida(viagemExistente.horario_saida);
+    if (viagemExistente.horario_retorno_previsto) setHorarioRetorno(viagemExistente.horario_retorno_previsto);
     if (viagemExistente.local_saida) setLocalSaida(viagemExistente.local_saida);
     if (viagemExistente.municipio_destino) setMunicipioDestino(viagemExistente.municipio_destino);
+    if (viagemExistente.observacao_viagem) setObs(viagemExistente.observacao_viagem);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viagemExistente?.motorista_id, viagemExistente?.local_saida, viagemExistente?.municipio_destino]);
+  }, [viagemExistente?.motorista_id, viagemExistente?.motorista_nome, viagemExistente?.horario_saida, viagemExistente?.horario_retorno_previsto, viagemExistente?.local_saida, viagemExistente?.municipio_destino, viagemExistente?.observacao_viagem, motoristas]);
 
   // Proximidade por CEP/unidade/bairro/município para a data
   useEffect(() => {
@@ -343,13 +369,12 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
       a.veiculo_id === veiculo.id &&
       a.data_viagem === row.data_viagem &&
       a.id !== row.id &&
-      (a.horario_saida ?? "").slice(0, 5) === horarioSaida &&
-      (a.horario_retorno_previsto ?? "").slice(0, 5) === horarioRetorno,
+      horaHHMM(a.horario_saida) === horaHHMM(horarioSaida) &&
+      horaHHMM(a.horario_retorno_previsto) === horaHHMM(horarioRetorno),
     );
     return calcularOcupacao(veiculo, lista);
   }, [veiculo, todos, row.data_viagem, row.id, horarioSaida, horarioRetorno]);
 
-  const lugaresNecessarios = lugaresDeAgendamento(row);
   const excede = !!ocupacao && (ocupacao.ocupados + lugaresNecessarios) > ocupacao.capacidade;
 
   // Divergências apenas quando o período coincide (mesma viagem existente)
@@ -403,13 +428,15 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
 
     setSaving(true);
     try {
+      const motoristaNomeEfetivo = motorista?.nome ?? viagemExistente?.motorista_nome ?? (motoristaId ? null : row.motorista_nome ?? null);
+      const motoristaTelefoneEfetivo = motorista?.telefone ?? viagemExistente?.motorista_telefone ?? (motoristaId ? null : row.motorista_telefone ?? null);
       await atualizarAgendamento(row.id, {
         veiculo_id: veiculoId || null,
         veiculo: veiculo?.nome ?? null,
         veiculo_placa: veiculo?.placa ?? null,
         motorista_id: motoristaId || null,
-        motorista_nome: motorista?.nome ?? (motoristaId ? null : row.motorista_nome ?? null),
-        motorista_telefone: motorista?.telefone ?? (motoristaId ? null : row.motorista_telefone ?? null),
+        motorista_nome: motoristaNomeEfetivo,
+        motorista_telefone: motoristaTelefoneEfetivo,
         horario_saida: horarioSaida || null,
         horario_retorno_previsto: horarioRetorno || null,
         local_saida: localSaida || null,
@@ -437,7 +464,7 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
             <p className="text-xs flex items-start gap-2">
               <Info className="h-4 w-4 text-info shrink-0 mt-0.5" />
               <span>
-                <strong>Este veículo já possui uma viagem cadastrada para {formatBR(row.data_viagem)}.</strong> Os dados foram preenchidos automaticamente para manter a consistência da rota:
+                <strong>Viagem existente encontrada.</strong> Motorista, horários e destino foram preenchidos automaticamente para {formatBR(row.data_viagem)}:
                 {" "}motorista <strong>{viagemExistente.motorista_nome ?? "—"}</strong>,
                 {" "}saída <strong>{viagemExistente.horario_saida ?? "—"}</strong>,
                 {" "}retorno <strong>{viagemExistente.horario_retorno_previsto ?? "—"}</strong>,
