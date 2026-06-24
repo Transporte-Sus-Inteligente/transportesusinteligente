@@ -34,8 +34,42 @@ function motoristaRef(a: Pick<Agendamento, "motorista_id" | "motorista_nome">): 
   return nome ? `nome:${nome}` : "";
 }
 
+function minutosDoHorario(t: string | null | undefined): number | null {
+  const raw = String(t ?? "").trim();
+  const match = raw.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  if (!match) return null;
+  const h = Number(match[1]);
+  const m = Number(match[2]);
+  if (!Number.isInteger(h) || !Number.isInteger(m) || h < 0 || h > 23 || m < 0 || m > 59) return null;
+  return h * 60 + m;
+}
+
 function hhmm(t: string | null | undefined): string {
-  return (t ?? "").slice(0, 5);
+  const minutos = minutosDoHorario(t);
+  if (minutos === null) return "";
+  const h = Math.floor(minutos / 60);
+  const m = minutos % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+function textoNormalizado(s: string | null | undefined): string {
+  return (s ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase();
+}
+
+function unidadeProximaScore(pretendida: string | null | undefined, existente: string | null | undefined): number {
+  const p = textoNormalizado(pretendida);
+  const e = textoNormalizado(existente);
+  if (!p || !e) return 0;
+  if (p === e) return 40;
+  const tokensP = new Set(p.split(/\W+/).filter((t) => t.length >= 4));
+  const tokensE = new Set(e.split(/\W+/).filter((t) => t.length >= 4));
+  let iguais = 0;
+  for (const token of tokensP) if (tokensE.has(token)) iguais++;
+  return iguais > 0 ? 10 + iguais : 0;
 }
 
 export function viagemKey(
@@ -129,7 +163,12 @@ export type ViagemExistente = {
   local_saida: string | null;
   municipio_destino: string | null;
   unidade_destino: string | null;
+  observacao_viagem: string | null;
   total_pacientes: number;
+  ocupados: number;
+  capacidade: number | null;
+  restantes: number | null;
+  lotado: boolean;
   conflito: boolean;
 };
 
@@ -145,6 +184,36 @@ function maisFrequente<T>(values: (T | null | undefined)[]): T | null {
   let best: { v: T; n: number } | null = null;
   for (const e of map.values()) if (!best || e.n > best.n) best = e;
   return best?.v ?? null;
+}
+
+function resumirViagemExistente(
+  lista: Agendamento[],
+  horarioSaida: string,
+  horarioRetorno: string,
+  veiculo?: Pick<Veiculo, "capacidade"> | null,
+): ViagemExistente {
+  const motoristasIds = new Set(lista.map((a) => a.motorista_id ?? "").filter(Boolean));
+  const municipios = new Set(lista.map((a) => textoNormalizado(a.municipio_destino)).filter(Boolean));
+  const ocupados = lista.reduce((sum, a) => sum + lugaresDeAgendamento(a), 0);
+  const capacidade = veiculo?.capacidade ?? null;
+  const restantes = capacidade === null ? null : Math.max(0, capacidade - ocupados);
+  return {
+    motorista_id: maisFrequente(lista.map((a) => a.motorista_id)),
+    motorista_nome: maisFrequente(lista.map((a) => a.motorista_nome)),
+    motorista_telefone: maisFrequente(lista.map((a) => a.motorista_telefone)),
+    horario_saida: horarioSaida,
+    horario_retorno_previsto: horarioRetorno,
+    local_saida: maisFrequente(lista.map((a) => a.local_saida)),
+    municipio_destino: maisFrequente(lista.map((a) => a.municipio_destino)),
+    unidade_destino: maisFrequente(lista.map((a) => a.unidade_destino)),
+    observacao_viagem: maisFrequente(lista.map((a) => a.observacao_viagem)),
+    total_pacientes: lista.length,
+    ocupados,
+    capacidade,
+    restantes,
+    lotado: capacidade !== null ? ocupados >= capacidade : false,
+    conflito: motoristasIds.size > 1 || municipios.size > 1,
+  };
 }
 
 /** Lista TODAS as viagens (períodos distintos) de um veículo numa data, sem o agendamento `ignorarId`. */
@@ -198,20 +267,72 @@ export function viagemDoVeiculoNoPeriodo(
       hhmm(a.horario_retorno_previsto) === r,
   );
   if (lista.length === 0) return null;
-  const motoristasIds = new Set(lista.map((a) => a.motorista_id ?? "").filter(Boolean));
-  const municipios = new Set(lista.map((a) => (a.municipio_destino ?? "").trim().toLowerCase()).filter(Boolean));
-  return {
-    motorista_id: maisFrequente(lista.map((a) => a.motorista_id)),
-    motorista_nome: maisFrequente(lista.map((a) => a.motorista_nome)),
-    motorista_telefone: maisFrequente(lista.map((a) => a.motorista_telefone)),
-    horario_saida: s,
-    horario_retorno_previsto: r,
-    local_saida: maisFrequente(lista.map((a) => a.local_saida)),
-    municipio_destino: maisFrequente(lista.map((a) => a.municipio_destino)),
-    unidade_destino: maisFrequente(lista.map((a) => a.unidade_destino)),
-    total_pacientes: lista.length,
-    conflito: motoristasIds.size > 1 || municipios.size > 1,
-  };
+  return resumirViagemExistente(lista, s, r);
+}
+
+export type LocalizarViagemPorHorarioPacienteArgs = {
+  municipio_destino?: string | null;
+  unidade_destino?: string | null;
+  veiculo?: Pick<Veiculo, "capacidade"> | null;
+  ignorarId?: string | null;
+  lugaresNecessarios?: number;
+};
+
+/** Localiza viagem existente quando o horário do PROCEDIMENTO do paciente cai dentro
+ *  do intervalo operacional da viagem (saída <= procedimento <= retorno).
+ *  Não exige que o usuário informe saída/retorno antes: esses campos vêm da viagem encontrada. */
+export function localizarViagemPorHorarioPaciente(
+  rows: Agendamento[],
+  veiculoId: string,
+  data: string,
+  horarioProcedimento: string | null | undefined,
+  args: LocalizarViagemPorHorarioPacienteArgs = {},
+): ViagemExistente | null {
+  const hp = minutosDoHorario(horarioProcedimento);
+  if (!veiculoId || !data || hp === null) return null;
+
+  const municipioPretendido = textoNormalizado(args.municipio_destino);
+  const unidadePretendida = args.unidade_destino ?? null;
+  const buckets = new Map<string, Agendamento[]>();
+
+  for (const a of rows) {
+    if (a.veiculo_id !== veiculoId) continue;
+    if (a.data_viagem !== data) continue;
+    if (a.status === "Cancelado") continue;
+    if (args.ignorarId && a.id === args.ignorarId) continue;
+    const saida = minutosDoHorario(a.horario_saida);
+    const retorno = minutosDoHorario(a.horario_retorno_previsto);
+    if (saida === null || retorno === null || saida > retorno) continue;
+    if (!(saida <= hp && hp <= retorno)) continue;
+
+    const municipioViagem = textoNormalizado(a.municipio_destino);
+    if (municipioPretendido && municipioViagem && municipioPretendido !== municipioViagem) continue;
+
+    const key = `${hhmm(a.horario_saida)}|${hhmm(a.horario_retorno_previsto)}`;
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key)!.push(a);
+  }
+
+  let melhor: { viagem: ViagemExistente; score: number; duracao: number } | null = null;
+  for (const [key, lista] of buckets) {
+    const [s, r] = key.split("|");
+    const viagem = resumirViagemExistente(lista, s, r, args.veiculo);
+    let score = 0;
+    if (municipioPretendido && textoNormalizado(viagem.municipio_destino) === municipioPretendido) score += 100;
+    score += unidadeProximaScore(unidadePretendida, viagem.unidade_destino);
+    if (viagem.restantes !== null) {
+      const necessarios = args.lugaresNecessarios ?? 1;
+      score += viagem.restantes >= necessarios ? 25 : -25;
+      score += Math.min(viagem.restantes, 10);
+    }
+    score += Math.min(viagem.total_pacientes, 10);
+    const duracao = (minutosDoHorario(r) ?? hp) - (minutosDoHorario(s) ?? hp);
+    if (!melhor || score > melhor.score || (score === melhor.score && duracao < melhor.duracao)) {
+      melhor = { viagem, score, duracao };
+    }
+  }
+
+  return melhor?.viagem ?? null;
 }
 
 /** Calcula ocupação (paciente + acompanhantes) de uma viagem específica (período exato). */
