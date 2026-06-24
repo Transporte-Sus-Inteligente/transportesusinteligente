@@ -62,6 +62,16 @@ export function calcularOcupacao(
   return { capacidade: veiculo.capacidade, ocupados, restantes, lotado, alerta };
 }
 
+function minutosDoHorario(t: string | null | undefined): number | null {
+  const raw = String(t ?? "").trim();
+  const match = raw.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  if (!match) return null;
+  const h = Number(match[1]);
+  const m = Number(match[2]);
+  if (!Number.isInteger(h) || !Number.isInteger(m) || h < 0 || h > 23 || m < 0 || m > 59) return null;
+  return h * 60 + m;
+}
+
 /** Verifica se há sobreposição de horário (saída → retorno) com OUTRA viagem do mesmo veículo no mesmo dia.
  *  IMPORTANTE: agendamentos com o MESMO período exato (saída e retorno idênticos) pertencem à MESMA viagem
  *  e NÃO são considerados conflito — devem ser anexados à viagem existente. Só bloqueia quando o usuário
@@ -74,17 +84,18 @@ export function detectarConflitoHorario(
   ignorarId: string | null,
   agendamentos: Agendamento[],
 ): Agendamento | null {
-  if (!saida || !retorno) return null;
-  const s = saida.slice(0, 5);
-  const r = retorno.slice(0, 5);
+  const s = minutosDoHorario(saida);
+  const r = minutosDoHorario(retorno);
+  if (s === null || r === null) return null;
   for (const a of agendamentos) {
     if (a.veiculo_id !== veiculoId) continue;
     if (a.data_viagem !== data) continue;
     if (a.status === "Cancelado") continue;
     if (ignorarId && a.id === ignorarId) continue;
     if (!a.horario_saida || !a.horario_retorno_previsto) continue;
-    const as = a.horario_saida.slice(0, 5);
-    const ar = a.horario_retorno_previsto.slice(0, 5);
+    const as = minutosDoHorario(a.horario_saida);
+    const ar = minutosDoHorario(a.horario_retorno_previsto);
+    if (as === null || ar === null) continue;
     // Mesma viagem (período idêntico) → não é conflito, é anexação.
     if (as === s && ar === r) continue;
     // Sobreposição real: períodos diferentes que se cruzam.
