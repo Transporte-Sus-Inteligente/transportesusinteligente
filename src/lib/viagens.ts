@@ -1,5 +1,5 @@
 import { getAcompanhantes, type Agendamento } from "@/lib/agendamentos";
-import { detectarConflitoHorario, type Veiculo } from "@/lib/veiculos";
+import { detectarConflitoHorario, lugaresDeAgendamento, type Veiculo } from "@/lib/veiculos";
 
 /** Chave da viagem: data + veiculo + motorista (id ou nome legado) + horário de saída + horário de retorno.
  *  O mesmo veículo pode ter MAIS DE UMA viagem no mesmo dia, desde que os horários (saída/retorno)
