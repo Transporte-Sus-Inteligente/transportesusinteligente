@@ -284,7 +284,7 @@ function NovoAgendamento() {
                 {search.viagem_data!.split("-").reverse().join("/")} ·{" "}
                 <strong>{veiculoCtx?.nome ?? "Veículo"}</strong> {veiculoCtx?.placa ? <span className="font-mono">({veiculoCtx.placa})</span> : null} ·{" "}
                 Motorista <strong>{motoristaNomeEfetivo ?? "—"}</strong>{motoristaTelEfetivo ? <> (<span className="font-mono">{motoristaTelEfetivo}</span>)</> : null} ·{" "}
-                Saída <strong>{search.viagem_saida}</strong> → Retorno <strong>{search.viagem_retorno}</strong> ·{" "}
+                Saída <strong>{saidaEfetiva}</strong> → Retorno <strong>{retornoEfetivo}</strong> ·{" "}
                 Destino <strong>{unidadeEfetiva || "—"}</strong> ({municipioEfetivo || "—"})
                 {localSaidaEfetivo ? <> · Local de saída <strong>{localSaidaEfetivo}</strong></> : null}
               </p>
