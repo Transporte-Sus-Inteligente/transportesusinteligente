@@ -169,9 +169,9 @@ function NovoAgendamento() {
     return ocupacaoDaViagem(
       veiculoCtx, todos,
       search.viagem_data!, search.viagem_veiculo!,
-      search.viagem_saida!, search.viagem_retorno!,
+      saidaEfetiva, retornoEfetivo,
     );
-  }, [temContextoViagem, veiculoCtx, todos, search.viagem_data, search.viagem_veiculo, search.viagem_saida, search.viagem_retorno]);
+  }, [temContextoViagem, veiculoCtx, todos, search.viagem_data, search.viagem_veiculo, saidaEfetiva, retornoEfetivo]);
 
   // Conflito: mesmo paciente já agendado em alguma das datas
   const conflitosDatas = useMemo(() => {
