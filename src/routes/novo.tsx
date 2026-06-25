@@ -12,7 +12,7 @@ import {
 } from "@/lib/pacientes";
 import { listarVeiculos, lugaresDeAgendamento } from "@/lib/veiculos";
 import { listarMotoristas } from "@/lib/motoristas";
-import { ocupacaoDaViagem, viagemDoVeiculoNoPeriodo } from "@/lib/viagens";
+import { ocupacaoDaViagem, viagemDoVeiculoNoPeriodo, localizarViagemPorHorarioPaciente } from "@/lib/viagens";
 import { detectarProximidade } from "@/lib/proximidade";
 import { PageHeader } from "@/components/AppShell";
 import { useAuth } from "@/lib/auth";
@@ -105,19 +105,34 @@ function NovoAgendamento() {
 
   const veiculoCtx = temContextoViagem ? veiculos.find((v) => v.id === search.viagem_veiculo) ?? null : null;
 
-  // Localiza a viagem já existente no mesmo veículo + data + horário de saída + retorno
-  // para REAPROVEITAR automaticamente motorista, destino, local de saída e observações,
-  // mesmo que a URL não traga todos esses campos (ex.: motorista legado salvo como nome).
+  // Localiza a viagem existente. Primeiro tenta período EXATO (saída+retorno da URL).
+  // Se não achar, faz fallback por INTERVALO: usa o horário do procedimento da 1ª linha
+  // e verifica se cai dentro de alguma viagem do veículo na data — assim conseguimos
+  // reaproveitar dados mesmo quando os horários da URL não batem exatamente com o
+  // período cadastrado (ex.: 07:00 vs 07:00:00, ou intervalo levemente diferente).
+  const primeiraLinha = linhas[0];
   const viagemExistente = useMemo(() => {
     if (!temContextoViagem) return null;
-    return viagemDoVeiculoNoPeriodo(
+    const exata = viagemDoVeiculoNoPeriodo(
       todos,
       search.viagem_veiculo!,
       search.viagem_data!,
       search.viagem_saida!,
       search.viagem_retorno!,
     );
-  }, [temContextoViagem, todos, search.viagem_veiculo, search.viagem_data, search.viagem_saida, search.viagem_retorno]);
+    if (exata) return exata;
+    const horarioRef = primeiraLinha?.horario_procedimento || search.viagem_saida!;
+    return localizarViagemPorHorarioPaciente(
+      todos,
+      search.viagem_veiculo!,
+      search.viagem_data!,
+      horarioRef,
+      {
+        municipio_destino: search.viagem_municipio ?? primeiraLinha?.municipio_destino ?? null,
+        unidade_destino: search.viagem_unidade ?? primeiraLinha?.unidade_destino ?? null,
+      },
+    );
+  }, [temContextoViagem, todos, search.viagem_veiculo, search.viagem_data, search.viagem_saida, search.viagem_retorno, search.viagem_municipio, search.viagem_unidade, primeiraLinha?.horario_procedimento, primeiraLinha?.municipio_destino, primeiraLinha?.unidade_destino]);
 
   // Valores efetivos: URL > viagem existente. Aceita "07:00" e "07:00:00" como iguais
   // (viagemDoVeiculoNoPeriodo já normaliza via hhmm).
@@ -130,7 +145,9 @@ function NovoAgendamento() {
   const municipioEfetivo = search.viagem_municipio ?? viagemExistente?.municipio_destino ?? "";
   const unidadeEfetiva = search.viagem_unidade ?? viagemExistente?.unidade_destino ?? "";
   const localSaidaEfetivo = search.viagem_local_saida ?? viagemExistente?.local_saida ?? null;
-  const obsViagemEfetiva = search.viagem_obs ?? null;
+  const obsViagemEfetiva = search.viagem_obs ?? viagemExistente?.observacao_viagem ?? null;
+  const saidaEfetiva = viagemExistente?.horario_saida ?? search.viagem_saida!;
+  const retornoEfetivo = viagemExistente?.horario_retorno_previsto ?? search.viagem_retorno!;
 
   // Quando a viagem existente é descoberta, preencher município/unidade da primeira linha
   // se ainda estiverem vazios (não sobrescreve o que o usuário já digitou).
@@ -152,9 +169,9 @@ function NovoAgendamento() {
     return ocupacaoDaViagem(
       veiculoCtx, todos,
       search.viagem_data!, search.viagem_veiculo!,
-      search.viagem_saida!, search.viagem_retorno!,
+      saidaEfetiva, retornoEfetivo,
     );
-  }, [temContextoViagem, veiculoCtx, todos, search.viagem_data, search.viagem_veiculo, search.viagem_saida, search.viagem_retorno]);
+  }, [temContextoViagem, veiculoCtx, todos, search.viagem_data, search.viagem_veiculo, saidaEfetiva, retornoEfetivo]);
 
   // Conflito: mesmo paciente já agendado em alguma das datas
   const conflitosDatas = useMemo(() => {
@@ -231,8 +248,8 @@ function NovoAgendamento() {
             motorista_id: motoristaIdEfetivo || null,
             motorista_nome: motoristaNomeEfetivo,
             motorista_telefone: motoristaTelEfetivo,
-            horario_saida: search.viagem_saida!,
-            horario_retorno_previsto: search.viagem_retorno!,
+            horario_saida: saidaEfetiva,
+            horario_retorno_previsto: retornoEfetivo,
             local_saida: localSaidaEfetivo,
             observacao_viagem: obsViagemEfetiva,
           } : {}),
@@ -267,7 +284,7 @@ function NovoAgendamento() {
                 {search.viagem_data!.split("-").reverse().join("/")} ·{" "}
                 <strong>{veiculoCtx?.nome ?? "Veículo"}</strong> {veiculoCtx?.placa ? <span className="font-mono">({veiculoCtx.placa})</span> : null} ·{" "}
                 Motorista <strong>{motoristaNomeEfetivo ?? "—"}</strong>{motoristaTelEfetivo ? <> (<span className="font-mono">{motoristaTelEfetivo}</span>)</> : null} ·{" "}
-                Saída <strong>{search.viagem_saida}</strong> → Retorno <strong>{search.viagem_retorno}</strong> ·{" "}
+                Saída <strong>{saidaEfetiva}</strong> → Retorno <strong>{retornoEfetivo}</strong> ·{" "}
                 Destino <strong>{unidadeEfetiva || "—"}</strong> ({municipioEfetivo || "—"})
                 {localSaidaEfetivo ? <> · Local de saída <strong>{localSaidaEfetivo}</strong></> : null}
               </p>
