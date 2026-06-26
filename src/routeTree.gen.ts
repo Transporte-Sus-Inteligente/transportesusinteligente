@@ -16,6 +16,7 @@ import { Route as RelatorioRouteImport } from './routes/relatorio'
 import { Route as PendenteRouteImport } from './routes/pendente'
 import { Route as PacientesRouteImport } from './routes/pacientes'
 import { Route as NovoRouteImport } from './routes/novo'
+import { Route as MunicipalRouteImport } from './routes/municipal'
 import { Route as MotoristasRouteImport } from './routes/motoristas'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as BaseRouteImport } from './routes/base'
@@ -61,6 +62,11 @@ const PacientesRoute = PacientesRouteImport.update({
 const NovoRoute = NovoRouteImport.update({
   id: '/novo',
   path: '/novo',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MunicipalRoute = MunicipalRouteImport.update({
+  id: '/municipal',
+  path: '/municipal',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MotoristasRoute = MotoristasRouteImport.update({
@@ -126,6 +132,7 @@ export interface FileRoutesByFullPath {
   '/base': typeof BaseRoute
   '/login': typeof LoginRoute
   '/motoristas': typeof MotoristasRoute
+  '/municipal': typeof MunicipalRoute
   '/novo': typeof NovoRoute
   '/pacientes': typeof PacientesRoute
   '/pendente': typeof PendenteRoute
@@ -146,6 +153,7 @@ export interface FileRoutesByTo {
   '/base': typeof BaseRoute
   '/login': typeof LoginRoute
   '/motoristas': typeof MotoristasRoute
+  '/municipal': typeof MunicipalRoute
   '/novo': typeof NovoRoute
   '/pacientes': typeof PacientesRoute
   '/pendente': typeof PendenteRoute
@@ -167,6 +175,7 @@ export interface FileRoutesById {
   '/base': typeof BaseRoute
   '/login': typeof LoginRoute
   '/motoristas': typeof MotoristasRoute
+  '/municipal': typeof MunicipalRoute
   '/novo': typeof NovoRoute
   '/pacientes': typeof PacientesRoute
   '/pendente': typeof PendenteRoute
@@ -189,6 +198,7 @@ export interface FileRouteTypes {
     | '/base'
     | '/login'
     | '/motoristas'
+    | '/municipal'
     | '/novo'
     | '/pacientes'
     | '/pendente'
@@ -209,6 +219,7 @@ export interface FileRouteTypes {
     | '/base'
     | '/login'
     | '/motoristas'
+    | '/municipal'
     | '/novo'
     | '/pacientes'
     | '/pendente'
@@ -229,6 +240,7 @@ export interface FileRouteTypes {
     | '/base'
     | '/login'
     | '/motoristas'
+    | '/municipal'
     | '/novo'
     | '/pacientes'
     | '/pendente'
@@ -250,6 +262,7 @@ export interface RootRouteChildren {
   BaseRoute: typeof BaseRoute
   LoginRoute: typeof LoginRoute
   MotoristasRoute: typeof MotoristasRoute
+  MunicipalRoute: typeof MunicipalRoute
   NovoRoute: typeof NovoRoute
   PacientesRoute: typeof PacientesRoute
   PendenteRoute: typeof PendenteRoute
@@ -313,6 +326,13 @@ declare module '@tanstack/react-router' {
       path: '/novo'
       fullPath: '/novo'
       preLoaderRoute: typeof NovoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/municipal': {
+      id: '/municipal'
+      path: '/municipal'
+      fullPath: '/municipal'
+      preLoaderRoute: typeof MunicipalRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/motoristas': {
@@ -402,6 +422,7 @@ const rootRouteChildren: RootRouteChildren = {
   BaseRoute: BaseRoute,
   LoginRoute: LoginRoute,
   MotoristasRoute: MotoristasRoute,
+  MunicipalRoute: MunicipalRoute,
   NovoRoute: NovoRoute,
   PacientesRoute: PacientesRoute,
   PendenteRoute: PendenteRoute,
