@@ -74,12 +74,24 @@ export function setUsuario(_nome: string) {
   // Identidade vem da sessão autenticada; este método não persiste mais nada.
 }
 
-export async function listarAgendamentos() {
-  const { data, error } = await supabase
+/**
+ * Lista agendamentos.
+ *
+ * Etapa L.1: por padrão filtra `tipo_transporte = 'intermunicipal'` para que
+ * as telas atuais (/novo, /viagens, /relatorio, /agenda, /base, /index,
+ * /atendimento, /veiculos) sigam mostrando exatamente o que mostravam antes
+ * do módulo municipal existir. O fluxo municipal (futuro) deve passar
+ * `tipo: 'municipal'` explicitamente.
+ */
+export async function listarAgendamentos(opts?: { tipo?: "intermunicipal" | "municipal" | "hemodialise" | "todos" }) {
+  const tipo = opts?.tipo ?? "intermunicipal";
+  let q = supabase
     .from("agendamentos")
     .select("*")
     .order("data_viagem", { ascending: true })
     .order("horario_procedimento", { ascending: true });
+  if (tipo !== "todos") q = q.eq("tipo_transporte", tipo);
+  const { data, error } = await q;
   if (error) throw error;
   return data;
 }
