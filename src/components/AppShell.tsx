@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
-import { LayoutDashboard, CalendarPlus, ClipboardList, Database, Printer, Heart, User, Truck, Users, LogOut, UserCircle2, Hospital, FileText, UserCog, PhoneCall, UserCheck } from "lucide-react";
+import { LayoutDashboard, CalendarPlus, ClipboardList, Database, Printer, Heart, User, Truck, Users, LogOut, UserCircle2, Hospital, FileText, UserCog, PhoneCall, UserCheck, Building2 } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { useAuth, setorLabel, type AppRole } from "@/lib/auth";
 
@@ -20,6 +20,13 @@ const NAV: NavItem[] = [
   { to: "/admin/profissionais", label: "Profissionais", icon: UserCheck, roles: ["admin"] },
 ];
 
+const NAV_MUNICIPAL: NavItem[] = [
+  { to: "/municipal", label: "Painel Municipal", icon: Building2, roles: ["admin", "logistica", "marcacao"] },
+  { to: "/municipal/novo", label: "Nova Marcação", icon: CalendarPlus, roles: ["admin", "logistica", "marcacao"] },
+  { to: "/municipal/viagens", label: "Viagens Municipais", icon: Truck, roles: ["admin", "logistica", "marcacao"] },
+];
+
+
 const PUBLIC_ROUTES = ["/login", "/signup", "/pendente"];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -38,6 +45,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [loading, session, isAprovado, isPublic, loc.pathname, nav]);
 
   const visibleNav = useMemo(() => NAV.filter((n) => n.roles.some((r) => roles.includes(r))), [roles]);
+  const visibleMunicipal = useMemo(() => NAV_MUNICIPAL.filter((n) => n.roles.some((r) => roles.includes(r))), [roles]);
 
   // Public/print pages render bare
   if (isPublic || isPrint) return <>{children}</>;
@@ -58,7 +66,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
-        <nav className="flex-1 px-3 py-4 space-y-1">
+        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
           {visibleNav.map(({ to, label, icon: Icon }) => {
             const active = loc.pathname === to;
             return (
@@ -68,7 +76,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </Link>
             );
           })}
+          {visibleMunicipal.length > 0 && (
+            <>
+              <div className="pt-4 pb-1 px-3 text-[10px] uppercase tracking-wider opacity-60">Transporte Municipal</div>
+              {visibleMunicipal.map(({ to, label, icon: Icon }) => {
+                const active = loc.pathname === to;
+                return (
+                  <Link key={to} to={to} className={`flex items-center gap-3 rounded-md px-3 py-2.5 text-sm transition-colors ${active ? "bg-sidebar-active text-white shadow-sm" : "hover:bg-white/5"}`}>
+                    <Icon className="h-4 w-4" />
+                    {label}
+                  </Link>
+                );
+              })}
+            </>
+          )}
         </nav>
+
 
         <div className="px-4 py-4 border-t border-white/10 text-xs space-y-2">
           <div className="flex items-center gap-2">

@@ -25,7 +25,9 @@ export type CriteriosProximidade = {
   cep_destino?: string | null;
   horario_procedimento?: string | null;
   ignorarId?: string | null;
+  tipo_transporte?: "intermunicipal" | "municipal" | "hemodialise";
 };
+
 
 /** Remove traços, pontos, espaços e qualquer caractere não numérico do CEP. */
 export function normalizarCEP(v?: string | null): string {
@@ -81,10 +83,11 @@ export async function detectarProximidade(criterios: CriteriosProximidade): Prom
     .from("agendamentos")
     .select("*")
     .eq("data_viagem", criterios.data_viagem)
-    .eq("tipo_transporte", "intermunicipal")
+    .eq("tipo_transporte", criterios.tipo_transporte ?? "intermunicipal")
     .neq("status", "Cancelado");
   if (error) throw error;
   const rows = (data ?? []).filter((r) => r.id !== criterios.ignorarId);
+
   const resultado: AgendamentoProximo[] = [];
 
   for (const r of rows) {
