@@ -26,6 +26,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as ViagensIndexRouteImport } from './routes/viagens.index'
 import { Route as MunicipalIndexRouteImport } from './routes/municipal.index'
 import { Route as VoucherIdRouteImport } from './routes/voucher.$id'
+import { Route as MunicipalNovoRouteImport } from './routes/municipal.novo'
 import { Route as AdminUsuariosRouteImport } from './routes/admin.usuarios'
 import { Route as AdminProfissionaisRouteImport } from './routes/admin.profissionais'
 import { Route as ViagensDataVeiculoIdRouteImport } from './routes/viagens.$data.$veiculoId'
@@ -115,6 +116,11 @@ const VoucherIdRoute = VoucherIdRouteImport.update({
   path: '/voucher/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MunicipalNovoRoute = MunicipalNovoRouteImport.update({
+  id: '/novo',
+  path: '/novo',
+  getParentRoute: () => MunicipalRoute,
+} as any)
 const AdminUsuariosRoute = AdminUsuariosRouteImport.update({
   id: '/admin/usuarios',
   path: '/admin/usuarios',
@@ -148,6 +154,7 @@ export interface FileRoutesByFullPath {
   '/veiculos': typeof VeiculosRoute
   '/admin/profissionais': typeof AdminProfissionaisRoute
   '/admin/usuarios': typeof AdminUsuariosRoute
+  '/municipal/novo': typeof MunicipalNovoRoute
   '/voucher/$id': typeof VoucherIdRoute
   '/municipal/': typeof MunicipalIndexRoute
   '/viagens/': typeof ViagensIndexRoute
@@ -169,6 +176,7 @@ export interface FileRoutesByTo {
   '/veiculos': typeof VeiculosRoute
   '/admin/profissionais': typeof AdminProfissionaisRoute
   '/admin/usuarios': typeof AdminUsuariosRoute
+  '/municipal/novo': typeof MunicipalNovoRoute
   '/voucher/$id': typeof VoucherIdRoute
   '/municipal': typeof MunicipalIndexRoute
   '/viagens': typeof ViagensIndexRoute
@@ -192,6 +200,7 @@ export interface FileRoutesById {
   '/veiculos': typeof VeiculosRoute
   '/admin/profissionais': typeof AdminProfissionaisRoute
   '/admin/usuarios': typeof AdminUsuariosRoute
+  '/municipal/novo': typeof MunicipalNovoRoute
   '/voucher/$id': typeof VoucherIdRoute
   '/municipal/': typeof MunicipalIndexRoute
   '/viagens/': typeof ViagensIndexRoute
@@ -216,6 +225,7 @@ export interface FileRouteTypes {
     | '/veiculos'
     | '/admin/profissionais'
     | '/admin/usuarios'
+    | '/municipal/novo'
     | '/voucher/$id'
     | '/municipal/'
     | '/viagens/'
@@ -237,6 +247,7 @@ export interface FileRouteTypes {
     | '/veiculos'
     | '/admin/profissionais'
     | '/admin/usuarios'
+    | '/municipal/novo'
     | '/voucher/$id'
     | '/municipal'
     | '/viagens'
@@ -259,6 +270,7 @@ export interface FileRouteTypes {
     | '/veiculos'
     | '/admin/profissionais'
     | '/admin/usuarios'
+    | '/municipal/novo'
     | '/voucher/$id'
     | '/municipal/'
     | '/viagens/'
@@ -408,6 +420,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VoucherIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/municipal/novo': {
+      id: '/municipal/novo'
+      path: '/novo'
+      fullPath: '/municipal/novo'
+      preLoaderRoute: typeof MunicipalNovoRouteImport
+      parentRoute: typeof MunicipalRoute
+    }
     '/admin/usuarios': {
       id: '/admin/usuarios'
       path: '/admin/usuarios'
@@ -433,10 +452,12 @@ declare module '@tanstack/react-router' {
 }
 
 interface MunicipalRouteChildren {
+  MunicipalNovoRoute: typeof MunicipalNovoRoute
   MunicipalIndexRoute: typeof MunicipalIndexRoute
 }
 
 const MunicipalRouteChildren: MunicipalRouteChildren = {
+  MunicipalNovoRoute: MunicipalNovoRoute,
   MunicipalIndexRoute: MunicipalIndexRoute,
 }
 
