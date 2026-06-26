@@ -15,7 +15,7 @@ import {
   formatarCPF,
   type Paciente,
 } from "@/lib/pacientes";
-import { listarVeiculos, lugaresDeAgendamento } from "@/lib/veiculos";
+import { listarVeiculos } from "@/lib/veiculos";
 import { listarMotoristas } from "@/lib/motoristas";
 import {
   ocupacaoDaViagem,
