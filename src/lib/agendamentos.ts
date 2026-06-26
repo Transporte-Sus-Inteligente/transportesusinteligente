@@ -74,12 +74,29 @@ export function setUsuario(_nome: string) {
   // Identidade vem da sessão autenticada; este método não persiste mais nada.
 }
 
+/**
+ * Lista agendamentos do fluxo INTERMUNICIPAL (transporte longo já existente).
+ *
+ * Etapa L.1: o filtro `tipo_transporte = 'intermunicipal'` garante que as
+ * telas atuais (/novo, /viagens, /relatorio, /agenda, /base, /index,
+ * /atendimento, /veiculos) sigam mostrando exatamente o que mostravam antes
+ * do módulo municipal existir. O fluxo municipal (futuro) deve chamar
+ * `listarAgendamentosPorTipo('municipal')`.
+ */
 export async function listarAgendamentos() {
-  const { data, error } = await supabase
+  return listarAgendamentosPorTipo("intermunicipal");
+}
+
+export async function listarAgendamentosPorTipo(
+  tipo: "intermunicipal" | "municipal" | "hemodialise" | "todos",
+) {
+  let q = supabase
     .from("agendamentos")
     .select("*")
     .order("data_viagem", { ascending: true })
     .order("horario_procedimento", { ascending: true });
+  if (tipo !== "todos") q = q.eq("tipo_transporte", tipo);
+  const { data, error } = await q;
   if (error) throw error;
   return data;
 }

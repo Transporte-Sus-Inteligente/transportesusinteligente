@@ -79,6 +79,8 @@ export type Database = {
           raca_cor: string | null
           status: Database["public"]["Enums"]["agendamento_status"]
           telefone: string
+          tipo_atendimento_municipal: string | null
+          tipo_transporte: string
           unidade_destino: string
           unidade_solicitante: string
           updated_at: string
@@ -126,6 +128,8 @@ export type Database = {
           raca_cor?: string | null
           status?: Database["public"]["Enums"]["agendamento_status"]
           telefone: string
+          tipo_atendimento_municipal?: string | null
+          tipo_transporte?: string
           unidade_destino: string
           unidade_solicitante: string
           updated_at?: string
@@ -173,6 +177,8 @@ export type Database = {
           raca_cor?: string | null
           status?: Database["public"]["Enums"]["agendamento_status"]
           telefone?: string
+          tipo_atendimento_municipal?: string | null
+          tipo_transporte?: string
           unidade_destino?: string
           unidade_solicitante?: string
           updated_at?: string
