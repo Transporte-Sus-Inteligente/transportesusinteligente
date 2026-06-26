@@ -25,7 +25,9 @@ export type CriteriosProximidade = {
   cep_destino?: string | null;
   horario_procedimento?: string | null;
   ignorarId?: string | null;
+  tipo_transporte?: "intermunicipal" | "municipal" | "hemodialise";
 };
+
 
 /** Remove traços, pontos, espaços e qualquer caractere não numérico do CEP. */
 export function normalizarCEP(v?: string | null): string {
