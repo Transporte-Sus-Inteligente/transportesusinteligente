@@ -76,6 +76,7 @@ export type Database = {
           observacoes: string | null
           paciente_id: string | null
           procedimento: string
+          programacao_hemodialise_id: string | null
           raca_cor: string | null
           status: Database["public"]["Enums"]["agendamento_status"]
           telefone: string
@@ -125,6 +126,7 @@ export type Database = {
           observacoes?: string | null
           paciente_id?: string | null
           procedimento: string
+          programacao_hemodialise_id?: string | null
           raca_cor?: string | null
           status?: Database["public"]["Enums"]["agendamento_status"]
           telefone: string
@@ -174,6 +176,7 @@ export type Database = {
           observacoes?: string | null
           paciente_id?: string | null
           procedimento?: string
+          programacao_hemodialise_id?: string | null
           raca_cor?: string | null
           status?: Database["public"]["Enums"]["agendamento_status"]
           telefone?: string
@@ -199,6 +202,13 @@ export type Database = {
             columns: ["paciente_id"]
             isOneToOne: false
             referencedRelation: "pacientes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agendamentos_programacao_hemodialise_id_fkey"
+            columns: ["programacao_hemodialise_id"]
+            isOneToOne: false
+            referencedRelation: "programacoes_hemodialise"
             referencedColumns: ["id"]
           },
           {
@@ -574,6 +584,104 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      programacoes_hemodialise: {
+        Row: {
+          acompanhante: Json | null
+          ativo: boolean
+          created_at: string
+          criado_por: string | null
+          criado_por_user_id: string | null
+          data_fim: string | null
+          data_inicio: string
+          dias_semana: number[]
+          horario_retorno_previsto: string | null
+          horario_saida: string | null
+          horario_sessao: string
+          id: string
+          motorista_id: string | null
+          municipio_clinica: string
+          observacoes: string | null
+          paciente_id: string
+          unidade_clinica: string | null
+          unidade_saude_id: string | null
+          updated_at: string
+          veiculo_id: string | null
+        }
+        Insert: {
+          acompanhante?: Json | null
+          ativo?: boolean
+          created_at?: string
+          criado_por?: string | null
+          criado_por_user_id?: string | null
+          data_fim?: string | null
+          data_inicio: string
+          dias_semana?: number[]
+          horario_retorno_previsto?: string | null
+          horario_saida?: string | null
+          horario_sessao: string
+          id?: string
+          motorista_id?: string | null
+          municipio_clinica: string
+          observacoes?: string | null
+          paciente_id: string
+          unidade_clinica?: string | null
+          unidade_saude_id?: string | null
+          updated_at?: string
+          veiculo_id?: string | null
+        }
+        Update: {
+          acompanhante?: Json | null
+          ativo?: boolean
+          created_at?: string
+          criado_por?: string | null
+          criado_por_user_id?: string | null
+          data_fim?: string | null
+          data_inicio?: string
+          dias_semana?: number[]
+          horario_retorno_previsto?: string | null
+          horario_saida?: string | null
+          horario_sessao?: string
+          id?: string
+          motorista_id?: string | null
+          municipio_clinica?: string
+          observacoes?: string | null
+          paciente_id?: string
+          unidade_clinica?: string | null
+          unidade_saude_id?: string | null
+          updated_at?: string
+          veiculo_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "programacoes_hemodialise_motorista_id_fkey"
+            columns: ["motorista_id"]
+            isOneToOne: false
+            referencedRelation: "motoristas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "programacoes_hemodialise_paciente_id_fkey"
+            columns: ["paciente_id"]
+            isOneToOne: false
+            referencedRelation: "pacientes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "programacoes_hemodialise_unidade_saude_id_fkey"
+            columns: ["unidade_saude_id"]
+            isOneToOne: false
+            referencedRelation: "unidades_saude"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "programacoes_hemodialise_veiculo_id_fkey"
+            columns: ["veiculo_id"]
+            isOneToOne: false
+            referencedRelation: "veiculos"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       unidades_importacoes: {
         Row: {
