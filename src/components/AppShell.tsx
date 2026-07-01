@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
-import { LayoutDashboard, CalendarPlus, ClipboardList, Database, Printer, Heart, User, Truck, Users, LogOut, UserCircle2, Hospital, FileText, UserCog, PhoneCall, UserCheck, Building2, BarChart3 } from "lucide-react";
+import { LayoutDashboard, CalendarPlus, ClipboardList, Database, Printer, Heart, User, Truck, Users, LogOut, UserCircle2, Hospital, FileText, UserCog, PhoneCall, UserCheck, Building2, BarChart3, Activity } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { useAuth, setorLabel, type AppRole } from "@/lib/auth";
 
@@ -28,6 +28,12 @@ const NAV_MUNICIPAL: NavItem[] = [
 ];
 
 
+const NAV_HEMODIALISE: NavItem[] = [
+  { to: "/hemodialise", label: "Painel Hemodiálise", icon: Activity, roles: ["admin", "logistica", "marcacao"] },
+  { to: "/hemodialise/pacientes", label: "Pacientes Hemodiálise", icon: Users, roles: ["admin", "logistica", "marcacao"] },
+  { to: "/hemodialise/pacientes/novo", label: "Nova Programação", icon: CalendarPlus, roles: ["admin", "logistica", "marcacao"] },
+];
+
 const PUBLIC_ROUTES = ["/login", "/signup", "/pendente"];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -47,6 +53,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const visibleNav = useMemo(() => NAV.filter((n) => n.roles.some((r) => roles.includes(r))), [roles]);
   const visibleMunicipal = useMemo(() => NAV_MUNICIPAL.filter((n) => n.roles.some((r) => roles.includes(r))), [roles]);
+  const visibleHemodialise = useMemo(() => NAV_HEMODIALISE.filter((n) => n.roles.some((r) => roles.includes(r))), [roles]);
 
   // Public/print pages render bare
   if (isPublic || isPrint) return <>{children}</>;
@@ -81,6 +88,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <>
               <div className="pt-4 pb-1 px-3 text-[10px] uppercase tracking-wider opacity-60">Transporte Municipal</div>
               {visibleMunicipal.map(({ to, label, icon: Icon }) => {
+                const active = loc.pathname === to;
+                return (
+                  <Link key={to} to={to} className={`flex items-center gap-3 rounded-md px-3 py-2.5 text-sm transition-colors ${active ? "bg-sidebar-active text-white shadow-sm" : "hover:bg-white/5"}`}>
+                    <Icon className="h-4 w-4" />
+                    {label}
+                  </Link>
+                );
+              })}
+            </>
+          )}
+          {visibleHemodialise.length > 0 && (
+            <>
+              <div className="pt-4 pb-1 px-3 text-[10px] uppercase tracking-wider opacity-60">Hemodiálise</div>
+              {visibleHemodialise.map(({ to, label, icon: Icon }) => {
                 const active = loc.pathname === to;
                 return (
                   <Link key={to} to={to} className={`flex items-center gap-3 rounded-md px-3 py-2.5 text-sm transition-colors ${active ? "bg-sidebar-active text-white shadow-sm" : "hover:bg-white/5"}`}>
