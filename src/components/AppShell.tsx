@@ -98,6 +98,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               })}
             </>
           )}
+          {visibleHemodialise.length > 0 && (
+            <>
+              <div className="pt-4 pb-1 px-3 text-[10px] uppercase tracking-wider opacity-60">Hemodiálise</div>
+              {visibleHemodialise.map(({ to, label, icon: Icon }) => {
+                const active = loc.pathname === to;
+                return (
+                  <Link key={to} to={to} className={`flex items-center gap-3 rounded-md px-3 py-2.5 text-sm transition-colors ${active ? "bg-sidebar-active text-white shadow-sm" : "hover:bg-white/5"}`}>
+                    <Icon className="h-4 w-4" />
+                    {label}
+                  </Link>
+                );
+              })}
+            </>
+          )}
         </nav>
 
 
