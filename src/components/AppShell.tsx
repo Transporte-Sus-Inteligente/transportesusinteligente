@@ -32,6 +32,7 @@ const NAV_HEMODIALISE: NavItem[] = [
   { to: "/hemodialise", label: "Painel Hemodiálise", icon: Activity, roles: ["admin", "logistica", "marcacao"] },
   { to: "/hemodialise/pacientes", label: "Pacientes Hemodiálise", icon: Users, roles: ["admin", "logistica", "marcacao"] },
   { to: "/hemodialise/pacientes/novo", label: "Nova Programação", icon: CalendarPlus, roles: ["admin", "logistica", "marcacao"] },
+  { to: "/hemodialise/gerar", label: "Gerar Transportes", icon: Truck, roles: ["admin", "logistica", "marcacao"] },
 ];
 
 const PUBLIC_ROUTES = ["/login", "/signup", "/pendente"];

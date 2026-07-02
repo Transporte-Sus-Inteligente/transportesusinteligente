@@ -31,6 +31,7 @@ import { Route as VoucherIdRouteImport } from './routes/voucher.$id'
 import { Route as MunicipalViagensRouteImport } from './routes/municipal.viagens'
 import { Route as MunicipalRelatoriosRouteImport } from './routes/municipal.relatorios'
 import { Route as MunicipalNovoRouteImport } from './routes/municipal.novo'
+import { Route as HemodialiseGerarRouteImport } from './routes/hemodialise.gerar'
 import { Route as AdminUsuariosRouteImport } from './routes/admin.usuarios'
 import { Route as AdminProfissionaisRouteImport } from './routes/admin.profissionais'
 import { Route as HemodialisePacientesIndexRouteImport } from './routes/hemodialise.pacientes.index'
@@ -148,6 +149,11 @@ const MunicipalNovoRoute = MunicipalNovoRouteImport.update({
   path: '/novo',
   getParentRoute: () => MunicipalRoute,
 } as any)
+const HemodialiseGerarRoute = HemodialiseGerarRouteImport.update({
+  id: '/gerar',
+  path: '/gerar',
+  getParentRoute: () => HemodialiseRoute,
+} as any)
 const AdminUsuariosRoute = AdminUsuariosRouteImport.update({
   id: '/admin/usuarios',
   path: '/admin/usuarios',
@@ -199,6 +205,7 @@ export interface FileRoutesByFullPath {
   '/veiculos': typeof VeiculosRoute
   '/admin/profissionais': typeof AdminProfissionaisRoute
   '/admin/usuarios': typeof AdminUsuariosRoute
+  '/hemodialise/gerar': typeof HemodialiseGerarRoute
   '/municipal/novo': typeof MunicipalNovoRoute
   '/municipal/relatorios': typeof MunicipalRelatoriosRoute
   '/municipal/viagens': typeof MunicipalViagensRoute
@@ -227,6 +234,7 @@ export interface FileRoutesByTo {
   '/veiculos': typeof VeiculosRoute
   '/admin/profissionais': typeof AdminProfissionaisRoute
   '/admin/usuarios': typeof AdminUsuariosRoute
+  '/hemodialise/gerar': typeof HemodialiseGerarRoute
   '/municipal/novo': typeof MunicipalNovoRoute
   '/municipal/relatorios': typeof MunicipalRelatoriosRoute
   '/municipal/viagens': typeof MunicipalViagensRoute
@@ -258,6 +266,7 @@ export interface FileRoutesById {
   '/veiculos': typeof VeiculosRoute
   '/admin/profissionais': typeof AdminProfissionaisRoute
   '/admin/usuarios': typeof AdminUsuariosRoute
+  '/hemodialise/gerar': typeof HemodialiseGerarRoute
   '/municipal/novo': typeof MunicipalNovoRoute
   '/municipal/relatorios': typeof MunicipalRelatoriosRoute
   '/municipal/viagens': typeof MunicipalViagensRoute
@@ -290,6 +299,7 @@ export interface FileRouteTypes {
     | '/veiculos'
     | '/admin/profissionais'
     | '/admin/usuarios'
+    | '/hemodialise/gerar'
     | '/municipal/novo'
     | '/municipal/relatorios'
     | '/municipal/viagens'
@@ -318,6 +328,7 @@ export interface FileRouteTypes {
     | '/veiculos'
     | '/admin/profissionais'
     | '/admin/usuarios'
+    | '/hemodialise/gerar'
     | '/municipal/novo'
     | '/municipal/relatorios'
     | '/municipal/viagens'
@@ -348,6 +359,7 @@ export interface FileRouteTypes {
     | '/veiculos'
     | '/admin/profissionais'
     | '/admin/usuarios'
+    | '/hemodialise/gerar'
     | '/municipal/novo'
     | '/municipal/relatorios'
     | '/municipal/viagens'
@@ -540,6 +552,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MunicipalNovoRouteImport
       parentRoute: typeof MunicipalRoute
     }
+    '/hemodialise/gerar': {
+      id: '/hemodialise/gerar'
+      path: '/gerar'
+      fullPath: '/hemodialise/gerar'
+      preLoaderRoute: typeof HemodialiseGerarRouteImport
+      parentRoute: typeof HemodialiseRoute
+    }
     '/admin/usuarios': {
       id: '/admin/usuarios'
       path: '/admin/usuarios'
@@ -586,6 +605,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface HemodialiseRouteChildren {
+  HemodialiseGerarRoute: typeof HemodialiseGerarRoute
   HemodialiseIndexRoute: typeof HemodialiseIndexRoute
   HemodialisePacientesIdRoute: typeof HemodialisePacientesIdRoute
   HemodialisePacientesNovoRoute: typeof HemodialisePacientesNovoRoute
@@ -593,6 +613,7 @@ interface HemodialiseRouteChildren {
 }
 
 const HemodialiseRouteChildren: HemodialiseRouteChildren = {
+  HemodialiseGerarRoute: HemodialiseGerarRoute,
   HemodialiseIndexRoute: HemodialiseIndexRoute,
   HemodialisePacientesIdRoute: HemodialisePacientesIdRoute,
   HemodialisePacientesNovoRoute: HemodialisePacientesNovoRoute,
