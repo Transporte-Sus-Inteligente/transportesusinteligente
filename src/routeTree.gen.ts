@@ -31,6 +31,7 @@ import { Route as VoucherIdRouteImport } from './routes/voucher.$id'
 import { Route as MunicipalViagensRouteImport } from './routes/municipal.viagens'
 import { Route as MunicipalRelatoriosRouteImport } from './routes/municipal.relatorios'
 import { Route as MunicipalNovoRouteImport } from './routes/municipal.novo'
+import { Route as HemodialiseTransportesRouteImport } from './routes/hemodialise.transportes'
 import { Route as HemodialiseGerarRouteImport } from './routes/hemodialise.gerar'
 import { Route as AdminUsuariosRouteImport } from './routes/admin.usuarios'
 import { Route as AdminProfissionaisRouteImport } from './routes/admin.profissionais'
@@ -149,6 +150,11 @@ const MunicipalNovoRoute = MunicipalNovoRouteImport.update({
   path: '/novo',
   getParentRoute: () => MunicipalRoute,
 } as any)
+const HemodialiseTransportesRoute = HemodialiseTransportesRouteImport.update({
+  id: '/transportes',
+  path: '/transportes',
+  getParentRoute: () => HemodialiseRoute,
+} as any)
 const HemodialiseGerarRoute = HemodialiseGerarRouteImport.update({
   id: '/gerar',
   path: '/gerar',
@@ -206,6 +212,7 @@ export interface FileRoutesByFullPath {
   '/admin/profissionais': typeof AdminProfissionaisRoute
   '/admin/usuarios': typeof AdminUsuariosRoute
   '/hemodialise/gerar': typeof HemodialiseGerarRoute
+  '/hemodialise/transportes': typeof HemodialiseTransportesRoute
   '/municipal/novo': typeof MunicipalNovoRoute
   '/municipal/relatorios': typeof MunicipalRelatoriosRoute
   '/municipal/viagens': typeof MunicipalViagensRoute
@@ -235,6 +242,7 @@ export interface FileRoutesByTo {
   '/admin/profissionais': typeof AdminProfissionaisRoute
   '/admin/usuarios': typeof AdminUsuariosRoute
   '/hemodialise/gerar': typeof HemodialiseGerarRoute
+  '/hemodialise/transportes': typeof HemodialiseTransportesRoute
   '/municipal/novo': typeof MunicipalNovoRoute
   '/municipal/relatorios': typeof MunicipalRelatoriosRoute
   '/municipal/viagens': typeof MunicipalViagensRoute
@@ -267,6 +275,7 @@ export interface FileRoutesById {
   '/admin/profissionais': typeof AdminProfissionaisRoute
   '/admin/usuarios': typeof AdminUsuariosRoute
   '/hemodialise/gerar': typeof HemodialiseGerarRoute
+  '/hemodialise/transportes': typeof HemodialiseTransportesRoute
   '/municipal/novo': typeof MunicipalNovoRoute
   '/municipal/relatorios': typeof MunicipalRelatoriosRoute
   '/municipal/viagens': typeof MunicipalViagensRoute
@@ -300,6 +309,7 @@ export interface FileRouteTypes {
     | '/admin/profissionais'
     | '/admin/usuarios'
     | '/hemodialise/gerar'
+    | '/hemodialise/transportes'
     | '/municipal/novo'
     | '/municipal/relatorios'
     | '/municipal/viagens'
@@ -329,6 +339,7 @@ export interface FileRouteTypes {
     | '/admin/profissionais'
     | '/admin/usuarios'
     | '/hemodialise/gerar'
+    | '/hemodialise/transportes'
     | '/municipal/novo'
     | '/municipal/relatorios'
     | '/municipal/viagens'
@@ -360,6 +371,7 @@ export interface FileRouteTypes {
     | '/admin/profissionais'
     | '/admin/usuarios'
     | '/hemodialise/gerar'
+    | '/hemodialise/transportes'
     | '/municipal/novo'
     | '/municipal/relatorios'
     | '/municipal/viagens'
@@ -552,6 +564,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MunicipalNovoRouteImport
       parentRoute: typeof MunicipalRoute
     }
+    '/hemodialise/transportes': {
+      id: '/hemodialise/transportes'
+      path: '/transportes'
+      fullPath: '/hemodialise/transportes'
+      preLoaderRoute: typeof HemodialiseTransportesRouteImport
+      parentRoute: typeof HemodialiseRoute
+    }
     '/hemodialise/gerar': {
       id: '/hemodialise/gerar'
       path: '/gerar'
@@ -606,6 +625,7 @@ declare module '@tanstack/react-router' {
 
 interface HemodialiseRouteChildren {
   HemodialiseGerarRoute: typeof HemodialiseGerarRoute
+  HemodialiseTransportesRoute: typeof HemodialiseTransportesRoute
   HemodialiseIndexRoute: typeof HemodialiseIndexRoute
   HemodialisePacientesIdRoute: typeof HemodialisePacientesIdRoute
   HemodialisePacientesNovoRoute: typeof HemodialisePacientesNovoRoute
@@ -614,6 +634,7 @@ interface HemodialiseRouteChildren {
 
 const HemodialiseRouteChildren: HemodialiseRouteChildren = {
   HemodialiseGerarRoute: HemodialiseGerarRoute,
+  HemodialiseTransportesRoute: HemodialiseTransportesRoute,
   HemodialiseIndexRoute: HemodialiseIndexRoute,
   HemodialisePacientesIdRoute: HemodialisePacientesIdRoute,
   HemodialisePacientesNovoRoute: HemodialisePacientesNovoRoute,
@@ -667,13 +688,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
