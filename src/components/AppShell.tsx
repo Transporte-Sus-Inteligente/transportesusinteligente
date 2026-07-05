@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
-import { LayoutDashboard, CalendarPlus, ClipboardList, Database, Printer, Heart, User, Truck, Users, LogOut, UserCircle2, Hospital, FileText, UserCog, PhoneCall, UserCheck, Building2, BarChart3, Activity } from "lucide-react";
+import { LayoutDashboard, CalendarPlus, ClipboardList, Database, Printer, Heart, User, Truck, Users, LogOut, UserCircle2, Hospital, FileText, UserCog, PhoneCall, UserCheck, Building2, BarChart3, Activity, PieChart } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { useAuth, setorLabel, type AppRole } from "@/lib/auth";
 
@@ -34,6 +34,7 @@ const NAV_HEMODIALISE: NavItem[] = [
   { to: "/hemodialise/pacientes/novo", label: "Nova Programação", icon: CalendarPlus, roles: ["admin", "logistica", "marcacao"] },
   { to: "/hemodialise/gerar", label: "Gerar Transportes", icon: Truck, roles: ["admin", "logistica", "marcacao"] },
   { to: "/hemodialise/transportes", label: "Agenda de Transportes", icon: ClipboardList, roles: ["admin", "logistica", "marcacao"] },
+  { to: "/hemodialise/relatorios", label: "Relatórios", icon: PieChart, roles: ["admin", "logistica", "marcacao"] },
 ];
 
 const PUBLIC_ROUTES = ["/login", "/signup", "/pendente"];
