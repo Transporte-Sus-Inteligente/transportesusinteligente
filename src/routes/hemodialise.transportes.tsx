@@ -276,6 +276,8 @@ function AgendaTransportesHemodialise() {
             onEditar={setEditando}
             onStatus={acaoStatus}
             onCancelar={acaoCancelar}
+            onDefinirIda={(a, trecho) => setDialogIda({ a, trecho })}
+            onDefinirRetorno={(a, trecho) => setDialogRetorno({ a, trecho })}
           />
         )}
       </div>
@@ -287,6 +289,30 @@ function AgendaTransportesHemodialise() {
           motoristas={motoristas}
           onClose={() => setEditando(null)}
           onSaved={() => { setEditando(null); invalidate(); }}
+        />
+      )}
+
+      {dialogIda && (
+        <TrechoIdaDialog
+          open
+          onOpenChange={(o) => { if (!o) setDialogIda(null); }}
+          agendamento={dialogIda.a}
+          trecho={dialogIda.trecho}
+          veiculos={veiculos}
+          motoristas={motoristas}
+          onSaved={() => { invalidateTrechos(); }}
+        />
+      )}
+
+      {dialogRetorno && (
+        <TrechoRetornoDialog
+          open
+          onOpenChange={(o) => { if (!o) setDialogRetorno(null); }}
+          agendamento={dialogRetorno.a}
+          trecho={dialogRetorno.trecho}
+          veiculos={veiculos}
+          motoristas={motoristas}
+          onSaved={() => { invalidateTrechos(); }}
         />
       )}
     </>
