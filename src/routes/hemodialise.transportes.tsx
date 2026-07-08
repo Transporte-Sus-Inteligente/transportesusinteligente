@@ -485,11 +485,11 @@ function ListaDiaria({
                   </td>
                   <td className="px-2 py-2">
                     <div className="flex flex-wrap gap-1">
-                      <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={placeholderModal}>
-                        <ArrowRight className="h-3 w-3 mr-1" /> Definir ida
+                      <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => onDefinirIda(a, ida)}>
+                        <ArrowRight className="h-3 w-3 mr-1" /> {ida.origem === "trecho" ? "Editar ida" : "Definir ida"}
                       </Button>
-                      <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={placeholderModal}>
-                        <ArrowLeft className="h-3 w-3 mr-1" /> Definir retorno
+                      <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => onDefinirRetorno(a, retorno)}>
+                        <ArrowLeft className="h-3 w-3 mr-1" /> {retorno.origem === "trecho" ? "Editar retorno" : "Definir retorno"}
                       </Button>
                       <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => onEditar(a)}>
                         <RefreshCw className="h-3 w-3 mr-1" /> Editar
