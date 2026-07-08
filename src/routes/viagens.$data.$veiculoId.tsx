@@ -45,10 +45,11 @@ function ViagemDetalhe() {
   const pacientesOrdenados = useMemo(() => {
     if (!viagem) return [];
     return ordemSugeridaRota(viagem.pacientes, (r) => ({
+      // Rota baseada no LOCAL DE DESTINO (unidade), não no endereço residencial do paciente.
       municipio: r.municipio_destino,
-      bairro: r.bairro,
-      cep: r.cep,
       unidade: r.unidade_destino,
+      bairro: null, // bairro/CEP da unidade não são armazenados no agendamento
+      cep: null,
       horario: r.horario_procedimento,
     }));
   }, [viagem]);
