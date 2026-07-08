@@ -13,6 +13,7 @@
 
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
+import { upsertTrechoHemodialise } from "./hemodialiseTrechos";
 
 export type ProgramacaoHemodialise = Database["public"]["Tables"]["programacoes_hemodialise"]["Row"];
 export type ProgramacaoHemodialiseInsert = Database["public"]["Tables"]["programacoes_hemodialise"]["Insert"];
