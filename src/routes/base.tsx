@@ -103,17 +103,27 @@ function BaseDados() {
         }
       />
       <div className="p-8 space-y-5">
-        <div className="rounded-xl border bg-card p-4 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div className="rounded-xl border bg-card p-4 grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3">
           <input type="date" value={data} onChange={(e) => setData(e.target.value)} className="filter" />
           <input placeholder="Paciente / CPF" value={paciente} onChange={(e) => setPaciente(e.target.value)} className="filter" />
           <input placeholder="Município" value={municipio} onChange={(e) => setMunicipio(e.target.value)} className="filter" />
           <input placeholder="Unidade" value={unidade} onChange={(e) => setUnidade(e.target.value)} className="filter" />
           <input placeholder="Procedimento" value={procedimento} onChange={(e) => setProcedimento(e.target.value)} className="filter" />
+          <input type="time" placeholder="Horário" value={horarioFiltro} onChange={(e) => setHorarioFiltro(e.target.value)} className="filter" />
+          <select value={tipoFiltro} onChange={(e) => setTipoFiltro(e.target.value as never)} className="filter">
+            <option value="">Todos os tipos</option>
+            <option value="intermunicipal">Intermunicipal</option>
+            <option value="municipal">Municipal</option>
+            <option value="hemodialise">Hemodiálise</option>
+          </select>
           <select value={status} onChange={(e) => setStatus(e.target.value as never)} className="filter">
             <option value="">Todos os status</option>
             {STATUS_LIST.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
         </div>
+
+        <GruposLogistica rows={filtered} onDefinirTransporte={setTransp} />
+
 
         <div className="rounded-xl border bg-card overflow-hidden shadow-sm">
           <div className="overflow-x-auto">
