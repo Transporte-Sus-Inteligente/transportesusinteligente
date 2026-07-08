@@ -118,29 +118,68 @@ export const NIVEL_LABEL: Record<NivelProximidade, string> = {
   baixa: "Proximidade baixa",
 };
 
-/** Ordem sugerida da rota — sem API externa. Usa município, bairro, prefixo do CEP e nome do destino. */
+/**
+ * Ordem sugerida da rota — baseada no LOCAL DE DESTINO (unidade), não no endereço residencial do paciente.
+ *
+ * Regras:
+ * 1) Agrupa por município de destino.
+ * 2) Ordena os blocos de municípios pelo MENOR horário de procedimento naquele município
+ *    (evita retornar ao mesmo município: todos de VR antes de sair para BM, quando os horários permitem).
+ * 3) Dentro do município: horário → unidade → bairro da unidade → prefixo do CEP da unidade.
+ *
+ * Os campos `bairro`/`cep` no acessor devem referir-se à UNIDADE de destino (quando disponíveis).
+ * Endereço residencial do paciente NÃO deve ser usado como critério principal.
+ */
 export type ParadaRota<T> = { item: T; ordem: number };
 
 export function ordemSugeridaRota<T>(
   itens: T[],
-  acessor: (t: T) => { municipio?: string | null; bairro?: string | null; cep?: string | null; unidade?: string | null; horario?: string | null },
+  acessor: (t: T) => {
+    municipio?: string | null;
+    unidade?: string | null;
+    bairro?: string | null;
+    cep?: string | null;
+    horario?: string | null;
+  },
 ): ParadaRota<T>[] {
-  const arr = [...itens].map((item) => ({ item, k: acessor(item) }));
+  const arr = itens.map((item) => ({ item, k: acessor(item) }));
+
+  // Menor horário de procedimento por município (define ordem dos blocos).
+  const menorHorarioPorMunicipio = new Map<string, string>();
+  for (const { k } of arr) {
+    const mun = norm(k.municipio);
+    const h = (k.horario ?? "").slice(0, 5);
+    if (!h) continue;
+    const atual = menorHorarioPorMunicipio.get(mun);
+    if (!atual || h.localeCompare(atual) < 0) {
+      menorHorarioPorMunicipio.set(mun, h);
+    }
+  }
+
   arr.sort((a, b) => {
-    // Prioridade 1: horário do compromisso — nunca voltar a um horário anterior depois de um posterior.
+    const munA = norm(a.k.municipio);
+    const munB = norm(b.k.municipio);
+    // 1) Ordena blocos de municípios pelo menor horário do bloco.
+    if (munA !== munB) {
+      const hA = menorHorarioPorMunicipio.get(munA) ?? "99:99";
+      const hB = menorHorarioPorMunicipio.get(munB) ?? "99:99";
+      if (hA !== hB) return hA.localeCompare(hB);
+      return munA.localeCompare(munB);
+    }
+    // 2) Dentro do mesmo município: horário → unidade → bairro da unidade → prefixo CEP.
     const ha = (a.k.horario ?? "").slice(0, 5);
     const hb = (b.k.horario ?? "").slice(0, 5);
-    if (ha && hb && ha !== hb) return ha.localeCompare(hb);
-    if (ha && !hb) return -1;
-    if (!ha && hb) return 1;
-    // Prioridade 2..5: município → bairro → unidade → prefixo CEP.
-    const mun = norm(a.k.municipio).localeCompare(norm(b.k.municipio));
-    if (mun) return mun;
-    const bairro = norm(a.k.bairro).localeCompare(norm(b.k.bairro));
-    if (bairro) return bairro;
+    if (ha !== hb) {
+      if (!ha) return 1;
+      if (!hb) return -1;
+      return ha.localeCompare(hb);
+    }
     const uni = norm(a.k.unidade).localeCompare(norm(b.k.unidade));
     if (uni) return uni;
+    const bairro = norm(a.k.bairro).localeCompare(norm(b.k.bairro));
+    if (bairro) return bairro;
     return prefixoCEP(a.k.cep).localeCompare(prefixoCEP(b.k.cep));
   });
+
   return arr.map((x, i) => ({ item: x.item, ordem: i + 1 }));
 }
