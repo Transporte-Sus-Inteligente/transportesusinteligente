@@ -3,8 +3,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
-  Calendar, Filter, Truck, User, MapPin, Building2, Users as UsersIcon,
-  AlertTriangle, RefreshCw, X, CheckCircle2, PhoneOff, UserX,
+  Calendar, Filter, Truck, User, RefreshCw, X, CheckCircle2, PhoneOff, UserX,
+  ArrowRight, ArrowLeft,
 } from "lucide-react";
 import { PageHeader } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,11 @@ import {
 } from "@/lib/agendamentos";
 import { listarVeiculos } from "@/lib/veiculos";
 import { listarMotoristas } from "@/lib/motoristas";
-import { ocupacaoDaViagem } from "@/lib/viagens";
+import {
+  listarTrechosPorAgendamento,
+  montarTrechosComFallback,
+  type TrechoView,
+} from "@/lib/hemodialiseTrechos";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useAuth } from "@/lib/auth";
 
@@ -32,7 +36,6 @@ export const Route = createFileRoute("/hemodialise/transportes")({
 });
 
 type ModoView = "diario" | "semanal";
-type Agrupamento = "veiculo" | "municipio" | "clinica" | "motorista";
 
 function hojeISO(): string {
   const d = new Date();
@@ -48,8 +51,8 @@ function addDaysISO(iso: string, delta: number): string {
 function startOfWeek(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d));
-  const dow = dt.getUTCDay(); // 0 = dom
-  const seg = (dow + 6) % 7; // dias desde segunda
+  const dow = dt.getUTCDay();
+  const seg = (dow + 6) % 7;
   dt.setUTCDate(dt.getUTCDate() - seg);
   return dt.toISOString().slice(0, 10);
 }
@@ -74,7 +77,6 @@ function AgendaTransportesHemodialise() {
   const qc = useQueryClient();
 
   const [modo, setModo] = useState<ModoView>("diario");
-  const [agrupamento, setAgrupamento] = useState<Agrupamento>("veiculo");
   const [dataRef, setDataRef] = useState<string>(hojeISO());
   const [fPeriodo, setFPeriodo] = useState<string>("todos");
   const [fMunicipio, setFMunicipio] = useState<string>("todos");
@@ -123,7 +125,14 @@ function AgendaTransportesHemodialise() {
     });
   }, [ags, modo, dataRef, semanaInicio, semanaDias, fPeriodo, fMunicipio, fClinica, fVeiculo, fMotorista, fStatus, fPaciente]);
 
-  // Modal de edição
+  // Carrega trechos apenas dos agendamentos visíveis no dia
+  const idsVisiveis = useMemo(() => filtrados.map((a) => a.id), [filtrados]);
+  const { data: trechosMap = {} } = useQuery({
+    queryKey: ["hemo_trechos", idsVisiveis],
+    queryFn: () => listarTrechosPorAgendamento(idsVisiveis),
+    enabled: pode && idsVisiveis.length > 0,
+  });
+
   const [editando, setEditando] = useState<Agendamento | null>(null);
 
   if (!pode) {
@@ -156,10 +165,10 @@ function AgendaTransportesHemodialise() {
     <>
       <PageHeader
         title="Agenda de Transportes — Hemodiálise"
-        description="Operação diária do transporte sanitário. Alterações não afetam a programação recorrente."
+        description="Operação diária do transporte sanitário. Ida e retorno organizados separadamente."
       />
 
-      <div className="p-6 space-y-4 max-w-[1400px]">
+      <div className="p-6 space-y-4 max-w-[1600px]">
         {/* Barra de modo */}
         <div className="flex flex-wrap items-center gap-2 border rounded-lg p-3 bg-card">
           <div className="inline-flex rounded-md border overflow-hidden">
@@ -187,21 +196,6 @@ function AgendaTransportesHemodialise() {
             <Button variant="outline" size="sm" onClick={() => setDataRef(addDaysISO(dataRef, modo === "semanal" ? 7 : 1))}>▶</Button>
             <Button variant="ghost" size="sm" onClick={() => setDataRef(hojeISO())}>Hoje</Button>
           </div>
-
-          {modo === "diario" && (
-            <div className="ml-auto flex items-center gap-2 text-xs">
-              <span className="text-muted-foreground">Agrupar por:</span>
-              <Select value={agrupamento} onValueChange={(v) => setAgrupamento(v as Agrupamento)}>
-                <SelectTrigger className="w-40 h-8"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="veiculo">Veículo</SelectItem>
-                  <SelectItem value="municipio">Município</SelectItem>
-                  <SelectItem value="clinica">Clínica</SelectItem>
-                  <SelectItem value="motorista">Motorista</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          )}
         </div>
 
         {/* Filtros */}
@@ -268,13 +262,12 @@ function AgendaTransportesHemodialise() {
         ) : modo === "semanal" ? (
           <VisaoSemanal dias={semanaDias} agendamentos={filtrados} onSelect={(iso) => { setDataRef(iso); setModo("diario"); }} />
         ) : (
-          <VisaoDiaria
+          <ListaDiaria
             data={dataRef}
             agendamentos={filtrados}
+            trechosMap={trechosMap}
             veiMap={veiMap}
             motMap={motMap}
-            allAgs={ags}
-            agrupamento={agrupamento}
             onEditar={setEditando}
             onStatus={acaoStatus}
             onCancelar={acaoCancelar}
@@ -329,45 +322,75 @@ function VisaoSemanal({
   );
 }
 
-/* ============================ Visão Diária ============================ */
+/* ============================ Lista Diária ============================ */
 
-function VisaoDiaria({
-  data, agendamentos, veiMap, motMap, allAgs, agrupamento, onEditar, onStatus, onCancelar,
+type TrechosMap = Record<string, { ida: unknown; retorno: unknown }>;
+
+type VeiculoMini = { id: string; nome: string; placa: string; capacidade: number };
+type MotoristaMini = { id: string; nome: string; telefone: string | null };
+
+function labelVeiculo(id: string | null | undefined, veiMap: Map<string, VeiculoMini>): string | null {
+  if (!id) return null;
+  const v = veiMap.get(id);
+  return v ? `${v.nome} · ${v.placa}` : null;
+}
+function labelMotorista(id: string | null | undefined, fallback: string | null | undefined, motMap: Map<string, MotoristaMini>): string | null {
+  if (id) {
+    const m = motMap.get(id);
+    if (m) return m.nome;
+  }
+  return fallback ?? null;
+}
+
+function ListaDiaria({
+  data, agendamentos, trechosMap, veiMap, motMap, onEditar, onStatus, onCancelar,
 }: {
   data: string;
   agendamentos: Agendamento[];
-  veiMap: Map<string, { id: string; nome: string; placa: string; capacidade: number }>;
-  motMap: Map<string, { id: string; nome: string; telefone: string | null }>;
-  allAgs: Agendamento[];
-  agrupamento: Agrupamento;
+  trechosMap: TrechosMap;
+  veiMap: Map<string, VeiculoMini>;
+  motMap: Map<string, MotoristaMini>;
   onEditar: (a: Agendamento) => void;
   onStatus: (a: Agendamento, s: StatusAgendamento) => void;
   onCancelar: (a: Agendamento) => void;
 }) {
-  const grupos = useMemo(() => {
-    const mp = new Map<string, { label: string; itens: Agendamento[] }>();
-    for (const a of agendamentos) {
-      let key = "—"; let label = "—";
-      if (agrupamento === "veiculo") {
-        key = a.veiculo_id ?? "sem_veiculo";
-        const v = a.veiculo_id ? veiMap.get(a.veiculo_id) : null;
-        label = v ? `${v.nome} · ${v.placa}` : "Sem veículo atribuído";
-      } else if (agrupamento === "municipio") {
-        key = a.municipio_destino ?? "—"; label = a.municipio_destino ?? "—";
-      } else if (agrupamento === "clinica") {
-        key = a.unidade_destino ?? "—"; label = a.unidade_destino ?? "—";
-      } else {
-        key = a.motorista_id ?? a.motorista_nome ?? "sem_motorista";
-        label = a.motorista_nome ?? (a.motorista_id ? motMap.get(a.motorista_id)?.nome ?? "—" : "Sem motorista");
-      }
-      const g = mp.get(key) ?? { label, itens: [] };
-      g.itens.push(a); mp.set(key, g);
-    }
-    for (const g of mp.values()) {
-      g.itens.sort((a, b) => (a.horario_saida ?? "").localeCompare(b.horario_saida ?? ""));
-    }
-    return [...mp.entries()].sort((a, b) => a[1].label.localeCompare(b[1].label));
-  }, [agendamentos, agrupamento, veiMap, motMap]);
+  const linhas = useMemo(() => {
+    const rows = agendamentos.map((a) => {
+      const t = (trechosMap[a.id] ?? { ida: null, retorno: null }) as {
+        ida: import("@/lib/hemodialiseTrechos").TrechoHemodialise | null;
+        retorno: import("@/lib/hemodialiseTrechos").TrechoHemodialise | null;
+      };
+      const { ida, retorno } = montarTrechosComFallback(
+        {
+          id: a.id,
+          programacao_hemodialise_id: a.programacao_hemodialise_id ?? null,
+          veiculo_id: a.veiculo_id ?? null,
+          motorista_id: a.motorista_id ?? null,
+          horario_saida: a.horario_saida ?? null,
+          horario_retorno_previsto: a.horario_retorno_previsto ?? null,
+          observacoes: a.observacoes ?? null,
+        },
+        t,
+      );
+      return { a, ida, retorno };
+    });
+    // Ordenação: entrada na clínica → saída da clínica → município → clínica → paciente
+    const chave = (s: string | null | undefined) => (s ?? "99:99").slice(0, 5);
+    rows.sort((x, y) => {
+      const eX = chave(x.a.horario_procedimento);
+      const eY = chave(y.a.horario_procedimento);
+      if (eX !== eY) return eX.localeCompare(eY);
+      const sX = chave(x.retorno.horario_saida ?? x.a.horario_retorno_previsto);
+      const sY = chave(y.retorno.horario_saida ?? y.a.horario_retorno_previsto);
+      if (sX !== sY) return sX.localeCompare(sY);
+      const mX = (x.a.municipio_destino ?? "").localeCompare(y.a.municipio_destino ?? "");
+      if (mX !== 0) return mX;
+      const cX = (x.a.unidade_destino ?? "").localeCompare(y.a.unidade_destino ?? "");
+      if (cX !== 0) return cX;
+      return (x.a.nome_paciente ?? "").localeCompare(y.a.nome_paciente ?? "");
+    });
+    return rows;
+  }, [agendamentos, trechosMap]);
 
   if (agendamentos.length === 0) {
     return (
@@ -377,154 +400,123 @@ function VisaoDiaria({
     );
   }
 
+  const placeholderModal = () => toast.info("Disponível na próxima etapa.");
+
   return (
-    <div className="space-y-4">
-      {grupos.map(([key, g]) => (
-        <div key={key} className="border rounded-lg bg-card overflow-hidden">
-          <div className="px-4 py-2 bg-muted/40 border-b text-sm font-semibold flex items-center justify-between">
-            <span>{g.label}</span>
-            <span className="text-xs text-muted-foreground">{g.itens.length} transporte(s)</span>
-          </div>
-          <div className="divide-y">
-            {g.itens.map((a) => (
-              <CardTransporte
-                key={a.id}
-                a={a}
-                veiMap={veiMap}
-                motMap={motMap}
-                allAgs={allAgs}
-                onEditar={onEditar}
-                onStatus={onStatus}
-                onCancelar={onCancelar}
-              />
-            ))}
-          </div>
-        </div>
-      ))}
+    <div className="border rounded-lg bg-card overflow-hidden">
+      <div className="px-4 py-2 bg-muted/40 border-b text-sm font-semibold flex items-center justify-between">
+        <span>Transportes de {fmtBR(data)}</span>
+        <span className="text-xs text-muted-foreground">{linhas.length} paciente(s)</span>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs">
+          <thead className="bg-muted/30 text-[11px] uppercase text-muted-foreground">
+            <tr>
+              <th className="text-left px-2 py-2">Paciente</th>
+              <th className="text-left px-2 py-2">CPF</th>
+              <th className="text-left px-2 py-2">Município</th>
+              <th className="text-left px-2 py-2">Clínica</th>
+              <th className="text-left px-2 py-2">Entrada</th>
+              <th className="text-left px-2 py-2">Saída</th>
+              <th className="text-left px-2 py-2"><ArrowRight className="inline h-3 w-3" /> Veículo Ida</th>
+              <th className="text-left px-2 py-2">Motorista Ida</th>
+              <th className="text-left px-2 py-2"><ArrowLeft className="inline h-3 w-3" /> Veículo Retorno</th>
+              <th className="text-left px-2 py-2">Motorista Retorno</th>
+              <th className="text-left px-2 py-2">Status</th>
+              <th className="text-left px-2 py-2">Acompanhante</th>
+              <th className="text-left px-2 py-2">Ações</th>
+            </tr>
+          </thead>
+          <tbody>
+            {linhas.map(({ a, ida, retorno }) => {
+              const acomp = getAcompanhantesPreenchidos(a);
+              return (
+                <tr key={a.id} className="border-t hover:bg-muted/20 align-top">
+                  <td className="px-2 py-2 font-medium">{a.nome_paciente}</td>
+                  <td className="px-2 py-2 font-mono text-[11px]">{a.cpf || "—"}</td>
+                  <td className="px-2 py-2">{a.municipio_destino || "—"}</td>
+                  <td className="px-2 py-2">{a.unidade_destino || "—"}</td>
+                  <td className="px-2 py-2 font-mono">{a.horario_procedimento?.slice(0, 5) ?? "—"}</td>
+                  <td className="px-2 py-2 font-mono">
+                    {(retorno.horario_saida ?? a.horario_retorno_previsto)?.slice(0, 5) ?? "—"}
+                  </td>
+                  <TrechoCells trecho={ida} veiMap={veiMap} motMap={motMap} fallbackMotoristaNome={a.motorista_nome} />
+                  <TrechoCells trecho={retorno} veiMap={veiMap} motMap={motMap} fallbackMotoristaNome={a.motorista_nome} />
+                  <td className="px-2 py-2"><StatusBadge status={a.status} /></td>
+                  <td className="px-2 py-2">
+                    {acomp.length === 0 ? (
+                      <span className="text-muted-foreground">—</span>
+                    ) : (
+                      <span title={acomp.map((x) => x.nome).join(", ")}>{acomp.length}</span>
+                    )}
+                  </td>
+                  <td className="px-2 py-2">
+                    <div className="flex flex-wrap gap-1">
+                      <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={placeholderModal}>
+                        <ArrowRight className="h-3 w-3 mr-1" /> Definir ida
+                      </Button>
+                      <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={placeholderModal}>
+                        <ArrowLeft className="h-3 w-3 mr-1" /> Definir retorno
+                      </Button>
+                      <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => onEditar(a)}>
+                        <RefreshCw className="h-3 w-3 mr-1" /> Editar
+                      </Button>
+                      <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => onStatus(a, "Confirmado")}>
+                        <CheckCircle2 className="h-3 w-3 mr-1" /> Confirmar
+                      </Button>
+                      <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => onStatus(a, "Faltou")}>
+                        <UserX className="h-3 w-3 mr-1" /> Falta
+                      </Button>
+                      <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => onStatus(a, "Sem contato")}>
+                        <PhoneOff className="h-3 w-3 mr-1" /> S/contato
+                      </Button>
+                      <Button size="sm" variant="destructive" className="h-7 text-[11px]" onClick={() => onCancelar(a)}>
+                        <X className="h-3 w-3 mr-1" /> Cancelar
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
 
-/* ============================ Card ============================ */
-
-function CardTransporte({
-  a, veiMap, motMap, allAgs, onEditar, onStatus, onCancelar,
+function TrechoCells({
+  trecho, veiMap, motMap, fallbackMotoristaNome,
 }: {
-  a: Agendamento;
-  veiMap: Map<string, { id: string; nome: string; placa: string; capacidade: number }>;
-  motMap: Map<string, { id: string; nome: string; telefone: string | null }>;
-  allAgs: Agendamento[];
-  onEditar: (a: Agendamento) => void;
-  onStatus: (a: Agendamento, s: StatusAgendamento) => void;
-  onCancelar: (a: Agendamento) => void;
+  trecho: TrechoView;
+  veiMap: Map<string, VeiculoMini>;
+  motMap: Map<string, MotoristaMini>;
+  fallbackMotoristaNome: string | null;
 }) {
-  const vei = a.veiculo_id ? veiMap.get(a.veiculo_id) ?? null : null;
-  const mot = a.motorista_id ? motMap.get(a.motorista_id) ?? null : null;
-  const acomp = getAcompanhantesPreenchidos(a);
-
-  const ocup = vei && a.horario_saida && a.horario_retorno_previsto
-    ? ocupacaoDaViagem(vei, allAgs, a.data_viagem, vei.id, a.horario_saida, a.horario_retorno_previsto)
-    : null;
-
-  // Conflitos: outra viagem do mesmo veículo, mesma data, período sobreposto e diferente
-  const conflito = useMemo(() => {
-    if (!vei || !a.horario_saida || !a.horario_retorno_previsto) return null;
-    const toMin = (t: string) => {
-      const m = t.match(/^(\d{1,2}):(\d{2})/); if (!m) return null;
-      return Number(m[1]) * 60 + Number(m[2]);
-    };
-    const s = toMin(a.horario_saida); const r = toMin(a.horario_retorno_previsto);
-    if (s === null || r === null) return null;
-    for (const o of allAgs) {
-      if (o.id === a.id) continue;
-      if (o.veiculo_id !== vei.id) continue;
-      if (o.data_viagem !== a.data_viagem) continue;
-      if (o.status === "Cancelado") continue;
-      if (!o.horario_saida || !o.horario_retorno_previsto) continue;
-      const os = toMin(o.horario_saida); const or = toMin(o.horario_retorno_previsto);
-      if (os === null || or === null) continue;
-      if (os === s && or === r) continue; // mesma viagem
-      if (os < r && s < or) return `${o.horario_saida.slice(0,5)}–${o.horario_retorno_previsto.slice(0,5)}`;
-    }
-    return null;
-  }, [a, vei, allAgs]);
-
+  const vei = labelVeiculo(trecho.veiculo_id, veiMap);
+  const mot = labelMotorista(trecho.motorista_id, fallbackMotoristaNome, motMap);
+  const badge =
+    trecho.origem === "trecho" ? (
+      <Badge variant="secondary" className="text-[9px] px-1 py-0 h-4">definido</Badge>
+    ) : (
+      <Badge variant="outline" className="text-[9px] px-1 py-0 h-4">fallback</Badge>
+    );
   return (
-    <div className="p-4 space-y-3">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="text-sm font-semibold truncate">{a.nome_paciente}</div>
-            <StatusBadge status={a.status} />
-            <Badge variant="outline" className="text-[10px]">Origem: Programação de Hemodiálise</Badge>
-          </div>
-          <div className="text-xs text-muted-foreground mt-0.5">
-            CPF {a.cpf || "—"} · Tel {a.telefone || "—"}
-          </div>
+    <>
+      <td className="px-2 py-2">
+        <div className="flex items-center gap-1">
+          <Truck className="h-3 w-3 text-muted-foreground shrink-0" />
+          <span className={vei ? "" : "text-warning"}>{vei ?? "sem veículo"}</span>
         </div>
-        <div className="text-right text-xs">
-          <div className="font-mono text-sm">
-            Sessão {a.horario_procedimento?.slice(0, 5) ?? "—"}
-          </div>
-          <div className="text-muted-foreground">
-            Saída {a.horario_saida?.slice(0,5) ?? "—"} → Retorno {a.horario_retorno_previsto?.slice(0,5) ?? "—"}
-          </div>
+        <div className="mt-0.5">{badge}</div>
+      </td>
+      <td className="px-2 py-2">
+        <div className="flex items-center gap-1">
+          <User className="h-3 w-3 text-muted-foreground shrink-0" />
+          <span className={mot ? "" : "text-warning"}>{mot ?? "sem motorista"}</span>
         </div>
-      </div>
-
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
-        <div className="flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5 text-muted-foreground" /> {a.municipio_destino}</div>
-        <div className="flex items-center gap-1.5"><Building2 className="h-3.5 w-3.5 text-muted-foreground" /> {a.unidade_destino}</div>
-        <div className="flex items-center gap-1.5"><Truck className="h-3.5 w-3.5 text-muted-foreground" /> {vei ? `${vei.nome} · ${vei.placa}` : <span className="text-warning">sem veículo</span>}</div>
-        <div className="flex items-center gap-1.5"><User className="h-3.5 w-3.5 text-muted-foreground" /> {mot?.nome ?? a.motorista_nome ?? <span className="text-warning">sem motorista</span>}</div>
-      </div>
-
-      {(acomp.length > 0 || ocup) && (
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          {acomp.length > 0 && (
-            <Badge variant="secondary" className="gap-1"><UsersIcon className="h-3 w-3" />{acomp.length} acompanhante(s): {acomp.map(x => x.nome).join(", ")}</Badge>
-          )}
-          {ocup && (
-            <Badge variant={ocup.lotado ? "destructive" : "outline"} className="gap-1">
-              Ocupação {ocup.ocupados}/{ocup.capacidade} · {ocup.restantes} vaga(s)
-            </Badge>
-          )}
-        </div>
-      )}
-
-      {a.observacoes && (
-        <div className="text-xs bg-muted/40 border rounded px-2 py-1.5">{a.observacoes}</div>
-      )}
-
-      {conflito && (
-        <div className="text-xs rounded border border-warning/50 bg-warning/10 text-warning-foreground px-2 py-1.5 flex items-center gap-1.5">
-          <AlertTriangle className="h-3.5 w-3.5" /> Sobreposição com viagem {conflito} no mesmo veículo.
-        </div>
-      )}
-      {ocup?.lotado && (
-        <div className="text-xs rounded border border-destructive/50 bg-destructive/10 px-2 py-1.5 flex items-center gap-1.5">
-          <AlertTriangle className="h-3.5 w-3.5" /> Veículo lotado nesta viagem.
-        </div>
-      )}
-
-      <div className="flex flex-wrap gap-1.5 pt-1">
-        <Button size="sm" variant="outline" onClick={() => onEditar(a)}>
-          <RefreshCw className="h-3.5 w-3.5 mr-1" /> Reatribuir / Editar
-        </Button>
-        <Button size="sm" variant="outline" onClick={() => onStatus(a, "Confirmado")}>
-          <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Confirmar
-        </Button>
-        <Button size="sm" variant="outline" onClick={() => onStatus(a, "Faltou")}>
-          <UserX className="h-3.5 w-3.5 mr-1" /> Falta
-        </Button>
-        <Button size="sm" variant="outline" onClick={() => onStatus(a, "Sem contato")}>
-          <PhoneOff className="h-3.5 w-3.5 mr-1" /> Sem contato
-        </Button>
-        <Button size="sm" variant="destructive" onClick={() => onCancelar(a)}>
-          <X className="h-3.5 w-3.5 mr-1" /> Cancelar
-        </Button>
-      </div>
-    </div>
+      </td>
+    </>
   );
 }
 
