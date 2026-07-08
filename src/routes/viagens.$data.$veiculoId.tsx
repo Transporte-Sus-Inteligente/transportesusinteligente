@@ -5,7 +5,7 @@ import { listarAgendamentos, getAcompanhantes } from "@/lib/agendamentos";
 import { listarVeiculos } from "@/lib/veiculos";
 import { agruparViagens } from "@/lib/viagens";
 import { formatarDataBR, gerarRelatorioViagemPDF } from "@/lib/exporters";
-import { ordemSugeridaRota, detectarProximidade, MOTIVO_LABEL, NIVEL_LABEL, type AgendamentoProximo } from "@/lib/proximidade";
+import { ordemSugeridaRota, agruparParadasRota, detectarProximidade, MOTIVO_LABEL, NIVEL_LABEL, type AgendamentoProximo } from "@/lib/proximidade";
 import { Printer, FileDown, ArrowLeft, MapPin, Info } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 
@@ -41,18 +41,36 @@ function ViagemDetalhe() {
     ) ?? null;
   }, [rows, veiculos, data, veiculoId, motorista, saida, retorno]);
 
-  // Ordem sugerida da rota (município → bairro → prefixo CEP → unidade)
   const pacientesOrdenados = useMemo(() => {
     if (!viagem) return [];
     return ordemSugeridaRota(viagem.pacientes, (r) => ({
-      // Rota baseada no LOCAL DE DESTINO (unidade), não no endereço residencial do paciente.
       municipio: r.municipio_destino,
       unidade: r.unidade_destino,
-      bairro: null, // bairro/CEP da unidade não são armazenados no agendamento
+      bairro: null,
       cep: null,
       horario: r.horario_procedimento,
     }));
   }, [viagem]);
+
+  // Paradas por município + unidade (rota por parada, não por paciente)
+  const paradasIda = useMemo(() => {
+    if (!viagem) return [];
+    return agruparParadasRota(viagem.pacientes, (r) => ({
+      municipio: r.municipio_destino,
+      unidade: r.unidade_destino,
+      bairro: null,
+      cep: null,
+      horario: r.horario_procedimento,
+    }));
+  }, [viagem]);
+
+  const paradasRetorno = useMemo(() => {
+    // Retorno: mesmas paradas, ordenadas pelo ÚLTIMO horário do grupo
+    return [...paradasIda]
+      .sort((a, b) => (a.ultimoHorario ?? "99:99").localeCompare(b.ultimoHorario ?? "99:99"))
+      .map((p, i) => ({ ...p, ordem: i + 1 }));
+  }, [paradasIda]);
+
 
   // Sugestões de proximidade (agendamentos da mesma data fora desta viagem)
   const [proximos, setProximos] = useState<AgendamentoProximo[]>([]);
@@ -140,11 +158,76 @@ function ViagemDetalhe() {
         )}
 
         <h2 className="text-sm font-bold uppercase mb-1 flex items-center gap-2">
-          <MapPin className="h-3.5 w-3.5 text-primary" /> Rota Sugerida — Relação de Pacientes ({viagem.total_pacientes})
+          <MapPin className="h-3.5 w-3.5 text-primary" /> Rota Sugerida — Ida ({paradasIda.length} parada{paradasIda.length === 1 ? "" : "s"})
         </h2>
         <p className="text-[11px] text-gray-600 mb-2 italic">
-          Ordem sugerida por município → bairro → prefixo do CEP → unidade. Validar com a logística antes da execução.
+          Agrupamento por município + unidade. Deixar todos os pacientes de cada parada antes do primeiro horário do grupo.
         </p>
+        <table className="w-full text-xs border mb-4">
+          <thead className="bg-gray-100">
+            <tr>
+              <th className="border px-2 py-1 text-left">#</th>
+              <th className="border px-2 py-1 text-left">Município</th>
+              <th className="border px-2 py-1 text-left">Unidade</th>
+              <th className="border px-2 py-1 text-left">1º Horário</th>
+              <th className="border px-2 py-1 text-left">Último</th>
+              <th className="border px-2 py-1 text-left">Pacientes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {paradasIda.map((p) => (
+              <tr key={`ida-${p.ordem}`}>
+                <td className="border px-2 py-1 font-mono text-center">{p.ordem}</td>
+                <td className="border px-2 py-1">{p.municipio}</td>
+                <td className="border px-2 py-1">{p.unidade}</td>
+                <td className="border px-2 py-1 font-mono">{p.primeiroHorario ?? "—"}</td>
+                <td className="border px-2 py-1 font-mono">{p.ultimoHorario ?? "—"}</td>
+                <td className="border px-2 py-1">
+                  {p.quantidade} · {p.itens.map((r) => r.nome_paciente).join(", ")}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <h2 className="text-sm font-bold uppercase mb-1 flex items-center gap-2">
+          <MapPin className="h-3.5 w-3.5 text-primary" /> Rota Sugerida — Retorno
+        </h2>
+        <p className="text-[11px] text-gray-600 mb-2 italic">
+          Buscar conforme finalização dos atendimentos. Ordem sugerida pelo último horário conhecido de cada parada.
+        </p>
+        <table className="w-full text-xs border mb-4">
+          <thead className="bg-gray-100">
+            <tr>
+              <th className="border px-2 py-1 text-left">#</th>
+              <th className="border px-2 py-1 text-left">Município</th>
+              <th className="border px-2 py-1 text-left">Unidade</th>
+              <th className="border px-2 py-1 text-left">Último Horário</th>
+              <th className="border px-2 py-1 text-left">Pacientes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {paradasRetorno.map((p) => (
+              <tr key={`ret-${p.ordem}`}>
+                <td className="border px-2 py-1 font-mono text-center">{p.ordem}</td>
+                <td className="border px-2 py-1">{p.municipio}</td>
+                <td className="border px-2 py-1">{p.unidade}</td>
+                <td className="border px-2 py-1 font-mono">{p.ultimoHorario ?? "—"}</td>
+                <td className="border px-2 py-1">
+                  {p.quantidade} · {p.itens.map((r) => r.nome_paciente).join(", ")}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <h2 className="text-sm font-bold uppercase mb-1 flex items-center gap-2">
+          <MapPin className="h-3.5 w-3.5 text-primary" /> Relação de Pacientes ({viagem.total_pacientes})
+        </h2>
+        <p className="text-[11px] text-gray-600 mb-2 italic">
+          Detalhes por paciente, ordenados conforme a rota sugerida.
+        </p>
+
         <table className="w-full text-xs border mb-4">
           <thead className="bg-gray-100">
             <tr>

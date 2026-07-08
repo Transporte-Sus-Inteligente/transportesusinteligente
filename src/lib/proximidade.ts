@@ -183,3 +183,91 @@ export function ordemSugeridaRota<T>(
 
   return arr.map((x, i) => ({ item: x.item, ordem: i + 1 }));
 }
+
+/**
+ * Agrupa itens em PARADAS (município + unidade) para sugerir rota por parada,
+ * não por paciente. Cada parada carrega primeiro/último horário e a lista
+ * completa de pacientes daquela unidade.
+ */
+export type ParadaRotaAgrupada<T> = {
+  ordem: number;
+  municipio: string;
+  unidade: string;
+  bairro: string | null;
+  cep: string | null;
+  primeiroHorario: string | null;
+  ultimoHorario: string | null;
+  quantidade: number;
+  itens: T[];
+};
+
+export function agruparParadasRota<T>(
+  itens: T[],
+  acessor: (t: T) => {
+    municipio?: string | null;
+    unidade?: string | null;
+    bairro?: string | null;
+    cep?: string | null;
+    horario?: string | null;
+  },
+): ParadaRotaAgrupada<T>[] {
+  const grupos = new Map<string, { municipio: string; unidade: string; bairro: string | null; cep: string | null; itens: T[]; horarios: string[] }>();
+  for (const item of itens) {
+    const k = acessor(item);
+    const municipio = (k.municipio ?? "").trim();
+    const unidade = (k.unidade ?? "").trim();
+    const key = `${norm(municipio)}||${norm(unidade)}`;
+    let g = grupos.get(key);
+    if (!g) {
+      g = { municipio, unidade, bairro: k.bairro ?? null, cep: k.cep ?? null, itens: [], horarios: [] };
+      grupos.set(key, g);
+    }
+    g.itens.push(item);
+    const h = (k.horario ?? "").slice(0, 5);
+    if (h) g.horarios.push(h);
+  }
+
+  // Menor horário por município (define ordem entre blocos)
+  const menorPorMunicipio = new Map<string, string>();
+  for (const g of grupos.values()) {
+    const m = norm(g.municipio);
+    const h = g.horarios.length ? [...g.horarios].sort()[0] : null;
+    if (!h) continue;
+    const atual = menorPorMunicipio.get(m);
+    if (!atual || h < atual) menorPorMunicipio.set(m, h);
+  }
+
+  const arr = Array.from(grupos.values()).map((g) => {
+    const sorted = [...g.horarios].sort();
+    return {
+      municipio: g.municipio,
+      unidade: g.unidade,
+      bairro: g.bairro,
+      cep: g.cep,
+      primeiroHorario: sorted[0] ?? null,
+      ultimoHorario: sorted[sorted.length - 1] ?? null,
+      quantidade: g.itens.length,
+      itens: g.itens,
+    };
+  });
+
+  arr.sort((a, b) => {
+    const munA = norm(a.municipio);
+    const munB = norm(b.municipio);
+    if (munA !== munB) {
+      const hA = menorPorMunicipio.get(munA) ?? "99:99";
+      const hB = menorPorMunicipio.get(munB) ?? "99:99";
+      if (hA !== hB) return hA.localeCompare(hB);
+      return munA.localeCompare(munB);
+    }
+    const ha = a.primeiroHorario ?? "99:99";
+    const hb = b.primeiroHorario ?? "99:99";
+    if (ha !== hb) return ha.localeCompare(hb);
+    const uni = norm(a.unidade).localeCompare(norm(b.unidade));
+    if (uni) return uni;
+    return prefixoCEP(a.cep).localeCompare(prefixoCEP(b.cep));
+  });
+
+  return arr.map((p, i) => ({ ordem: i + 1, ...p }));
+}
+
