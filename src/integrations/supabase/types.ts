@@ -683,6 +683,86 @@ export type Database = {
           },
         ]
       }
+      transportes_hemodialise_trechos: {
+        Row: {
+          agendamento_id: string
+          created_at: string
+          criado_por: string | null
+          criado_por_user_id: string | null
+          horario_chegada: string | null
+          horario_saida: string | null
+          id: string
+          motorista_id: string | null
+          observacao: string | null
+          programacao_hemodialise_id: string | null
+          status: string
+          tipo_trecho: string
+          updated_at: string
+          veiculo_id: string | null
+        }
+        Insert: {
+          agendamento_id: string
+          created_at?: string
+          criado_por?: string | null
+          criado_por_user_id?: string | null
+          horario_chegada?: string | null
+          horario_saida?: string | null
+          id?: string
+          motorista_id?: string | null
+          observacao?: string | null
+          programacao_hemodialise_id?: string | null
+          status?: string
+          tipo_trecho: string
+          updated_at?: string
+          veiculo_id?: string | null
+        }
+        Update: {
+          agendamento_id?: string
+          created_at?: string
+          criado_por?: string | null
+          criado_por_user_id?: string | null
+          horario_chegada?: string | null
+          horario_saida?: string | null
+          id?: string
+          motorista_id?: string | null
+          observacao?: string | null
+          programacao_hemodialise_id?: string | null
+          status?: string
+          tipo_trecho?: string
+          updated_at?: string
+          veiculo_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transportes_hemodialise_trechos_agendamento_id_fkey"
+            columns: ["agendamento_id"]
+            isOneToOne: false
+            referencedRelation: "agendamentos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transportes_hemodialise_trechos_motorista_id_fkey"
+            columns: ["motorista_id"]
+            isOneToOne: false
+            referencedRelation: "motoristas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transportes_hemodialise_trechos_programacao_hemodialise_id_fkey"
+            columns: ["programacao_hemodialise_id"]
+            isOneToOne: false
+            referencedRelation: "programacoes_hemodialise"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transportes_hemodialise_trechos_veiculo_id_fkey"
+            columns: ["veiculo_id"]
+            isOneToOne: false
+            referencedRelation: "veiculos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       unidades_importacoes: {
         Row: {
           arquivo: string | null
@@ -835,6 +915,22 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      check_conflito_trecho_hemodialise: {
+        Args: {
+          _chegada: string
+          _data: string
+          _ignorar_trecho_id?: string
+          _saida: string
+          _veiculo_id: string
+        }
+        Returns: {
+          conflito_agendamento_id: string
+          conflito_chegada: string
+          conflito_saida: string
+          conflito_tipo_trecho: string
+          conflito_trecho_id: string
+        }[]
+      }
       check_conflito_veiculo: {
         Args: {
           _data: string
