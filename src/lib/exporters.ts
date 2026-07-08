@@ -226,7 +226,7 @@ export function gerarRelatorioPDF(rows: Agendamento[], inicio: string, fim?: str
 
 /** Relatório de uma viagem específica (data + veículo + motorista + horário de saída). */
 import type { Viagem } from "./viagens";
-import { ordemSugeridaRota } from "./proximidade";
+import { ordemSugeridaRota, agruparParadasRota } from "./proximidade";
 
 export function gerarRelatorioViagemPDF(viagem: Viagem) {
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
