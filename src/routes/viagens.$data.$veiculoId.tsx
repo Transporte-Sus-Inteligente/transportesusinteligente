@@ -158,11 +158,76 @@ function ViagemDetalhe() {
         )}
 
         <h2 className="text-sm font-bold uppercase mb-1 flex items-center gap-2">
-          <MapPin className="h-3.5 w-3.5 text-primary" /> Rota Sugerida — Relação de Pacientes ({viagem.total_pacientes})
+          <MapPin className="h-3.5 w-3.5 text-primary" /> Rota Sugerida — Ida ({paradasIda.length} parada{paradasIda.length === 1 ? "" : "s"})
         </h2>
         <p className="text-[11px] text-gray-600 mb-2 italic">
-          Ordem sugerida por município → bairro → prefixo do CEP → unidade. Validar com a logística antes da execução.
+          Agrupamento por município + unidade. Deixar todos os pacientes de cada parada antes do primeiro horário do grupo.
         </p>
+        <table className="w-full text-xs border mb-4">
+          <thead className="bg-gray-100">
+            <tr>
+              <th className="border px-2 py-1 text-left">#</th>
+              <th className="border px-2 py-1 text-left">Município</th>
+              <th className="border px-2 py-1 text-left">Unidade</th>
+              <th className="border px-2 py-1 text-left">1º Horário</th>
+              <th className="border px-2 py-1 text-left">Último</th>
+              <th className="border px-2 py-1 text-left">Pacientes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {paradasIda.map((p) => (
+              <tr key={`ida-${p.ordem}`}>
+                <td className="border px-2 py-1 font-mono text-center">{p.ordem}</td>
+                <td className="border px-2 py-1">{p.municipio}</td>
+                <td className="border px-2 py-1">{p.unidade}</td>
+                <td className="border px-2 py-1 font-mono">{p.primeiroHorario ?? "—"}</td>
+                <td className="border px-2 py-1 font-mono">{p.ultimoHorario ?? "—"}</td>
+                <td className="border px-2 py-1">
+                  {p.quantidade} · {p.itens.map((r) => r.nome_paciente).join(", ")}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <h2 className="text-sm font-bold uppercase mb-1 flex items-center gap-2">
+          <MapPin className="h-3.5 w-3.5 text-primary" /> Rota Sugerida — Retorno
+        </h2>
+        <p className="text-[11px] text-gray-600 mb-2 italic">
+          Buscar conforme finalização dos atendimentos. Ordem sugerida pelo último horário conhecido de cada parada.
+        </p>
+        <table className="w-full text-xs border mb-4">
+          <thead className="bg-gray-100">
+            <tr>
+              <th className="border px-2 py-1 text-left">#</th>
+              <th className="border px-2 py-1 text-left">Município</th>
+              <th className="border px-2 py-1 text-left">Unidade</th>
+              <th className="border px-2 py-1 text-left">Último Horário</th>
+              <th className="border px-2 py-1 text-left">Pacientes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {paradasRetorno.map((p) => (
+              <tr key={`ret-${p.ordem}`}>
+                <td className="border px-2 py-1 font-mono text-center">{p.ordem}</td>
+                <td className="border px-2 py-1">{p.municipio}</td>
+                <td className="border px-2 py-1">{p.unidade}</td>
+                <td className="border px-2 py-1 font-mono">{p.ultimoHorario ?? "—"}</td>
+                <td className="border px-2 py-1">
+                  {p.quantidade} · {p.itens.map((r) => r.nome_paciente).join(", ")}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <h2 className="text-sm font-bold uppercase mb-1 flex items-center gap-2">
+          <MapPin className="h-3.5 w-3.5 text-primary" /> Relação de Pacientes ({viagem.total_pacientes})
+        </h2>
+        <p className="text-[11px] text-gray-600 mb-2 italic">
+          Detalhes por paciente, ordenados conforme a rota sugerida.
+        </p>
+
         <table className="w-full text-xs border mb-4">
           <thead className="bg-gray-100">
             <tr>
