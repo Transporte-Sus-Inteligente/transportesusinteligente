@@ -387,8 +387,10 @@ function ListaDiaria({
   onDefinirIda: (a: Agendamento, trecho: TrechoView) => void;
   onDefinirRetorno: (a: Agendamento, trecho: TrechoView) => void;
 }) {
-  const linhas = useMemo(() => {
-    const rows = agendamentos.map((a) => {
+  type Linha = { a: Agendamento; ida: TrechoView; retorno: TrechoView };
+
+  const linhas = useMemo<Linha[]>(() => {
+    return agendamentos.map((a) => {
       const t = (trechosMap[a.id] ?? { ida: null, retorno: null }) as {
         ida: import("@/lib/hemodialiseTrechos").TrechoHemodialise | null;
         retorno: import("@/lib/hemodialiseTrechos").TrechoHemodialise | null;
@@ -407,23 +409,48 @@ function ListaDiaria({
       );
       return { a, ida, retorno };
     });
-    // Ordenação: entrada na clínica → saída da clínica → município → clínica → paciente
-    const chave = (s: string | null | undefined) => (s ?? "99:99").slice(0, 5);
-    rows.sort((x, y) => {
-      const eX = chave(x.a.horario_procedimento);
-      const eY = chave(y.a.horario_procedimento);
-      if (eX !== eY) return eX.localeCompare(eY);
-      const sX = chave(x.retorno.horario_saida ?? x.a.horario_retorno_previsto);
-      const sY = chave(y.retorno.horario_saida ?? y.a.horario_retorno_previsto);
-      if (sX !== sY) return sX.localeCompare(sY);
-      const mX = (x.a.municipio_destino ?? "").localeCompare(y.a.municipio_destino ?? "");
-      if (mX !== 0) return mX;
-      const cX = (x.a.unidade_destino ?? "").localeCompare(y.a.unidade_destino ?? "");
-      if (cX !== 0) return cX;
-      return (x.a.nome_paciente ?? "").localeCompare(y.a.nome_paciente ?? "");
-    });
-    return rows;
   }, [agendamentos, trechosMap]);
+
+  // Agrupamento: Município → Clínica → Horário (procedimento) → Pacientes
+  type GrupoHorario = { horario: string; linhas: Linha[] };
+  type GrupoClinica = { clinica: string; horarios: GrupoHorario[]; total: number };
+  type GrupoMun = { municipio: string; clinicas: GrupoClinica[]; total: number };
+
+  const grupos = useMemo<GrupoMun[]>(() => {
+    const mapMun = new Map<string, Map<string, Map<string, Linha[]>>>();
+    for (const l of linhas) {
+      const mun = l.a.municipio_destino || "—";
+      const cli = l.a.unidade_destino || "—";
+      const hor = (l.a.horario_procedimento ?? "").slice(0, 5) || "—";
+      if (!mapMun.has(mun)) mapMun.set(mun, new Map());
+      const mc = mapMun.get(mun)!;
+      if (!mc.has(cli)) mc.set(cli, new Map());
+      const mh = mc.get(cli)!;
+      if (!mh.has(hor)) mh.set(hor, []);
+      mh.get(hor)!.push(l);
+    }
+    const out: GrupoMun[] = [];
+    for (const [mun, mc] of mapMun) {
+      const clinicas: GrupoClinica[] = [];
+      let totalMun = 0;
+      for (const [cli, mh] of mc) {
+        const horarios: GrupoHorario[] = [];
+        let totalCli = 0;
+        for (const [hor, ls] of mh) {
+          ls.sort((x, y) => (x.a.nome_paciente ?? "").localeCompare(y.a.nome_paciente ?? ""));
+          horarios.push({ horario: hor, linhas: ls });
+          totalCli += ls.length;
+        }
+        horarios.sort((a, b) => a.horario.localeCompare(b.horario));
+        clinicas.push({ clinica: cli, horarios, total: totalCli });
+        totalMun += totalCli;
+      }
+      clinicas.sort((a, b) => a.clinica.localeCompare(b.clinica));
+      out.push({ municipio: mun, clinicas, total: totalMun });
+    }
+    out.sort((a, b) => a.municipio.localeCompare(b.municipio));
+    return out;
+  }, [linhas]);
 
   if (agendamentos.length === 0) {
     return (
@@ -433,90 +460,161 @@ function ListaDiaria({
     );
   }
 
-  
+  const idaDefinida = (l: Linha) => l.ida.origem === "trecho" && !!l.ida.veiculo_id;
+  const retDefinido = (l: Linha) => l.retorno.origem === "trecho" && !!l.retorno.veiculo_id;
 
   return (
-    <div className="border rounded-lg bg-card overflow-hidden">
-      <div className="px-4 py-2 bg-muted/40 border-b text-sm font-semibold flex items-center justify-between">
+    <div className="space-y-4">
+      <div className="px-4 py-2 bg-muted/40 border rounded-lg text-sm font-semibold flex items-center justify-between">
         <span>Transportes de {fmtBR(data)}</span>
-        <span className="text-xs text-muted-foreground">{linhas.length} paciente(s)</span>
+        <span className="text-xs text-muted-foreground">
+          {linhas.length} paciente(s) · {grupos.length} município(s)
+        </span>
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-xs">
-          <thead className="bg-muted/30 text-[11px] uppercase text-muted-foreground">
-            <tr>
-              <th className="text-left px-2 py-2">Paciente</th>
-              <th className="text-left px-2 py-2">CPF</th>
-              <th className="text-left px-2 py-2">Município</th>
-              <th className="text-left px-2 py-2">Clínica</th>
-              <th className="text-left px-2 py-2">Entrada</th>
-              <th className="text-left px-2 py-2">Saída</th>
-              <th className="text-left px-2 py-2"><ArrowRight className="inline h-3 w-3" /> Veículo Ida</th>
-              <th className="text-left px-2 py-2">Motorista Ida</th>
-              <th className="text-left px-2 py-2"><ArrowLeft className="inline h-3 w-3" /> Veículo Retorno</th>
-              <th className="text-left px-2 py-2">Motorista Retorno</th>
-              <th className="text-left px-2 py-2">Status</th>
-              <th className="text-left px-2 py-2">Acompanhante</th>
-              <th className="text-left px-2 py-2">Ações</th>
-            </tr>
-          </thead>
-          <tbody>
-            {linhas.map(({ a, ida, retorno }) => {
-              const acomp = getAcompanhantesPreenchidos(a);
+
+      {grupos.map((gm) => {
+        const idaOk = gm.clinicas.reduce((n, c) => n + c.horarios.reduce((m, h) => m + h.linhas.filter(idaDefinida).length, 0), 0);
+        const retOk = gm.clinicas.reduce((n, c) => n + c.horarios.reduce((m, h) => m + h.linhas.filter(retDefinido).length, 0), 0);
+        const pend = gm.total - Math.min(idaOk, retOk);
+        return (
+          <div key={gm.municipio} className="border rounded-lg bg-card overflow-hidden">
+            <div className="px-4 py-2 bg-primary/5 border-b flex flex-wrap items-center justify-between gap-2">
+              <div className="text-sm font-bold">{gm.municipio}</div>
+              <div className="flex flex-wrap gap-1 text-[11px]">
+                <Badge variant="secondary">{gm.total} paciente(s)</Badge>
+                <Badge variant="outline" className="border-success/40 text-success">Ida: {idaOk}/{gm.total}</Badge>
+                <Badge variant="outline" className="border-success/40 text-success">Retorno: {retOk}/{gm.total}</Badge>
+                {pend > 0 && <Badge variant="outline" className="border-warning/40 text-warning-foreground bg-warning/10">Pendências: {pend}</Badge>}
+              </div>
+            </div>
+
+            {gm.clinicas.map((gc) => {
+              const idaClinOk = gc.horarios.reduce((m, h) => m + h.linhas.filter(idaDefinida).length, 0);
+              const retClinOk = gc.horarios.reduce((m, h) => m + h.linhas.filter(retDefinido).length, 0);
               return (
-                <tr key={a.id} className="border-t hover:bg-muted/20 align-top">
-                  <td className="px-2 py-2 font-medium">{a.nome_paciente}</td>
-                  <td className="px-2 py-2 font-mono text-[11px]">{a.cpf || "—"}</td>
-                  <td className="px-2 py-2">{a.municipio_destino || "—"}</td>
-                  <td className="px-2 py-2">{a.unidade_destino || "—"}</td>
-                  <td className="px-2 py-2 font-mono">{a.horario_procedimento?.slice(0, 5) ?? "—"}</td>
-                  <td className="px-2 py-2 font-mono">
-                    {(retorno.horario_saida ?? a.horario_retorno_previsto)?.slice(0, 5) ?? "—"}
-                  </td>
-                  <TrechoCells trecho={ida} veiMap={veiMap} motMap={motMap} fallbackMotoristaNome={a.motorista_nome} />
-                  <TrechoCells trecho={retorno} veiMap={veiMap} motMap={motMap} fallbackMotoristaNome={a.motorista_nome} />
-                  <td className="px-2 py-2"><StatusBadge status={a.status} /></td>
-                  <td className="px-2 py-2">
-                    {acomp.length === 0 ? (
-                      <span className="text-muted-foreground">—</span>
-                    ) : (
-                      <span title={acomp.map((x) => x.nome).join(", ")}>{acomp.length}</span>
-                    )}
-                  </td>
-                  <td className="px-2 py-2">
-                    <div className="flex flex-wrap gap-1">
-                      <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => onDefinirIda(a, ida)}>
-                        <ArrowRight className="h-3 w-3 mr-1" /> {ida.origem === "trecho" ? "Editar ida" : "Definir ida"}
-                      </Button>
-                      <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => onDefinirRetorno(a, retorno)}>
-                        <ArrowLeft className="h-3 w-3 mr-1" /> {retorno.origem === "trecho" ? "Editar retorno" : "Definir retorno"}
-                      </Button>
-                      <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => onEditar(a)}>
-                        <RefreshCw className="h-3 w-3 mr-1" /> Editar
-                      </Button>
-                      <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => onStatus(a, "Confirmado")}>
-                        <CheckCircle2 className="h-3 w-3 mr-1" /> Confirmar
-                      </Button>
-                      <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => onStatus(a, "Faltou")}>
-                        <UserX className="h-3 w-3 mr-1" /> Falta
-                      </Button>
-                      <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => onStatus(a, "Sem contato")}>
-                        <PhoneOff className="h-3 w-3 mr-1" /> S/contato
-                      </Button>
-                      <Button size="sm" variant="destructive" className="h-7 text-[11px]" onClick={() => onCancelar(a)}>
-                        <X className="h-3 w-3 mr-1" /> Cancelar
-                      </Button>
+                <div key={gc.clinica} className="border-t">
+                  <div className="px-4 py-1.5 bg-muted/20 flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs font-semibold">{gc.clinica}</div>
+                    <div className="flex flex-wrap gap-1 text-[10px]">
+                      <Badge variant="secondary" className="h-4">{gc.total} pac.</Badge>
+                      <Badge variant="outline" className="h-4">{gc.horarios.length} horário(s)</Badge>
+                      {(gc.total - idaClinOk) > 0 && <Badge variant="outline" className="h-4 border-warning/40 text-warning-foreground bg-warning/10">Ida pend.: {gc.total - idaClinOk}</Badge>}
+                      {(gc.total - retClinOk) > 0 && <Badge variant="outline" className="h-4 border-warning/40 text-warning-foreground bg-warning/10">Ret. pend.: {gc.total - retClinOk}</Badge>}
                     </div>
-                  </td>
-                </tr>
+                  </div>
+
+                  {gc.horarios.map((gh) => {
+                    const idaHorOk = gh.linhas.filter(idaDefinida).length;
+                    const retHorOk = gh.linhas.filter(retDefinido).length;
+                    return (
+                      <div key={gh.horario} className="border-t">
+                        <div className="px-4 py-1 bg-background flex items-center justify-between gap-2">
+                          <div className="text-[11px] font-mono font-semibold">
+                            {gh.horario} · <span className="text-muted-foreground font-sans font-normal">{gh.linhas.length} paciente(s)</span>
+                          </div>
+                          <div className="flex gap-1 text-[10px]">
+                            <Badge variant="outline" className="h-4">Ida {idaHorOk}/{gh.linhas.length}</Badge>
+                            <Badge variant="outline" className="h-4">Retorno {retHorOk}/{gh.linhas.length}</Badge>
+                          </div>
+                        </div>
+                        <div className="divide-y">
+                          {gh.linhas.map(({ a, ida, retorno }) => {
+                            const acomp = getAcompanhantesPreenchidos(a);
+                            const semTel = !a.telefone;
+                            const semVei = !ida.veiculo_id || !retorno.veiculo_id;
+                            return (
+                              <div key={a.id} className="px-4 py-2 hover:bg-muted/10">
+                                <div className="flex flex-wrap items-start justify-between gap-2">
+                                  <div className="min-w-[220px]">
+                                    <div className="text-sm font-medium flex items-center gap-2">
+                                      {a.nome_paciente}
+                                      <StatusBadge status={a.status} />
+                                      {acomp.length > 0 && (
+                                        <Badge variant="outline" className="h-4 text-[10px]" title={acomp.map((x) => x.nome).join(", ")}>
+                                          Acomp.: {acomp.length}
+                                        </Badge>
+                                      )}
+                                      {semTel && <Badge variant="outline" className="h-4 text-[10px] border-warning/40 text-warning-foreground bg-warning/10"><PhoneOff className="h-2.5 w-2.5 mr-0.5" />sem tel.</Badge>}
+                                      {semVei && <Badge variant="outline" className="h-4 text-[10px] border-warning/40 text-warning-foreground bg-warning/10">sem veículo</Badge>}
+                                    </div>
+                                    <div className="text-[11px] text-muted-foreground font-mono">
+                                      {a.cpf || "—"} {a.telefone ? `· ${a.telefone}` : ""}
+                                    </div>
+                                  </div>
+
+                                  <div className="flex flex-wrap gap-3 text-[11px] min-w-[360px]">
+                                    <TrechoInline titulo="Ida" trecho={ida} veiMap={veiMap} motMap={motMap} fallbackMotoristaNome={a.motorista_nome} />
+                                    <TrechoInline titulo="Retorno" trecho={retorno} veiMap={veiMap} motMap={motMap} fallbackMotoristaNome={a.motorista_nome} />
+                                  </div>
+
+                                  <div className="flex flex-wrap gap-1">
+                                    <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => onDefinirIda(a, ida)}>
+                                      <ArrowRight className="h-3 w-3 mr-1" /> {ida.origem === "trecho" && ida.veiculo_id ? "Editar ida" : "Definir ida"}
+                                    </Button>
+                                    <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => onDefinirRetorno(a, retorno)}>
+                                      <ArrowLeft className="h-3 w-3 mr-1" /> {retorno.origem === "trecho" && retorno.veiculo_id ? "Editar retorno" : "Definir retorno"}
+                                    </Button>
+                                    <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => onEditar(a)}>
+                                      <RefreshCw className="h-3 w-3 mr-1" /> Editar
+                                    </Button>
+                                    <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => onStatus(a, "Confirmado")}>
+                                      <CheckCircle2 className="h-3 w-3 mr-1" /> Confirmar
+                                    </Button>
+                                    <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => onStatus(a, "Faltou")}>
+                                      <UserX className="h-3 w-3 mr-1" /> Falta
+                                    </Button>
+                                    <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => onStatus(a, "Sem contato")}>
+                                      <PhoneOff className="h-3 w-3 mr-1" /> S/contato
+                                    </Button>
+                                    <Button size="sm" variant="destructive" className="h-7 text-[11px]" onClick={() => onCancelar(a)}>
+                                      <X className="h-3 w-3 mr-1" /> Cancelar
+                                    </Button>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               );
             })}
-          </tbody>
-        </table>
-      </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
+
+function TrechoInline({
+  titulo, trecho, veiMap, motMap, fallbackMotoristaNome,
+}: {
+  titulo: "Ida" | "Retorno";
+  trecho: TrechoView;
+  veiMap: Map<string, VeiculoMini>;
+  motMap: Map<string, MotoristaMini>;
+  fallbackMotoristaNome: string | null;
+}) {
+  const vei = labelVeiculo(trecho.veiculo_id, veiMap);
+  const mot = labelMotorista(trecho.motorista_id, fallbackMotoristaNome, motMap);
+  const pendente = !trecho.veiculo_id;
+  return (
+    <div className={`rounded border px-2 py-1 ${pendente ? "border-warning/40 bg-warning/5" : "border-success/30 bg-success/5"}`}>
+      <div className="flex items-center gap-1 text-[10px] uppercase tracking-wide text-muted-foreground">
+        {titulo === "Ida" ? <ArrowRight className="h-3 w-3" /> : <ArrowLeft className="h-3 w-3" />}
+        {titulo}
+        {pendente
+          ? <Badge variant="outline" className="h-3.5 text-[9px] border-warning/40 text-warning-foreground bg-warning/10">pendente</Badge>
+          : <Badge variant="secondary" className="h-3.5 text-[9px]">definido</Badge>}
+      </div>
+      <div className="flex items-center gap-1"><Truck className="h-3 w-3 text-muted-foreground" /><span className={vei ? "" : "text-warning"}>{vei ?? "sem veículo"}</span></div>
+      <div className="flex items-center gap-1"><User className="h-3 w-3 text-muted-foreground" /><span className={mot ? "" : "text-warning"}>{mot ?? "sem motorista"}</span></div>
+    </div>
+  );
+}
+
 
 function TrechoCells({
   trecho, veiMap, motMap, fallbackMotoristaNome,
