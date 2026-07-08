@@ -355,15 +355,11 @@ export async function gerarTransportesHemodialise(
       continue;
     }
 
-    const conflito = p.situacao === "conflito_veiculo";
-    const semVeiculo = p.situacao === "sem_veiculo" || conflito;
-    const veiculo_id = conflito ? null : p.veiculo_id;
-    const motorista_id = conflito ? null : p.motorista_id;
-
+    // H.7 — regra definitiva: gerador NUNCA pré-define veículo/motorista.
+    // Toda definição de frota é responsabilidade da Logística, na agenda diária.
     const obs: string[] = [];
     if (p.observacoes_programacao) obs.push(p.observacoes_programacao);
-    if (semVeiculo) obs.push("[Aguardando logística — veículo pendente]");
-    if (conflito && p.motivo) obs.push(`[Conflito de veículo na geração: ${p.motivo}]`);
+    obs.push("[Aguardando logística — veículo e motorista a definir]");
 
     const acompanhantes = Array.isArray(p.acompanhante_json) ? p.acompanhante_json : [];
     const primeiroAcomp = (acompanhantes[0] as { nome?: string } | undefined)?.nome ?? null;
@@ -383,10 +379,10 @@ export async function gerarTransportesHemodialise(
       unidade_destino: p.unidade_clinica ?? "Clínica de Hemodiálise",
       unidade_solicitante: "Hemodiálise",
       procedimento: "Hemodiálise",
-      veiculo_id,
-      motorista_id,
-      motorista_nome: conflito ? null : p.motorista_nome,
-      motorista_telefone: conflito ? null : p.motorista_telefone,
+      veiculo_id: null,
+      motorista_id: null,
+      motorista_nome: null,
+      motorista_telefone: null,
       acompanhantes: acompanhantes as never,
       necessita_acompanhante: acompanhantes.length > 0,
       nome_acompanhante: primeiroAcomp,
@@ -411,33 +407,21 @@ export async function gerarTransportesHemodialise(
       dados_novos: { origem: "gerador_hemodialise", programacao_id: p.programacao_id } as never,
     });
 
-    // --- Criar trechos de IDA e RETORNO automaticamente (H.5) ---
-    // Interpretação de horários:
-    //   IDA:     saída = horario_saida da programação; chegada = horario_sessao.
-    //   RETORNO: saída = horario_sessao (sem campo próprio de saída da clínica);
-    //            chegada = horario_retorno_previsto.
-    // Duplicidade é evitada pelo upsert (agendamento_id + tipo_trecho).
+    // H.7 — Trechos IDA e RETORNO nascem SEMPRE pendentes, sem veículo/motorista.
+    // Horários vindos da programação são mantidos apenas como referência operacional.
     const obsTrecho = p.observacoes_programacao?.trim() || null;
-
-    const idaSaida = p.horario_saida;
-    const idaChegada = p.horario_sessao;
-    const idaDefinido = !!veiculo_id && !!idaSaida && !!idaChegada;
-
-    const retSaida = p.horario_sessao;
-    const retChegada = p.horario_retorno;
-    const retDefinido = !!veiculo_id && !!retSaida && !!retChegada;
 
     try {
       await upsertTrechoHemodialise({
         agendamento_id: data.id,
         programacao_hemodialise_id: p.programacao_id,
         tipo_trecho: "ida",
-        veiculo_id,
-        motorista_id,
-        horario_saida: idaSaida,
-        horario_chegada: idaChegada,
+        veiculo_id: null,
+        motorista_id: null,
+        horario_saida: p.horario_saida,
+        horario_chegada: p.horario_sessao,
         observacao: obsTrecho,
-        status: idaDefinido ? "definido" : "pendente",
+        status: "pendente",
       });
       res.trechos_criados++;
     } catch (e) {
@@ -449,12 +433,12 @@ export async function gerarTransportesHemodialise(
         agendamento_id: data.id,
         programacao_hemodialise_id: p.programacao_id,
         tipo_trecho: "retorno",
-        veiculo_id,
-        motorista_id,
-        horario_saida: retSaida,
-        horario_chegada: retChegada,
+        veiculo_id: null,
+        motorista_id: null,
+        horario_saida: p.horario_sessao,
+        horario_chegada: p.horario_retorno,
         observacao: obsTrecho,
-        status: retDefinido ? "definido" : "pendente",
+        status: "pendente",
       });
       res.trechos_criados++;
     } catch (e) {
@@ -463,4 +447,5 @@ export async function gerarTransportesHemodialise(
   }
   return res;
 }
+
 
