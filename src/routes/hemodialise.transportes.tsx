@@ -616,40 +616,7 @@ function TrechoInline({
 }
 
 
-function TrechoCells({
-  trecho, veiMap, motMap, fallbackMotoristaNome,
-}: {
-  trecho: TrechoView;
-  veiMap: Map<string, VeiculoMini>;
-  motMap: Map<string, MotoristaMini>;
-  fallbackMotoristaNome: string | null;
-}) {
-  const vei = labelVeiculo(trecho.veiculo_id, veiMap);
-  const mot = labelMotorista(trecho.motorista_id, fallbackMotoristaNome, motMap);
-  const badge =
-    trecho.origem === "trecho" ? (
-      <Badge variant="secondary" className="text-[9px] px-1 py-0 h-4">definido</Badge>
-    ) : (
-      <Badge variant="outline" className="text-[9px] px-1 py-0 h-4">fallback</Badge>
-    );
-  return (
-    <>
-      <td className="px-2 py-2">
-        <div className="flex items-center gap-1">
-          <Truck className="h-3 w-3 text-muted-foreground shrink-0" />
-          <span className={vei ? "" : "text-warning"}>{vei ?? "sem veículo"}</span>
-        </div>
-        <div className="mt-0.5">{badge}</div>
-      </td>
-      <td className="px-2 py-2">
-        <div className="flex items-center gap-1">
-          <User className="h-3 w-3 text-muted-foreground shrink-0" />
-          <span className={mot ? "" : "text-warning"}>{mot ?? "sem motorista"}</span>
-        </div>
-      </td>
-    </>
-  );
-}
+
 
 /* ============================ Dialog editar ============================ */
 
