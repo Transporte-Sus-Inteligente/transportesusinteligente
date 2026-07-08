@@ -136,12 +136,15 @@ function AgendaTransportesHemodialise() {
   });
 
   const [editando, setEditando] = useState<Agendamento | null>(null);
+  const [dialogIda, setDialogIda] = useState<{ a: Agendamento; trecho: TrechoView } | null>(null);
+  const [dialogRetorno, setDialogRetorno] = useState<{ a: Agendamento; trecho: TrechoView } | null>(null);
 
   if (!pode) {
     return <div className="p-10 text-sm text-muted-foreground">Acesso restrito a Administrador, Logística e Marcação.</div>;
   }
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["agendamentos_hemodialise"] });
+  const invalidateTrechos = () => qc.invalidateQueries({ queryKey: ["hemo_trechos"] });
 
   async function acaoStatus(a: Agendamento, novo: StatusAgendamento) {
     try {
