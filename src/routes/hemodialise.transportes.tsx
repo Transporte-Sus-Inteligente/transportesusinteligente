@@ -27,6 +27,8 @@ import {
   montarTrechosComFallback,
   type TrechoView,
 } from "@/lib/hemodialiseTrechos";
+import { TrechoIdaDialog } from "@/components/TrechoIdaDialog";
+import { TrechoRetornoDialog } from "@/components/TrechoRetornoDialog";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useAuth } from "@/lib/auth";
 
@@ -134,12 +136,15 @@ function AgendaTransportesHemodialise() {
   });
 
   const [editando, setEditando] = useState<Agendamento | null>(null);
+  const [dialogIda, setDialogIda] = useState<{ a: Agendamento; trecho: TrechoView } | null>(null);
+  const [dialogRetorno, setDialogRetorno] = useState<{ a: Agendamento; trecho: TrechoView } | null>(null);
 
   if (!pode) {
     return <div className="p-10 text-sm text-muted-foreground">Acesso restrito a Administrador, Logística e Marcação.</div>;
   }
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["agendamentos_hemodialise"] });
+  const invalidateTrechos = () => qc.invalidateQueries({ queryKey: ["hemo_trechos"] });
 
   async function acaoStatus(a: Agendamento, novo: StatusAgendamento) {
     try {
@@ -271,6 +276,8 @@ function AgendaTransportesHemodialise() {
             onEditar={setEditando}
             onStatus={acaoStatus}
             onCancelar={acaoCancelar}
+            onDefinirIda={(a, trecho) => setDialogIda({ a, trecho })}
+            onDefinirRetorno={(a, trecho) => setDialogRetorno({ a, trecho })}
           />
         )}
       </div>
@@ -282,6 +289,30 @@ function AgendaTransportesHemodialise() {
           motoristas={motoristas}
           onClose={() => setEditando(null)}
           onSaved={() => { setEditando(null); invalidate(); }}
+        />
+      )}
+
+      {dialogIda && (
+        <TrechoIdaDialog
+          open
+          onOpenChange={(o) => { if (!o) setDialogIda(null); }}
+          agendamento={dialogIda.a}
+          trecho={dialogIda.trecho}
+          veiculos={veiculos}
+          motoristas={motoristas}
+          onSaved={() => { invalidateTrechos(); }}
+        />
+      )}
+
+      {dialogRetorno && (
+        <TrechoRetornoDialog
+          open
+          onOpenChange={(o) => { if (!o) setDialogRetorno(null); }}
+          agendamento={dialogRetorno.a}
+          trecho={dialogRetorno.trecho}
+          veiculos={veiculos}
+          motoristas={motoristas}
+          onSaved={() => { invalidateTrechos(); }}
         />
       )}
     </>
@@ -343,7 +374,7 @@ function labelMotorista(id: string | null | undefined, fallback: string | null |
 }
 
 function ListaDiaria({
-  data, agendamentos, trechosMap, veiMap, motMap, onEditar, onStatus, onCancelar,
+  data, agendamentos, trechosMap, veiMap, motMap, onEditar, onStatus, onCancelar, onDefinirIda, onDefinirRetorno,
 }: {
   data: string;
   agendamentos: Agendamento[];
@@ -353,6 +384,8 @@ function ListaDiaria({
   onEditar: (a: Agendamento) => void;
   onStatus: (a: Agendamento, s: StatusAgendamento) => void;
   onCancelar: (a: Agendamento) => void;
+  onDefinirIda: (a: Agendamento, trecho: TrechoView) => void;
+  onDefinirRetorno: (a: Agendamento, trecho: TrechoView) => void;
 }) {
   const linhas = useMemo(() => {
     const rows = agendamentos.map((a) => {
@@ -400,7 +433,7 @@ function ListaDiaria({
     );
   }
 
-  const placeholderModal = () => toast.info("Disponível na próxima etapa.");
+  
 
   return (
     <div className="border rounded-lg bg-card overflow-hidden">
@@ -452,11 +485,11 @@ function ListaDiaria({
                   </td>
                   <td className="px-2 py-2">
                     <div className="flex flex-wrap gap-1">
-                      <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={placeholderModal}>
-                        <ArrowRight className="h-3 w-3 mr-1" /> Definir ida
+                      <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => onDefinirIda(a, ida)}>
+                        <ArrowRight className="h-3 w-3 mr-1" /> {ida.origem === "trecho" ? "Editar ida" : "Definir ida"}
                       </Button>
-                      <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={placeholderModal}>
-                        <ArrowLeft className="h-3 w-3 mr-1" /> Definir retorno
+                      <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => onDefinirRetorno(a, retorno)}>
+                        <ArrowLeft className="h-3 w-3 mr-1" /> {retorno.origem === "trecho" ? "Editar retorno" : "Definir retorno"}
                       </Button>
                       <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => onEditar(a)}>
                         <RefreshCw className="h-3 w-3 mr-1" /> Editar
