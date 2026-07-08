@@ -433,7 +433,7 @@ function ListaDiaria({
     );
   }
 
-  const placeholderModal = () => toast.info("Disponível na próxima etapa.");
+  
 
   return (
     <div className="border rounded-lg bg-card overflow-hidden">
