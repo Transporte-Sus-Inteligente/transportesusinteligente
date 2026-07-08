@@ -207,6 +207,126 @@ function BaseDados() {
   );
 }
 
+type GrupoUnidade = { unidade: string; pacientes: Agendamento[] };
+type GrupoHorario = { horario: string; unidades: GrupoUnidade[]; total: number };
+type GrupoMunicipio = { municipio: string; horarios: GrupoHorario[]; total: number };
+
+function agruparPorMunicipioHorarioUnidade(rows: Agendamento[]): GrupoMunicipio[] {
+  const mapMun = new Map<string, Map<string, Map<string, Agendamento[]>>>();
+  for (const r of rows) {
+    const mun = r.municipio_destino || "—";
+    const hor = (r.horario_procedimento ?? "").slice(0, 5) || "—";
+    const uni = r.unidade_destino || "—";
+    if (!mapMun.has(mun)) mapMun.set(mun, new Map());
+    const mH = mapMun.get(mun)!;
+    if (!mH.has(hor)) mH.set(hor, new Map());
+    const mU = mH.get(hor)!;
+    if (!mU.has(uni)) mU.set(uni, []);
+    mU.get(uni)!.push(r);
+  }
+  const munArr: GrupoMunicipio[] = [];
+  for (const [municipio, mH] of mapMun) {
+    const horarios: GrupoHorario[] = [];
+    for (const [horario, mU] of mH) {
+      const unidades: GrupoUnidade[] = [];
+      for (const [unidade, pacientes] of mU) {
+        unidades.push({ unidade, pacientes: pacientes.sort((a, b) => a.nome_paciente.localeCompare(b.nome_paciente, "pt-BR")) });
+      }
+      unidades.sort((a, b) => a.unidade.localeCompare(b.unidade, "pt-BR"));
+      horarios.push({ horario, unidades, total: unidades.reduce((s, u) => s + u.pacientes.length, 0) });
+    }
+    horarios.sort((a, b) => a.horario.localeCompare(b.horario));
+    munArr.push({ municipio, horarios, total: horarios.reduce((s, h) => s + h.total, 0) });
+  }
+  munArr.sort((a, b) => a.municipio.localeCompare(b.municipio, "pt-BR"));
+  return munArr;
+}
+
+function GruposLogistica({ rows, onDefinirTransporte }: { rows: Agendamento[]; onDefinirTransporte: (r: Agendamento) => void }) {
+  const grupos = useMemo(() => agruparPorMunicipioHorarioUnidade(rows), [rows]);
+  if (grupos.length === 0) return null;
+  const agora = new Date();
+  return (
+    <div className="rounded-xl border bg-card overflow-hidden shadow-sm">
+      <div className="px-4 py-3 border-b bg-muted/30 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        Logística por Município → Horário → Unidade ({rows.length} agendamento{rows.length === 1 ? "" : "s"})
+      </div>
+      <div className="divide-y">
+        {grupos.map((mun) => {
+          const comVeic = rows.filter((r) => r.municipio_destino === mun.municipio && (r.veiculo_id || r.veiculo_placa)).length;
+          const aguardando = mun.total - comVeic;
+          return (
+            <div key={mun.municipio} className="p-4 space-y-3">
+              <h3 className="font-bold text-sm flex items-center gap-2">
+                <span>📍 {mun.municipio}</span>
+                <span className="text-xs font-normal text-muted-foreground">
+                  {mun.total} paciente(s) · {comVeic} com veículo · {aguardando > 0 ? <span className="text-warning font-semibold">{aguardando} aguardando</span> : <span className="text-success">tudo alocado</span>}
+                </span>
+              </h3>
+              {mun.horarios.map((h) => (
+                <div key={h.horario} className="rounded-lg border bg-background/50">
+                  <div className="px-3 py-2 border-b bg-muted/20 text-xs font-semibold flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="font-mono text-primary">🕒 {h.horario}</span>
+                    <span className="text-muted-foreground font-normal">{h.total} paciente(s)</span>
+                  </div>
+                  <div className="divide-y">
+                    {h.unidades.map((u) => {
+                      const comV = u.pacientes.filter((p) => p.veiculo_id || p.veiculo_placa).length;
+                      const sem = u.pacientes.length - comV;
+                      const veicUsados = Array.from(new Set(u.pacientes.map((p) => p.veiculo_placa).filter(Boolean)));
+                      return (
+                        <div key={u.unidade} className="p-3 space-y-2">
+                          <div className="text-xs font-semibold flex flex-wrap items-center gap-x-3 gap-y-1">
+                            <span>🏥 {u.unidade}</span>
+                            <span className="font-normal text-muted-foreground">
+                              {u.pacientes.length} pac. · {comV} com veículo · {sem > 0 ? <span className="text-warning font-semibold">{sem} sem</span> : <span className="text-success">ok</span>}
+                              {veicUsados.length > 0 && <> · Veículos: <span className="font-mono">{veicUsados.join(", ")}</span></>}
+                            </span>
+                          </div>
+                          <ul className="space-y-1">
+                            {u.pacientes.map((p) => {
+                              const semVeic = !p.veiculo_id && !p.veiculo_placa;
+                              const semMot = !p.motorista_id && !p.motorista_nome;
+                              const acompCount = getAcompanhantes(p).length;
+                              const dt = new Date(`${p.data_viagem}T${(p.horario_procedimento ?? "00:00").slice(0,5)}:00`);
+                              const proximoMin = (dt.getTime() - agora.getTime()) / 60000;
+                              const proximo = proximoMin >= 0 && proximoMin <= 120;
+                              return (
+                                <li key={p.id} className={`flex flex-wrap items-center gap-2 px-2 py-1.5 rounded text-xs ${semVeic ? "bg-warning/10" : "bg-muted/30"}`}>
+                                  <span className="font-medium flex-1 min-w-40">
+                                    {p.nome_paciente}
+                                    {acompCount > 0 && <span className="ml-1 text-muted-foreground">· +{acompCount} acomp.</span>}
+                                  </span>
+                                  <span className="text-muted-foreground font-mono">{p.cpf}</span>
+                                  <StatusBadge status={p.status} />
+                                  {semVeic && <span className="text-[10px] px-1.5 py-0.5 rounded bg-warning/20 text-warning font-semibold">SEM VEÍCULO</span>}
+                                  {semMot && !semVeic && <span className="text-[10px] px-1.5 py-0.5 rounded bg-warning/20 text-warning font-semibold">SEM MOTORISTA</span>}
+                                  {proximo && <span className="text-[10px] px-1.5 py-0.5 rounded bg-destructive/15 text-destructive font-semibold">HORÁRIO PRÓXIMO</span>}
+                                  <button
+                                    onClick={() => onDefinirTransporte(p)}
+                                    className="inline-flex items-center gap-1 px-2 py-1 rounded bg-primary text-primary-foreground text-[11px] font-semibold hover:opacity-90"
+                                    title="Anexar veículo / motorista"
+                                  >
+                                    <Truck className="h-3 w-3" /> {semVeic ? "Definir transporte" : "Editar transporte"}
+                                  </button>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function EditDialog({ row, onClose }: { row: Agendamento; onClose: () => void }) {
   const [form, setForm] = useState<Agendamento>(row);
   const [saving, setSaving] = useState(false);
