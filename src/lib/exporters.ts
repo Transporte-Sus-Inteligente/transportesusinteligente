@@ -263,7 +263,6 @@ export function gerarRelatorioViagemPDF(viagem: Viagem) {
 
   // Ordem sugerida da rota — sem API externa
   const ordenados = ordemSugeridaRota(viagem.pacientes, (r) => ({
-    // Rota baseada no LOCAL DE DESTINO (unidade), não no endereço residencial do paciente.
     municipio: r.municipio_destino,
     unidade: r.unidade_destino,
     bairro: null,
@@ -271,9 +270,63 @@ export function gerarRelatorioViagemPDF(viagem: Viagem) {
     horario: r.horario_procedimento,
   }));
 
-  // Tabela de pacientes na ordem sugerida
+  // Paradas (município + unidade) — rota por parada, não por paciente
+  const paradasIda = agruparParadasRota(viagem.pacientes, (r) => ({
+    municipio: r.municipio_destino,
+    unidade: r.unidade_destino,
+    bairro: null,
+    cep: null,
+    horario: r.horario_procedimento,
+  }));
+  const paradasRetorno = [...paradasIda]
+    .sort((a, b) => (a.ultimoHorario ?? "99:99").localeCompare(b.ultimoHorario ?? "99:99"))
+    .map((p, i) => ({ ...p, ordem: i + 1 }));
+
+  // Rota Sugerida — IDA (paradas)
   autoTable(doc, {
     startY: blocoY + 44,
+    styles: { fontSize: 8, cellPadding: 1.8, valign: "top" },
+    headStyles: { fillColor: [40, 80, 130], halign: "left" },
+    head: [["ROTA SUGERIDA — IDA", "", "", "", "", ""]],
+    body: [],
+    theme: "plain",
+  });
+  autoTable(doc, {
+    // @ts-expect-error lastAutoTable plugin
+    startY: (doc.lastAutoTable?.finalY ?? blocoY + 44) + 1,
+    styles: { fontSize: 8, cellPadding: 1.8, valign: "top" },
+    headStyles: { fillColor: [40, 80, 130], halign: "left" },
+    head: [["#", "MUNICÍPIO", "UNIDADE", "1º HOR.", "ÚLT.", "PACIENTES"]],
+    body: paradasIda.map((p) => [
+      String(p.ordem),
+      p.municipio,
+      p.unidade,
+      p.primeiroHorario ?? "—",
+      p.ultimoHorario ?? "—",
+      `${p.quantidade} · ${p.itens.map((r) => r.nome_paciente).join(", ")}`,
+    ]),
+  });
+
+  // Rota Sugerida — RETORNO (paradas)
+  autoTable(doc, {
+    // @ts-expect-error lastAutoTable plugin
+    startY: (doc.lastAutoTable?.finalY ?? 100) + 4,
+    styles: { fontSize: 8, cellPadding: 1.8, valign: "top" },
+    headStyles: { fillColor: [80, 40, 130], halign: "left" },
+    head: [["#", "MUNICÍPIO", "UNIDADE", "ÚLT. HOR.", "PACIENTES"]],
+    body: paradasRetorno.map((p) => [
+      String(p.ordem),
+      p.municipio,
+      p.unidade,
+      p.ultimoHorario ?? "—",
+      `${p.quantidade} · ${p.itens.map((r) => r.nome_paciente).join(", ")}`,
+    ]),
+  });
+
+  // Tabela de pacientes na ordem sugerida
+  autoTable(doc, {
+    // @ts-expect-error lastAutoTable plugin
+    startY: (doc.lastAutoTable?.finalY ?? 100) + 4,
     styles: { fontSize: 8, cellPadding: 1.8, valign: "top" },
     headStyles: { fillColor: [40, 80, 130], halign: "left" },
     head: [["#", "PACIENTE / CPF", "ACOMPANHANTE(S) / CPF", "ENDEREÇO / BAIRRO / CEP", "UNIDADE / DESTINO", "HORÁRIO"]],
@@ -293,6 +346,7 @@ export function gerarRelatorioViagemPDF(viagem: Viagem) {
       ];
     }),
   });
+
 
   // Aviso de rota sugestiva
   // @ts-expect-error lastAutoTable plugin
