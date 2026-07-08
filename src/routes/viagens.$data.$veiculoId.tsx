@@ -41,18 +41,36 @@ function ViagemDetalhe() {
     ) ?? null;
   }, [rows, veiculos, data, veiculoId, motorista, saida, retorno]);
 
-  // Ordem sugerida da rota (município → bairro → prefixo CEP → unidade)
   const pacientesOrdenados = useMemo(() => {
     if (!viagem) return [];
     return ordemSugeridaRota(viagem.pacientes, (r) => ({
-      // Rota baseada no LOCAL DE DESTINO (unidade), não no endereço residencial do paciente.
       municipio: r.municipio_destino,
       unidade: r.unidade_destino,
-      bairro: null, // bairro/CEP da unidade não são armazenados no agendamento
+      bairro: null,
       cep: null,
       horario: r.horario_procedimento,
     }));
   }, [viagem]);
+
+  // Paradas por município + unidade (rota por parada, não por paciente)
+  const paradasIda = useMemo(() => {
+    if (!viagem) return [];
+    return agruparParadasRota(viagem.pacientes, (r) => ({
+      municipio: r.municipio_destino,
+      unidade: r.unidade_destino,
+      bairro: null,
+      cep: null,
+      horario: r.horario_procedimento,
+    }));
+  }, [viagem]);
+
+  const paradasRetorno = useMemo(() => {
+    // Retorno: mesmas paradas, ordenadas pelo ÚLTIMO horário do grupo
+    return [...paradasIda]
+      .sort((a, b) => (a.ultimoHorario ?? "99:99").localeCompare(b.ultimoHorario ?? "99:99"))
+      .map((p, i) => ({ ...p, ordem: i + 1 }));
+  }, [paradasIda]);
+
 
   // Sugestões de proximidade (agendamentos da mesma data fora desta viagem)
   const [proximos, setProximos] = useState<AgendamentoProximo[]>([]);
