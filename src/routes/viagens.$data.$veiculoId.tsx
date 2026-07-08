@@ -114,9 +114,11 @@ function ViagemDetalhe() {
         <button onClick={() => nav({ to: "/viagens" })} className="inline-flex items-center gap-1 text-sm">
           <ArrowLeft className="h-4 w-4" /> Voltar
         </button>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <button onClick={() => window.print()} className="inline-flex items-center gap-1.5 h-9 px-3 rounded border text-xs"><Printer className="h-3.5 w-3.5" /> Imprimir</button>
-          <button onClick={() => gerarRelatorioViagemPDF(viagem)} className="inline-flex items-center gap-1.5 h-9 px-3 rounded bg-primary text-primary-foreground text-xs"><FileDown className="h-3.5 w-3.5" /> Exportar PDF</button>
+          <button onClick={() => gerarRelatorioViagemPDF(viagem)} className="inline-flex items-center gap-1.5 h-9 px-3 rounded bg-primary text-primary-foreground text-xs" title="Relatório operacional completo com rota sugerida, blocos e observações"><FileDown className="h-3.5 w-3.5" /> Relatório Completo</button>
+          <button onClick={() => gerarRelatorioCompactoPDF(viagem)} className="inline-flex items-center gap-1.5 h-9 px-3 rounded bg-emerald-600 text-white text-xs" title="Somente dados do paciente — economia de folhas"><FileDown className="h-3.5 w-3.5" /> Relatório Compacto</button>
+          <button onClick={() => gerarListaEmbarquePDF(viagem)} className="inline-flex items-center gap-1.5 h-9 px-3 rounded bg-amber-500 text-white text-xs" title="Para o motorista — com acompanhantes e espaço para assinatura/horários"><FileDown className="h-3.5 w-3.5" /> Lista de Embarque</button>
         </div>
       </div>
 
