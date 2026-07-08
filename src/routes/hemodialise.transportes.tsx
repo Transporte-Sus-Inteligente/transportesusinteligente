@@ -27,6 +27,8 @@ import {
   montarTrechosComFallback,
   type TrechoView,
 } from "@/lib/hemodialiseTrechos";
+import { TrechoIdaDialog } from "@/components/TrechoIdaDialog";
+import { TrechoRetornoDialog } from "@/components/TrechoRetornoDialog";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useAuth } from "@/lib/auth";
 
