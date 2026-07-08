@@ -46,18 +46,30 @@ function BaseDados() {
   const [municipio, setMunicipio] = useState("");
   const [unidade, setUnidade] = useState("");
   const [procedimento, setProcedimento] = useState("");
+  const [horarioFiltro, setHorarioFiltro] = useState("");
+  const [tipoFiltro, setTipoFiltro] = useState<"" | "intermunicipal" | "municipal" | "hemodialise">("");
   const [status, setStatus] = useState<StatusAgendamento | "">("");
   const [editing, setEditing] = useState<Agendamento | null>(null);
   const [transp, setTransp] = useState<Agendamento | null>(null);
 
-  const filtered = useMemo(() => rows.filter((r) =>
-    (!data || r.data_viagem === data) &&
-    (!paciente || r.nome_paciente.toLowerCase().includes(paciente.toLowerCase()) || r.cpf.includes(paciente)) &&
-    (!municipio || r.municipio_destino.toLowerCase().includes(municipio.toLowerCase())) &&
-    (!unidade || r.unidade_destino.toLowerCase().includes(unidade.toLowerCase())) &&
-    (!procedimento || r.procedimento.toLowerCase().includes(procedimento.toLowerCase())) &&
-    (!status || r.status === status)
-  ), [rows, data, paciente, municipio, unidade, procedimento, status]);
+  const filtered = useMemo(() => {
+    const arr = rows.filter((r) =>
+      (!data || r.data_viagem === data) &&
+      (!paciente || r.nome_paciente.toLowerCase().includes(paciente.toLowerCase()) || r.cpf.includes(paciente)) &&
+      (!municipio || r.municipio_destino.toLowerCase().includes(municipio.toLowerCase())) &&
+      (!unidade || r.unidade_destino.toLowerCase().includes(unidade.toLowerCase())) &&
+      (!procedimento || r.procedimento.toLowerCase().includes(procedimento.toLowerCase())) &&
+      (!horarioFiltro || r.horario_procedimento.slice(0, 5) === horarioFiltro) &&
+      (!tipoFiltro || (r as { tipo_transporte?: string }).tipo_transporte === tipoFiltro) &&
+      (!status || r.status === status)
+    );
+    return [...arr].sort((a, b) =>
+      (a.municipio_destino ?? "").localeCompare(b.municipio_destino ?? "", "pt-BR") ||
+      (a.horario_procedimento ?? "").localeCompare(b.horario_procedimento ?? "") ||
+      (a.unidade_destino ?? "").localeCompare(b.unidade_destino ?? "", "pt-BR") ||
+      (a.nome_paciente ?? "").localeCompare(b.nome_paciente ?? "", "pt-BR")
+    );
+  }, [rows, data, paciente, municipio, unidade, procedimento, horarioFiltro, tipoFiltro, status]);
 
   async function onCancel(r: Agendamento) {
     if (!confirm(`Cancelar agendamento de ${r.nome_paciente}?`)) return;
