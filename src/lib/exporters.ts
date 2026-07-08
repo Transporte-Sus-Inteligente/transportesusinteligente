@@ -412,3 +412,159 @@ export function gerarRelatorioViagemPDF(viagem: Viagem) {
   const tag = `${viagem.data_viagem}_${viagem.veiculo_placa || viagem.veiculo_id.slice(0, 6)}_${viagem.horario_saida.replace(":", "")}`;
   doc.save(`relatorio-viagem-${tag}.pdf`);
 }
+
+// ============================================================================
+// R.1 — RELATÓRIO COMPACTO (uso diário da logística; sem acompanhantes)
+// ============================================================================
+
+function cabecalhoViagemCompacto(doc: jsPDF, viagem: Viagem, titulo: string) {
+  const pageWidth = doc.internal.pageSize.getWidth();
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(12);
+  doc.text(titulo, pageWidth / 2, 10, { align: "center" });
+  doc.setFontSize(8);
+  doc.setFont("helvetica", "normal");
+  doc.text("Secretaria Municipal de Saúde · Barra do Piraí", pageWidth / 2, 14, { align: "center" });
+
+  doc.setDrawColor(180);
+  doc.rect(8, 17, pageWidth - 16, 18);
+  doc.setFontSize(8);
+  const col1X = 10, col2X = pageWidth / 2 + 2;
+  doc.setFont("helvetica", "bold"); doc.text("DATA:", col1X, 21); doc.setFont("helvetica", "normal"); doc.text(formatarDataBR(viagem.data_viagem), col1X + 14, 21);
+  doc.setFont("helvetica", "bold"); doc.text("SAÍDA:", col2X, 21); doc.setFont("helvetica", "normal"); doc.text(`${viagem.horario_saida.slice(0, 5)}   ·   RETORNO: ${viagem.horario_retorno_previsto?.slice(0, 5) || "—"}`, col2X + 16, 21);
+  doc.setFont("helvetica", "bold"); doc.text("VEÍCULO:", col1X, 26); doc.setFont("helvetica", "normal"); doc.text(`${viagem.veiculo_nome.toUpperCase()}  ·  PLACA ${(viagem.veiculo_placa || "—").toUpperCase()}`, col1X + 18, 26);
+  doc.setFont("helvetica", "bold"); doc.text("MOTORISTA:", col2X, 26); doc.setFont("helvetica", "normal"); doc.text(`${(viagem.motorista_nome || "—").toUpperCase()}${viagem.motorista_telefone ? ` · ${viagem.motorista_telefone}` : ""}`, col2X + 22, 26);
+  doc.setFont("helvetica", "bold"); doc.text("MUNICÍPIO:", col1X, 31); doc.setFont("helvetica", "normal"); doc.text(viagem.municipio_destino_principal.toUpperCase(), col1X + 20, 31);
+  doc.setFont("helvetica", "bold"); doc.text("PACIENTES:", col2X, 31); doc.setFont("helvetica", "normal"); doc.text(String(viagem.total_pacientes), col2X + 22, 31);
+}
+
+export function gerarRelatorioCompactoPDF(viagem: Viagem) {
+  const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+  const pageWidth = doc.internal.pageSize.getWidth();
+
+  cabecalhoViagemCompacto(doc, viagem, "RELATÓRIO COMPACTO DE VIAGEM");
+
+  const ordenados = ordemSugeridaRota(viagem.pacientes, (r) => ({
+    municipio: r.municipio_destino,
+    unidade: r.unidade_destino,
+    bairro: null,
+    cep: null,
+    horario: r.horario_procedimento,
+  }));
+
+  autoTable(doc, {
+    startY: 38,
+    margin: { left: 8, right: 8 },
+    styles: { fontSize: 8, cellPadding: 1.5, valign: "middle" },
+    headStyles: { fillColor: [40, 80, 130], halign: "left" },
+    head: [["#", "PACIENTE", "CPF", "MUNICÍPIO DESTINO", "UNIDADE", "HORÁRIO", "STATUS", "OBSERVAÇÃO"]],
+    body: ordenados.map(({ item: r, ordem }) => [
+      String(ordem),
+      r.nome_paciente,
+      r.cpf,
+      r.municipio_destino,
+      r.unidade_destino,
+      r.horario_procedimento.slice(0, 5),
+      r.status ?? "—",
+      (r.observacao_viagem ?? r.observacoes ?? "").toString(),
+    ]),
+    didDrawPage: () => cabecalhoViagemCompacto(doc, viagem, "RELATÓRIO COMPACTO DE VIAGEM"),
+  });
+
+  doc.setFontSize(7);
+  doc.setTextColor(120);
+  doc.text(`Emitido em ${new Date().toLocaleString("pt-BR")}`, 8, doc.internal.pageSize.getHeight() - 4);
+  doc.text(`Pág. ${doc.getNumberOfPages()}`, pageWidth - 8, doc.internal.pageSize.getHeight() - 4, { align: "right" });
+
+  const tag = `${viagem.data_viagem}_${viagem.veiculo_placa || viagem.veiculo_id.slice(0, 6)}_${viagem.horario_saida.replace(":", "")}`;
+  doc.save(`relatorio-compacto-${tag}.pdf`);
+}
+
+// ============================================================================
+// R.1 — LISTA DE EMBARQUE (para o motorista; com acompanhantes e espaços em branco)
+// ============================================================================
+
+export function gerarListaEmbarquePDF(viagem: Viagem) {
+  const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+  const pageWidth = doc.internal.pageSize.getWidth();
+
+  cabecalhoViagemCompacto(doc, viagem, "LISTA DE EMBARQUE");
+
+  const ordenados = ordemSugeridaRota(viagem.pacientes, (r) => ({
+    municipio: r.municipio_destino,
+    unidade: r.unidade_destino,
+    bairro: null,
+    cep: null,
+    horario: r.horario_procedimento,
+  }));
+
+  autoTable(doc, {
+    startY: 38,
+    margin: { left: 6, right: 6 },
+    styles: { fontSize: 8, cellPadding: 1.5, valign: "top", minCellHeight: 12 },
+    headStyles: { fillColor: [180, 140, 30], halign: "left", fontSize: 7 },
+    head: [[
+      "#", "PACIENTE", "CPF", "MUNIC. DESTINO", "UNIDADE", "HORÁRIO",
+      "ACOMPANHANTE(S)", "CPF ACOMP.",
+      "ASSINATURA", "EMBARQUE", "DESEMB.", "OBSERVAÇÕES",
+    ]],
+    columnStyles: {
+      0: { cellWidth: 8 },
+      1: { cellWidth: 34 },
+      2: { cellWidth: 22 },
+      3: { cellWidth: 24 },
+      4: { cellWidth: 30 },
+      5: { cellWidth: 14 },
+      6: { cellWidth: 30 },
+      7: { cellWidth: 22 },
+      8: { cellWidth: 28 },
+      9: { cellWidth: 16 },
+      10: { cellWidth: 16 },
+      11: { cellWidth: "auto" },
+    },
+    body: ordenados.map(({ item: r, ordem }) => {
+      const acomp = getAcompanhantes(r);
+      const nomesAcomp = acomp.length === 0
+        ? "—"
+        : acomp.map((a, i) => `${i + 1}) ${a.nome ?? "(a preencher)"}${a.vinculo ? ` (${a.vinculo})` : ""}`).join("\n");
+      const cpfsAcomp = acomp.length === 0
+        ? "—"
+        : acomp.map((a) => a.cpf || "—").join("\n");
+      return [
+        String(ordem),
+        r.nome_paciente,
+        r.cpf,
+        r.municipio_destino,
+        r.unidade_destino,
+        r.horario_procedimento.slice(0, 5),
+        nomesAcomp,
+        cpfsAcomp,
+        "", "", "", "",
+      ];
+    }),
+    didDrawPage: () => cabecalhoViagemCompacto(doc, viagem, "LISTA DE EMBARQUE"),
+  });
+
+  // @ts-expect-error lastAutoTable plugin
+  let y: number = (doc.lastAutoTable?.finalY ?? 40) + 6;
+  if (y > 180) { doc.addPage(); y = 20; }
+  doc.setDrawColor(120);
+  doc.line(15, y + 8, 95, y + 8);
+  doc.line(pageWidth - 95, y + 8, pageWidth - 15, y + 8);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9);
+  doc.text("Assinatura do Motorista", 35, y + 12);
+  doc.text("Responsável pela Logística", pageWidth - 75, y + 12);
+
+  doc.setFontSize(7);
+  doc.setTextColor(120);
+  doc.text(`Emitido em ${new Date().toLocaleString("pt-BR")}`, 8, doc.internal.pageSize.getHeight() - 4);
+  doc.text(`Pág. ${doc.getNumberOfPages()}`, pageWidth - 8, doc.internal.pageSize.getHeight() - 4, { align: "right" });
+
+  const tag = `${viagem.data_viagem}_${viagem.veiculo_placa || viagem.veiculo_id.slice(0, 6)}_${viagem.horario_saida.replace(":", "")}`;
+  doc.save(`lista-embarque-${tag}.pdf`);
+}
+
+// Alias explícito: o exportador atual é o "Relatório Completo" oficial.
+export const gerarRelatorioCompletoPDF = gerarRelatorioViagemPDF;
+
