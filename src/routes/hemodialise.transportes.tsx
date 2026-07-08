@@ -374,7 +374,7 @@ function labelMotorista(id: string | null | undefined, fallback: string | null |
 }
 
 function ListaDiaria({
-  data, agendamentos, trechosMap, veiMap, motMap, onEditar, onStatus, onCancelar,
+  data, agendamentos, trechosMap, veiMap, motMap, onEditar, onStatus, onCancelar, onDefinirIda, onDefinirRetorno,
 }: {
   data: string;
   agendamentos: Agendamento[];
