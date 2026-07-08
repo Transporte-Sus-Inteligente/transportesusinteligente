@@ -384,6 +384,8 @@ function ListaDiaria({
   onEditar: (a: Agendamento) => void;
   onStatus: (a: Agendamento, s: StatusAgendamento) => void;
   onCancelar: (a: Agendamento) => void;
+  onDefinirIda: (a: Agendamento, trecho: TrechoView) => void;
+  onDefinirRetorno: (a: Agendamento, trecho: TrechoView) => void;
 }) {
   const linhas = useMemo(() => {
     const rows = agendamentos.map((a) => {
