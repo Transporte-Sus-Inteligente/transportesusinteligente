@@ -13,6 +13,7 @@
 
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
+import { upsertTrechoHemodialise } from "./hemodialiseTrechos";
 
 export type ProgramacaoHemodialise = Database["public"]["Tables"]["programacoes_hemodialise"]["Row"];
 export type ProgramacaoHemodialiseInsert = Database["public"]["Tables"]["programacoes_hemodialise"]["Insert"];
@@ -337,6 +338,7 @@ export async function preverTransportesHemodialise(
 export type ResultadoGeracao = {
   gerados: number;
   pulados: number;
+  trechos_criados: number;
   erros: { key: string; erro: string }[];
 };
 
@@ -345,7 +347,7 @@ export async function gerarTransportesHemodialise(
 ): Promise<ResultadoGeracao> {
   const ctx = await contextoUsuario();
   const usuario = ctx.nome ?? "Sistema";
-  const res: ResultadoGeracao = { gerados: 0, pulados: 0, erros: [] };
+  const res: ResultadoGeracao = { gerados: 0, pulados: 0, trechos_criados: 0, erros: [] };
 
   for (const p of previas) {
     if (p.situacao === "ja_existe" || p.situacao === "inativa" || p.situacao === "fora_vigencia") {
@@ -356,6 +358,7 @@ export async function gerarTransportesHemodialise(
     const conflito = p.situacao === "conflito_veiculo";
     const semVeiculo = p.situacao === "sem_veiculo" || conflito;
     const veiculo_id = conflito ? null : p.veiculo_id;
+    const motorista_id = conflito ? null : p.motorista_id;
 
     const obs: string[] = [];
     if (p.observacoes_programacao) obs.push(p.observacoes_programacao);
@@ -381,7 +384,7 @@ export async function gerarTransportesHemodialise(
       unidade_solicitante: "Hemodiálise",
       procedimento: "Hemodiálise",
       veiculo_id,
-      motorista_id: conflito ? null : p.motorista_id,
+      motorista_id,
       motorista_nome: conflito ? null : p.motorista_nome,
       motorista_telefone: conflito ? null : p.motorista_telefone,
       acompanhantes: acompanhantes as never,
@@ -407,6 +410,56 @@ export async function gerarTransportesHemodialise(
       acao: "Criação",
       dados_novos: { origem: "gerador_hemodialise", programacao_id: p.programacao_id } as never,
     });
+
+    // --- Criar trechos de IDA e RETORNO automaticamente (H.5) ---
+    // Interpretação de horários:
+    //   IDA:     saída = horario_saida da programação; chegada = horario_sessao.
+    //   RETORNO: saída = horario_sessao (sem campo próprio de saída da clínica);
+    //            chegada = horario_retorno_previsto.
+    // Duplicidade é evitada pelo upsert (agendamento_id + tipo_trecho).
+    const obsTrecho = p.observacoes_programacao?.trim() || null;
+
+    const idaSaida = p.horario_saida;
+    const idaChegada = p.horario_sessao;
+    const idaDefinido = !!veiculo_id && !!idaSaida && !!idaChegada;
+
+    const retSaida = p.horario_sessao;
+    const retChegada = p.horario_retorno;
+    const retDefinido = !!veiculo_id && !!retSaida && !!retChegada;
+
+    try {
+      await upsertTrechoHemodialise({
+        agendamento_id: data.id,
+        programacao_hemodialise_id: p.programacao_id,
+        tipo_trecho: "ida",
+        veiculo_id,
+        motorista_id,
+        horario_saida: idaSaida,
+        horario_chegada: idaChegada,
+        observacao: obsTrecho,
+        status: idaDefinido ? "definido" : "pendente",
+      });
+      res.trechos_criados++;
+    } catch (e) {
+      res.erros.push({ key: `${p.key}|ida`, erro: (e as Error).message });
+    }
+
+    try {
+      await upsertTrechoHemodialise({
+        agendamento_id: data.id,
+        programacao_hemodialise_id: p.programacao_id,
+        tipo_trecho: "retorno",
+        veiculo_id,
+        motorista_id,
+        horario_saida: retSaida,
+        horario_chegada: retChegada,
+        observacao: obsTrecho,
+        status: retDefinido ? "definido" : "pendente",
+      });
+      res.trechos_criados++;
+    } catch (e) {
+      res.erros.push({ key: `${p.key}|retorno`, erro: (e as Error).message });
+    }
   }
   return res;
 }
