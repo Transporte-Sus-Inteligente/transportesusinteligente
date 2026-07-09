@@ -342,6 +342,12 @@ function GruposLogistica({ rows, onDefinirTransporte, selecionados, onToggleSel 
                               const proximo = proximoMin >= 0 && proximoMin <= 120;
                               return (
                                 <li key={p.id} className={`flex flex-wrap items-center gap-2 px-2 py-1.5 rounded text-xs ${semVeic ? "bg-warning/10" : "bg-muted/30"}`}>
+                                  <input
+                                    type="checkbox"
+                                    checked={selecionados.has(p.id)}
+                                    disabled={p.status === "Cancelado"}
+                                    onChange={() => onToggleSel(p.id)}
+                                  />
                                   <span className="font-medium flex-1 min-w-40">
                                     {p.nome_paciente}
                                     {acompCount > 0 && <span className="ml-1 text-muted-foreground">· +{acompCount} acomp.</span>}
