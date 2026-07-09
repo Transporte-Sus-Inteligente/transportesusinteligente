@@ -277,7 +277,7 @@ function agruparPorMunicipioHorarioUnidade(rows: Agendamento[]): GrupoMunicipio[
   return munArr;
 }
 
-function GruposLogistica({ rows, onDefinirTransporte }: { rows: Agendamento[]; onDefinirTransporte: (r: Agendamento) => void }) {
+function GruposLogistica({ rows, onDefinirTransporte, selecionados, onToggleSel }: { rows: Agendamento[]; onDefinirTransporte: (r: Agendamento) => void; selecionados: Set<string>; onToggleSel: (id: string) => void }) {
   const grupos = useMemo(() => agruparPorMunicipioHorarioUnidade(rows), [rows]);
   if (grupos.length === 0) return null;
   const agora = new Date();
