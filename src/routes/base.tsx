@@ -52,6 +52,17 @@ function BaseDados() {
   const [status, setStatus] = useState<StatusAgendamento | "">("");
   const [editing, setEditing] = useState<Agendamento | null>(null);
   const [transp, setTransp] = useState<Agendamento | null>(null);
+  const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
+  const [loteOpen, setLoteOpen] = useState(false);
+
+  function toggleSel(id: string) {
+    setSelecionados((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id); else n.add(id);
+      return n;
+    });
+  }
+  function limparSel() { setSelecionados(new Set()); }
 
   const filtered = useMemo(() => {
     const arr = rows.filter((r) =>
