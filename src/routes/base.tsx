@@ -233,6 +233,13 @@ function BaseDados() {
 
       {editing && <EditDialog row={editing} onClose={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["agendamentos"] }); }} />}
       {transp && <TransporteDialog row={transp} onClose={() => { setTransp(null); qc.invalidateQueries({ queryKey: ["agendamentos"] }); }} />}
+      {loteOpen && (
+        <LoteTransporteDialog
+          pacientes={filtered.filter((r) => selecionados.has(r.id))}
+          onClose={() => setLoteOpen(false)}
+          onDone={() => { limparSel(); qc.invalidateQueries({ queryKey: ["agendamentos"] }); }}
+        />
+      )}
 
       <style>{`
         .filter { height:2.25rem; padding:0 0.625rem; border:1px solid var(--color-border); border-radius:0.375rem; font-size:0.8125rem; background:var(--color-background); outline:none; }
