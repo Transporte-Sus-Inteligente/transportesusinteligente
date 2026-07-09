@@ -11,11 +11,12 @@ import { listarMotoristas } from "@/lib/motoristas";
 import { exportarExcel, gerarRelatorioPDF } from "@/lib/exporters";
 import { PageHeader } from "@/components/AppShell";
 import { StatusBadge } from "@/components/StatusBadge";
-import { Download, Pencil, X, Save, Printer, Truck, FileDown, CalendarPlus, AlertTriangle, Info, Lock } from "lucide-react";
+import { Download, Pencil, X, Save, Printer, Truck, FileDown, CalendarPlus, AlertTriangle, Info, Lock, Users } from "lucide-react";
 import { UnidadeCombobox, MunicipioCombobox } from "@/components/UnidadeCombobox";
 import { localizarViagemPorHorarioPaciente, viagensDoVeiculoNaData, type ViagemExistente } from "@/lib/viagens";
 import { detectarProximidade, MOTIVO_LABEL, type AgendamentoProximo } from "@/lib/proximidade";
 import { useAuth } from "@/lib/auth";
+import { LoteTransporteDialog } from "@/components/LoteTransporteDialog";
 
 function horaHHMM(valor: string | null | undefined): string {
   const match = String(valor ?? "").trim().match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
