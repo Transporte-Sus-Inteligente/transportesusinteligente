@@ -134,7 +134,30 @@ function BaseDados() {
           </select>
         </div>
 
-        <GruposLogistica rows={filtered} onDefinirTransporte={setTransp} />
+        {selecionados.size > 0 && (
+          <div className="sticky top-2 z-20 rounded-xl border bg-primary/10 border-primary/30 backdrop-blur px-4 py-3 flex flex-wrap items-center gap-3 shadow-sm">
+            <Users className="h-4 w-4 text-primary" />
+            <span className="text-sm font-semibold">
+              {(() => {
+                const sel = filtered.filter((r) => selecionados.has(r.id));
+                const acomp = sel.reduce((s, p) => s + getAcompanhantes(p).length, 0);
+                const ocup = sel.reduce((s, p) => s + lugaresDeAgendamento(p), 0);
+                return `${sel.length} paciente(s) · ${acomp} acompanhante(s) · ocupação ${ocup}`;
+              })()}
+            </span>
+            <div className="ml-auto flex gap-2">
+              <button onClick={limparSel} className="h-8 px-3 rounded border text-xs">Limpar seleção</button>
+              <button
+                onClick={() => setLoteOpen(true)}
+                className="h-8 px-3 rounded bg-primary text-primary-foreground text-xs font-semibold inline-flex items-center gap-1"
+              >
+                <Truck className="h-3.5 w-3.5" /> Atribuir veículo em lote
+              </button>
+            </div>
+          </div>
+        )}
+
+        <GruposLogistica rows={filtered} onDefinirTransporte={setTransp} selecionados={selecionados} onToggleSel={toggleSel} />
 
 
         <div className="rounded-xl border bg-card overflow-hidden shadow-sm">
