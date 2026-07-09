@@ -142,7 +142,9 @@ function BaseDados() {
                 const sel = filtered.filter((r) => selecionados.has(r.id));
                 const acomp = sel.reduce((s, p) => s + getAcompanhantes(p).length, 0);
                 const ocup = sel.reduce((s, p) => s + lugaresDeAgendamento(p), 0);
-                return `${sel.length} paciente(s) · ${acomp} acompanhante(s) · ocupação ${ocup}`;
+                const muns = new Set(sel.map((p) => p.municipio_destino)).size;
+                const unis = new Set(sel.map((p) => `${p.municipio_destino}|${p.unidade_destino}`)).size;
+                return `${sel.length} paciente(s) · ${acomp} acomp. · ocupação ${ocup} · ${muns} município(s) · ${unis} unidade(s)`;
               })()}
             </span>
             <div className="ml-auto flex gap-2">
@@ -157,78 +159,8 @@ function BaseDados() {
           </div>
         )}
 
-        <GruposLogistica rows={filtered} onDefinirTransporte={setTransp} selecionados={selecionados} onToggleSel={toggleSel} />
+        <GruposLogistica rows={filtered} onDefinirTransporte={setTransp} onEditar={setEditing} onCancelar={onCancel} selecionados={selecionados} onToggleSel={toggleSel} setSelecionados={setSelecionados} />
 
-
-        <div className="rounded-xl border bg-card overflow-hidden shadow-sm">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
-                <tr>
-                  <th className="text-left px-4 py-3">Data</th>
-                  <th className="text-left px-4 py-3">Hora</th>
-                  <th className="text-left px-4 py-3">Paciente</th>
-                  <th className="text-left px-4 py-3">CPF / Idade</th>
-                  <th className="text-left px-4 py-3">Município / Unidade</th>
-                  <th className="text-left px-4 py-3">Acomp.</th>
-                  <th className="text-left px-4 py-3">Transporte</th>
-                  <th className="text-left px-4 py-3">Status</th>
-                  <th className="px-4 py-3"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.length === 0 && (
-                  <tr><td colSpan={9} className="px-4 py-12 text-center text-muted-foreground">Nenhum agendamento encontrado.</td></tr>
-                )}
-                {filtered.map((r) => {
-                  const acomp = getAcompanhantes(r);
-                  const temTransp = !!(r.veiculo || r.veiculo_placa || r.motorista_nome);
-                  return (
-                    <tr key={r.id} className="border-t hover:bg-muted/30">
-                      <td className="px-4 py-3 whitespace-nowrap font-mono text-xs">{formatBR(r.data_viagem)}</td>
-                      <td className="px-4 py-3 font-mono text-xs">{r.horario_procedimento.slice(0, 5)}</td>
-                      <td className="px-4 py-3 font-medium">{r.nome_paciente}</td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground">
-                        {r.cpf}<br/>{r.idade !== null ? `${r.idade} anos` : "—"}
-                      </td>
-                      <td className="px-4 py-3 text-xs">
-                        <div>{r.municipio_destino}</div>
-                        <div className="text-muted-foreground">{r.unidade_destino}</div>
-                      </td>
-                      <td className="px-4 py-3 text-xs tabular-nums">{acomp.length}</td>
-                      <td className="px-4 py-3 text-xs">
-                        {temTransp ? (
-                          <span className="inline-flex items-center gap-1 text-success">
-                            <Truck className="h-3.5 w-3.5" />{r.veiculo_placa || "✓"}
-                          </span>
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3"><StatusBadge status={r.status} /></td>
-                      <td className="px-4 py-3 text-right whitespace-nowrap">
-                        <button onClick={() => window.open(`/voucher/${r.id}`, "_blank")} className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded hover:bg-muted text-foreground" title="Voucher">
-                          <Printer className="h-3.5 w-3.5" />
-                        </button>
-                        <button onClick={() => setTransp(r)} className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded hover:bg-info/10 text-info ml-1" title="Veículo / motorista">
-                          <Truck className="h-3.5 w-3.5" />
-                        </button>
-                        <button onClick={() => setEditing(r)} className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded hover:bg-primary-soft text-primary ml-1" title="Editar">
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>
-                        {r.status !== "Cancelado" && (
-                          <button onClick={() => onCancel(r)} className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded hover:bg-destructive/10 text-destructive ml-1" title="Cancelar">
-                            <X className="h-3.5 w-3.5" />
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
       </div>
 
       {editing && <EditDialog row={editing} onClose={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["agendamentos"] }); }} />}
