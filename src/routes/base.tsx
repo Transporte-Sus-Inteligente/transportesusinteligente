@@ -142,7 +142,9 @@ function BaseDados() {
                 const sel = filtered.filter((r) => selecionados.has(r.id));
                 const acomp = sel.reduce((s, p) => s + getAcompanhantes(p).length, 0);
                 const ocup = sel.reduce((s, p) => s + lugaresDeAgendamento(p), 0);
-                return `${sel.length} paciente(s) · ${acomp} acompanhante(s) · ocupação ${ocup}`;
+                const muns = new Set(sel.map((p) => p.municipio_destino)).size;
+                const unis = new Set(sel.map((p) => `${p.municipio_destino}|${p.unidade_destino}`)).size;
+                return `${sel.length} paciente(s) · ${acomp} acomp. · ocupação ${ocup} · ${muns} município(s) · ${unis} unidade(s)`;
               })()}
             </span>
             <div className="ml-auto flex gap-2">
@@ -157,78 +159,8 @@ function BaseDados() {
           </div>
         )}
 
-        <GruposLogistica rows={filtered} onDefinirTransporte={setTransp} selecionados={selecionados} onToggleSel={toggleSel} />
+        <GruposLogistica rows={filtered} onDefinirTransporte={setTransp} onEditar={setEditing} onCancelar={onCancel} selecionados={selecionados} onToggleSel={toggleSel} setSelecionados={setSelecionados} />
 
-
-        <div className="rounded-xl border bg-card overflow-hidden shadow-sm">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
-                <tr>
-                  <th className="text-left px-4 py-3">Data</th>
-                  <th className="text-left px-4 py-3">Hora</th>
-                  <th className="text-left px-4 py-3">Paciente</th>
-                  <th className="text-left px-4 py-3">CPF / Idade</th>
-                  <th className="text-left px-4 py-3">Município / Unidade</th>
-                  <th className="text-left px-4 py-3">Acomp.</th>
-                  <th className="text-left px-4 py-3">Transporte</th>
-                  <th className="text-left px-4 py-3">Status</th>
-                  <th className="px-4 py-3"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.length === 0 && (
-                  <tr><td colSpan={9} className="px-4 py-12 text-center text-muted-foreground">Nenhum agendamento encontrado.</td></tr>
-                )}
-                {filtered.map((r) => {
-                  const acomp = getAcompanhantes(r);
-                  const temTransp = !!(r.veiculo || r.veiculo_placa || r.motorista_nome);
-                  return (
-                    <tr key={r.id} className="border-t hover:bg-muted/30">
-                      <td className="px-4 py-3 whitespace-nowrap font-mono text-xs">{formatBR(r.data_viagem)}</td>
-                      <td className="px-4 py-3 font-mono text-xs">{r.horario_procedimento.slice(0, 5)}</td>
-                      <td className="px-4 py-3 font-medium">{r.nome_paciente}</td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground">
-                        {r.cpf}<br/>{r.idade !== null ? `${r.idade} anos` : "—"}
-                      </td>
-                      <td className="px-4 py-3 text-xs">
-                        <div>{r.municipio_destino}</div>
-                        <div className="text-muted-foreground">{r.unidade_destino}</div>
-                      </td>
-                      <td className="px-4 py-3 text-xs tabular-nums">{acomp.length}</td>
-                      <td className="px-4 py-3 text-xs">
-                        {temTransp ? (
-                          <span className="inline-flex items-center gap-1 text-success">
-                            <Truck className="h-3.5 w-3.5" />{r.veiculo_placa || "✓"}
-                          </span>
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3"><StatusBadge status={r.status} /></td>
-                      <td className="px-4 py-3 text-right whitespace-nowrap">
-                        <button onClick={() => window.open(`/voucher/${r.id}`, "_blank")} className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded hover:bg-muted text-foreground" title="Voucher">
-                          <Printer className="h-3.5 w-3.5" />
-                        </button>
-                        <button onClick={() => setTransp(r)} className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded hover:bg-info/10 text-info ml-1" title="Veículo / motorista">
-                          <Truck className="h-3.5 w-3.5" />
-                        </button>
-                        <button onClick={() => setEditing(r)} className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded hover:bg-primary-soft text-primary ml-1" title="Editar">
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>
-                        {r.status !== "Cancelado" && (
-                          <button onClick={() => onCancel(r)} className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded hover:bg-destructive/10 text-destructive ml-1" title="Cancelar">
-                            <X className="h-3.5 w-3.5" />
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
       </div>
 
       {editing && <EditDialog row={editing} onClose={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["agendamentos"] }); }} />}
@@ -284,110 +216,174 @@ function agruparPorMunicipioHorarioUnidade(rows: Agendamento[]): GrupoMunicipio[
   return munArr;
 }
 
-function GruposLogistica({ rows, onDefinirTransporte, selecionados, onToggleSel }: { rows: Agendamento[]; onDefinirTransporte: (r: Agendamento) => void; selecionados: Set<string>; onToggleSel: (id: string) => void }) {
+type GruposLogisticaProps = {
+  rows: Agendamento[];
+  onDefinirTransporte: (r: Agendamento) => void;
+  onEditar: (r: Agendamento) => void;
+  onCancelar: (r: Agendamento) => void;
+  selecionados: Set<string>;
+  onToggleSel: (id: string) => void;
+  setSelecionados: React.Dispatch<React.SetStateAction<Set<string>>>;
+};
+
+function GruposLogistica({ rows, onDefinirTransporte, onEditar, onCancelar, selecionados, onToggleSel, setSelecionados }: GruposLogisticaProps) {
   const grupos = useMemo(() => agruparPorMunicipioHorarioUnidade(rows), [rows]);
-  if (grupos.length === 0) return null;
+  if (grupos.length === 0) {
+    return (
+      <div className="rounded-xl border bg-card p-12 text-center text-muted-foreground text-sm">
+        Nenhum agendamento encontrado com os filtros atuais.
+      </div>
+    );
+  }
   const agora = new Date();
+
+  function marcarLote(ids: string[], marcar: boolean) {
+    setSelecionados((s) => {
+      const n = new Set(s);
+      for (const id of ids) {
+        if (marcar) n.add(id); else n.delete(id);
+      }
+      return n;
+    });
+  }
+
   return (
-    <div className="rounded-xl border bg-card overflow-hidden shadow-sm">
-      <div className="px-4 py-3 border-b bg-muted/30 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        Logística por Município → Horário → Unidade ({rows.length} agendamento{rows.length === 1 ? "" : "s"})
+    <div className="space-y-4">
+      <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground px-1">
+        Central de Despacho · {rows.length} agendamento{rows.length === 1 ? "" : "s"} · Município → Horário → Unidade
       </div>
-      <div className="divide-y">
-        {grupos.map((mun) => {
-          const comVeic = rows.filter((r) => r.municipio_destino === mun.municipio && (r.veiculo_id || r.veiculo_placa)).length;
-          const aguardando = mun.total - comVeic;
-          return (
-            <div key={mun.municipio} className="p-4 space-y-3">
-              <h3 className="font-bold text-sm flex items-center gap-2">
-                <span>📍 {mun.municipio}</span>
-                <span className="text-xs font-normal text-muted-foreground">
-                  {mun.total} paciente(s) · {comVeic} com veículo · {aguardando > 0 ? <span className="text-warning font-semibold">{aguardando} aguardando</span> : <span className="text-success">tudo alocado</span>}
-                </span>
-              </h3>
-              {mun.horarios.map((h) => (
-                <div key={h.horario} className="rounded-lg border bg-background/50">
-                  <div className="px-3 py-2 border-b bg-muted/20 text-xs font-semibold flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <span className="font-mono text-primary">🕒 {h.horario}</span>
-                    <span className="text-muted-foreground font-normal">{h.total} paciente(s)</span>
-                  </div>
-                  <div className="divide-y">
-                    {h.unidades.map((u) => {
-                      const comV = u.pacientes.filter((p) => p.veiculo_id || p.veiculo_placa).length;
-                      const sem = u.pacientes.length - comV;
-                      const veicUsados = Array.from(new Set(u.pacientes.map((p) => p.veiculo_placa).filter(Boolean)));
-                      return (
-                        <div key={u.unidade} className="p-3 space-y-2">
-                          <div className="text-xs font-semibold flex flex-wrap items-center gap-x-3 gap-y-1">
-                            <label className="inline-flex items-center gap-1 cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={u.pacientes.filter((p) => p.status !== "Cancelado").every((p) => selecionados.has(p.id)) && u.pacientes.some((p) => p.status !== "Cancelado")}
-                                onChange={(e) => {
-                                  const marcar = e.target.checked;
-                                  for (const p of u.pacientes) {
-                                    if (p.status === "Cancelado") continue;
-                                    if (marcar && !selecionados.has(p.id)) onToggleSel(p.id);
-                                    if (!marcar && selecionados.has(p.id)) onToggleSel(p.id);
-                                  }
-                                }}
-                              />
-                              <span>🏥 {u.unidade}</span>
-                            </label>
-                            <span className="font-normal text-muted-foreground">
-                              {u.pacientes.length} pac. · {comV} com veículo · {sem > 0 ? <span className="text-warning font-semibold">{sem} sem</span> : <span className="text-success">ok</span>}
-                              {veicUsados.length > 0 && <> · Veículos: <span className="font-mono">{veicUsados.join(", ")}</span></>}
-                            </span>
-                          </div>
-                          <ul className="space-y-1">
-                            {u.pacientes.map((p) => {
-                              const semVeic = !p.veiculo_id && !p.veiculo_placa;
-                              const semMot = !p.motorista_id && !p.motorista_nome;
-                              const acompCount = getAcompanhantes(p).length;
-                              const dt = new Date(`${p.data_viagem}T${(p.horario_procedimento ?? "00:00").slice(0,5)}:00`);
-                              const proximoMin = (dt.getTime() - agora.getTime()) / 60000;
-                              const proximo = proximoMin >= 0 && proximoMin <= 120;
-                              return (
-                                <li key={p.id} className={`flex flex-wrap items-center gap-2 px-2 py-1.5 rounded text-xs ${semVeic ? "bg-warning/10" : "bg-muted/30"}`}>
-                                  <input
-                                    type="checkbox"
-                                    checked={selecionados.has(p.id)}
-                                    disabled={p.status === "Cancelado"}
-                                    onChange={() => onToggleSel(p.id)}
-                                  />
-                                  <span className="font-medium flex-1 min-w-40">
-                                    {p.nome_paciente}
-                                    {acompCount > 0 && <span className="ml-1 text-muted-foreground">· +{acompCount} acomp.</span>}
-                                  </span>
-                                  <span className="text-muted-foreground font-mono">{p.cpf}</span>
-                                  <StatusBadge status={p.status} />
-                                  {semVeic && <span className="text-[10px] px-1.5 py-0.5 rounded bg-warning/20 text-warning font-semibold">SEM VEÍCULO</span>}
-                                  {semMot && !semVeic && <span className="text-[10px] px-1.5 py-0.5 rounded bg-warning/20 text-warning font-semibold">SEM MOTORISTA</span>}
-                                  {proximo && <span className="text-[10px] px-1.5 py-0.5 rounded bg-destructive/15 text-destructive font-semibold">HORÁRIO PRÓXIMO</span>}
-                                  <button
-                                    onClick={() => onDefinirTransporte(p)}
-                                    className="inline-flex items-center gap-1 px-2 py-1 rounded bg-primary text-primary-foreground text-[11px] font-semibold hover:opacity-90"
-                                    title="Anexar veículo / motorista"
-                                  >
-                                    <Truck className="h-3 w-3" /> {semVeic ? "Definir transporte" : "Editar transporte"}
-                                  </button>
-                                </li>
-                              );
-                            })}
-                          </ul>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
+      {grupos.map((mun) => {
+        const idsMun = mun.horarios.flatMap((h) => h.unidades.flatMap((u) => u.pacientes.filter((p) => p.status !== "Cancelado").map((p) => p.id)));
+        const munMarcado = idsMun.length > 0 && idsMun.every((id) => selecionados.has(id));
+        const comVeic = rows.filter((r) => r.municipio_destino === mun.municipio && (r.veiculo_id || r.veiculo_placa)).length;
+        const aguardando = mun.total - comVeic;
+        return (
+          <div key={mun.municipio} className="rounded-xl border bg-card shadow-sm overflow-hidden">
+            <div className="px-4 py-3 border-b bg-card flex flex-wrap items-center gap-3">
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={munMarcado}
+                  onChange={(e) => marcarLote(idsMun, e.target.checked)}
+                />
+                <span className="font-bold text-base">📍 {mun.municipio}</span>
+              </label>
+              <span className="text-xs text-muted-foreground">
+                {mun.total} pac. · {comVeic} com veículo · {aguardando > 0 ? <span className="text-warning font-semibold">{aguardando} aguardando</span> : <span className="text-success font-semibold">tudo alocado</span>}
+              </span>
             </div>
-          );
-        })}
-      </div>
+            <div className="divide-y">
+              {mun.horarios.map((h) => {
+                const idsHor = h.unidades.flatMap((u) => u.pacientes.filter((p) => p.status !== "Cancelado").map((p) => p.id));
+                const horMarcado = idsHor.length > 0 && idsHor.every((id) => selecionados.has(id));
+                return (
+                  <div key={h.horario}>
+                    <div className="px-4 py-2 bg-muted/50 flex flex-wrap items-center gap-3">
+                      <label className="inline-flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={horMarcado}
+                          onChange={(e) => marcarLote(idsHor, e.target.checked)}
+                        />
+                        <span className="font-mono font-semibold text-primary">🕒 {h.horario}</span>
+                      </label>
+                      <span className="text-xs text-muted-foreground">{h.total} paciente(s)</span>
+                    </div>
+                    <div className="divide-y">
+                      {h.unidades.map((u) => {
+                        const idsUni = u.pacientes.filter((p) => p.status !== "Cancelado").map((p) => p.id);
+                        const uniMarcado = idsUni.length > 0 && idsUni.every((id) => selecionados.has(id));
+                        const comV = u.pacientes.filter((p) => p.veiculo_id || p.veiculo_placa).length;
+                        const sem = u.pacientes.length - comV;
+                        const acompTotal = u.pacientes.reduce((s, p) => s + getAcompanhantes(p).length, 0);
+                        const ocup = u.pacientes.reduce((s, p) => s + lugaresDeAgendamento(p), 0);
+                        return (
+                          <div key={u.unidade}>
+                            <div className="px-4 py-2 bg-primary/10 border-y border-primary/20 flex flex-wrap items-center gap-3">
+                              <label className="inline-flex items-center gap-2 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={uniMarcado}
+                                  onChange={(e) => marcarLote(idsUni, e.target.checked)}
+                                />
+                                <span className="font-semibold text-sm">🏥 {u.unidade}</span>
+                              </label>
+                              <span className="text-xs text-muted-foreground">
+                                {u.pacientes.length} pac. · {acompTotal} acomp. · ocupação {ocup}
+                                {" · "}
+                                {sem > 0 ? <span className="text-warning font-semibold">{sem} sem veículo</span> : <span className="text-success font-semibold">ok</span>}
+                              </span>
+                            </div>
+                            <ul>
+                              {u.pacientes.map((p) => {
+                                const semVeic = !p.veiculo_id && !p.veiculo_placa;
+                                const acompCount = getAcompanhantes(p).length;
+                                const dt = new Date(`${p.data_viagem}T${(p.horario_procedimento ?? "00:00").slice(0,5)}:00`);
+                                const proximoMin = (dt.getTime() - agora.getTime()) / 60000;
+                                const proximo = proximoMin >= 0 && proximoMin <= 120;
+                                return (
+                                  <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 border-t text-xs hover:bg-muted/30">
+                                    <input
+                                      type="checkbox"
+                                      checked={selecionados.has(p.id)}
+                                      disabled={p.status === "Cancelado"}
+                                      onChange={() => onToggleSel(p.id)}
+                                    />
+                                    <span className="font-medium min-w-48 flex-1">{p.nome_paciente}</span>
+                                    <span className="font-mono text-muted-foreground">{p.cpf}</span>
+                                    {p.telefone && <span className="text-muted-foreground">{p.telefone}</span>}
+                                    {p.idade !== null && <span className="text-muted-foreground">{p.idade}a</span>}
+                                    {acompCount > 0 && <span className="text-muted-foreground">+{acompCount} acomp.</span>}
+                                    <StatusBadge status={p.status} />
+                                    {semVeic ? (
+                                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-warning/20 text-warning font-semibold">SEM VEÍCULO</span>
+                                    ) : (
+                                      <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-success/15 text-success font-semibold">
+                                        <Truck className="h-3 w-3" />
+                                        {p.veiculo_placa || p.veiculo}
+                                        {p.motorista_nome && <span className="font-normal">· 👤 {p.motorista_nome}</span>}
+                                      </span>
+                                    )}
+                                    {proximo && <span className="text-[10px] px-1.5 py-0.5 rounded bg-destructive/15 text-destructive font-semibold">HORÁRIO PRÓXIMO</span>}
+                                    <div className="ml-auto flex items-center gap-1">
+                                      <button
+                                        onClick={() => onDefinirTransporte(p)}
+                                        className="inline-flex items-center gap-1 px-2 py-1 rounded bg-primary text-primary-foreground text-[11px] font-semibold hover:opacity-90"
+                                        title="Anexar veículo / motorista"
+                                      >
+                                        <Truck className="h-3 w-3" /> {semVeic ? "Definir" : "Editar"}
+                                      </button>
+                                      <button onClick={() => window.open(`/voucher/${p.id}`, "_blank")} className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded hover:bg-muted" title="Voucher">
+                                        <Printer className="h-3 w-3" />
+                                      </button>
+                                      <button onClick={() => onEditar(p)} className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded hover:bg-primary-soft text-primary" title="Editar">
+                                        <Pencil className="h-3 w-3" />
+                                      </button>
+                                      {p.status !== "Cancelado" && (
+                                        <button onClick={() => onCancelar(p)} className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded hover:bg-destructive/10 text-destructive" title="Cancelar">
+                                          <X className="h-3 w-3" />
+                                        </button>
+                                      )}
+                                    </div>
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
+
 
 function EditDialog({ row, onClose }: { row: Agendamento; onClose: () => void }) {
   const [form, setForm] = useState<Agendamento>(row);
