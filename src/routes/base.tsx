@@ -11,11 +11,12 @@ import { listarMotoristas } from "@/lib/motoristas";
 import { exportarExcel, gerarRelatorioPDF } from "@/lib/exporters";
 import { PageHeader } from "@/components/AppShell";
 import { StatusBadge } from "@/components/StatusBadge";
-import { Download, Pencil, X, Save, Printer, Truck, FileDown, CalendarPlus, AlertTriangle, Info, Lock } from "lucide-react";
+import { Download, Pencil, X, Save, Printer, Truck, FileDown, CalendarPlus, AlertTriangle, Info, Lock, Users } from "lucide-react";
 import { UnidadeCombobox, MunicipioCombobox } from "@/components/UnidadeCombobox";
 import { localizarViagemPorHorarioPaciente, viagensDoVeiculoNaData, type ViagemExistente } from "@/lib/viagens";
 import { detectarProximidade, MOTIVO_LABEL, type AgendamentoProximo } from "@/lib/proximidade";
 import { useAuth } from "@/lib/auth";
+import { LoteTransporteDialog } from "@/components/LoteTransporteDialog";
 
 function horaHHMM(valor: string | null | undefined): string {
   const match = String(valor ?? "").trim().match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
@@ -51,6 +52,17 @@ function BaseDados() {
   const [status, setStatus] = useState<StatusAgendamento | "">("");
   const [editing, setEditing] = useState<Agendamento | null>(null);
   const [transp, setTransp] = useState<Agendamento | null>(null);
+  const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
+  const [loteOpen, setLoteOpen] = useState(false);
+
+  function toggleSel(id: string) {
+    setSelecionados((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id); else n.add(id);
+      return n;
+    });
+  }
+  function limparSel() { setSelecionados(new Set()); }
 
   const filtered = useMemo(() => {
     const arr = rows.filter((r) =>
@@ -122,7 +134,30 @@ function BaseDados() {
           </select>
         </div>
 
-        <GruposLogistica rows={filtered} onDefinirTransporte={setTransp} />
+        {selecionados.size > 0 && (
+          <div className="sticky top-2 z-20 rounded-xl border bg-primary/10 border-primary/30 backdrop-blur px-4 py-3 flex flex-wrap items-center gap-3 shadow-sm">
+            <Users className="h-4 w-4 text-primary" />
+            <span className="text-sm font-semibold">
+              {(() => {
+                const sel = filtered.filter((r) => selecionados.has(r.id));
+                const acomp = sel.reduce((s, p) => s + getAcompanhantes(p).length, 0);
+                const ocup = sel.reduce((s, p) => s + lugaresDeAgendamento(p), 0);
+                return `${sel.length} paciente(s) · ${acomp} acompanhante(s) · ocupação ${ocup}`;
+              })()}
+            </span>
+            <div className="ml-auto flex gap-2">
+              <button onClick={limparSel} className="h-8 px-3 rounded border text-xs">Limpar seleção</button>
+              <button
+                onClick={() => setLoteOpen(true)}
+                className="h-8 px-3 rounded bg-primary text-primary-foreground text-xs font-semibold inline-flex items-center gap-1"
+              >
+                <Truck className="h-3.5 w-3.5" /> Atribuir veículo em lote
+              </button>
+            </div>
+          </div>
+        )}
+
+        <GruposLogistica rows={filtered} onDefinirTransporte={setTransp} selecionados={selecionados} onToggleSel={toggleSel} />
 
 
         <div className="rounded-xl border bg-card overflow-hidden shadow-sm">
@@ -198,6 +233,13 @@ function BaseDados() {
 
       {editing && <EditDialog row={editing} onClose={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["agendamentos"] }); }} />}
       {transp && <TransporteDialog row={transp} onClose={() => { setTransp(null); qc.invalidateQueries({ queryKey: ["agendamentos"] }); }} />}
+      {loteOpen && (
+        <LoteTransporteDialog
+          pacientes={filtered.filter((r) => selecionados.has(r.id))}
+          onClose={() => setLoteOpen(false)}
+          onDone={() => { limparSel(); qc.invalidateQueries({ queryKey: ["agendamentos"] }); }}
+        />
+      )}
 
       <style>{`
         .filter { height:2.25rem; padding:0 0.625rem; border:1px solid var(--color-border); border-radius:0.375rem; font-size:0.8125rem; background:var(--color-background); outline:none; }
@@ -242,7 +284,7 @@ function agruparPorMunicipioHorarioUnidade(rows: Agendamento[]): GrupoMunicipio[
   return munArr;
 }
 
-function GruposLogistica({ rows, onDefinirTransporte }: { rows: Agendamento[]; onDefinirTransporte: (r: Agendamento) => void }) {
+function GruposLogistica({ rows, onDefinirTransporte, selecionados, onToggleSel }: { rows: Agendamento[]; onDefinirTransporte: (r: Agendamento) => void; selecionados: Set<string>; onToggleSel: (id: string) => void }) {
   const grupos = useMemo(() => agruparPorMunicipioHorarioUnidade(rows), [rows]);
   if (grupos.length === 0) return null;
   const agora = new Date();
@@ -277,7 +319,21 @@ function GruposLogistica({ rows, onDefinirTransporte }: { rows: Agendamento[]; o
                       return (
                         <div key={u.unidade} className="p-3 space-y-2">
                           <div className="text-xs font-semibold flex flex-wrap items-center gap-x-3 gap-y-1">
-                            <span>🏥 {u.unidade}</span>
+                            <label className="inline-flex items-center gap-1 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={u.pacientes.filter((p) => p.status !== "Cancelado").every((p) => selecionados.has(p.id)) && u.pacientes.some((p) => p.status !== "Cancelado")}
+                                onChange={(e) => {
+                                  const marcar = e.target.checked;
+                                  for (const p of u.pacientes) {
+                                    if (p.status === "Cancelado") continue;
+                                    if (marcar && !selecionados.has(p.id)) onToggleSel(p.id);
+                                    if (!marcar && selecionados.has(p.id)) onToggleSel(p.id);
+                                  }
+                                }}
+                              />
+                              <span>🏥 {u.unidade}</span>
+                            </label>
                             <span className="font-normal text-muted-foreground">
                               {u.pacientes.length} pac. · {comV} com veículo · {sem > 0 ? <span className="text-warning font-semibold">{sem} sem</span> : <span className="text-success">ok</span>}
                               {veicUsados.length > 0 && <> · Veículos: <span className="font-mono">{veicUsados.join(", ")}</span></>}
@@ -293,6 +349,12 @@ function GruposLogistica({ rows, onDefinirTransporte }: { rows: Agendamento[]; o
                               const proximo = proximoMin >= 0 && proximoMin <= 120;
                               return (
                                 <li key={p.id} className={`flex flex-wrap items-center gap-2 px-2 py-1.5 rounded text-xs ${semVeic ? "bg-warning/10" : "bg-muted/30"}`}>
+                                  <input
+                                    type="checkbox"
+                                    checked={selecionados.has(p.id)}
+                                    disabled={p.status === "Cancelado"}
+                                    onChange={() => onToggleSel(p.id)}
+                                  />
                                   <span className="font-medium flex-1 min-w-40">
                                     {p.nome_paciente}
                                     {acompCount > 0 && <span className="ml-1 text-muted-foreground">· +{acompCount} acomp.</span>}
