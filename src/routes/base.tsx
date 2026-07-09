@@ -312,7 +312,21 @@ function GruposLogistica({ rows, onDefinirTransporte, selecionados, onToggleSel 
                       return (
                         <div key={u.unidade} className="p-3 space-y-2">
                           <div className="text-xs font-semibold flex flex-wrap items-center gap-x-3 gap-y-1">
-                            <span>🏥 {u.unidade}</span>
+                            <label className="inline-flex items-center gap-1 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={u.pacientes.filter((p) => p.status !== "Cancelado").every((p) => selecionados.has(p.id)) && u.pacientes.some((p) => p.status !== "Cancelado")}
+                                onChange={(e) => {
+                                  const marcar = e.target.checked;
+                                  for (const p of u.pacientes) {
+                                    if (p.status === "Cancelado") continue;
+                                    if (marcar && !selecionados.has(p.id)) onToggleSel(p.id);
+                                    if (!marcar && selecionados.has(p.id)) onToggleSel(p.id);
+                                  }
+                                }}
+                              />
+                              <span>🏥 {u.unidade}</span>
+                            </label>
                             <span className="font-normal text-muted-foreground">
                               {u.pacientes.length} pac. · {comV} com veículo · {sem > 0 ? <span className="text-warning font-semibold">{sem} sem</span> : <span className="text-success">ok</span>}
                               {veicUsados.length > 0 && <> · Veículos: <span className="font-mono">{veicUsados.join(", ")}</span></>}
