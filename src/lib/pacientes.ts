@@ -120,15 +120,16 @@ export async function historicoPaciente(p: Pick<Paciente, "id" | "cpf">) {
 
 // ---------- Importação por planilha ----------
 
-const COL_ALIAS: Record<string, keyof PacienteInsert> = {
+const COL_ALIAS: Record<string, keyof PacienteInsert | "ddd"> = {
   "nome": "nome", "paciente": "nome", "nome do paciente": "nome", "nome paciente": "nome",
   "cpf": "cpf",
-  "cns": "cns", "cartao sus": "cns", "cartão sus": "cns", "cartao_sus": "cns",
+  "cns": "cns", "cartao sus": "cns", "cartão sus": "cns", "cartao_sus": "cns", "cartaosus": "cns",
   "data nascimento": "data_nascimento", "data de nascimento": "data_nascimento",
   "nascimento": "data_nascimento", "data_nascimento": "data_nascimento", "dn": "data_nascimento",
-  "telefone": "telefone", "celular": "telefone",
+  "telefone": "telefone", "celular": "telefone", "telefones": "telefone", "fone": "telefone",
+  "ddd": "ddd",
   "endereco": "logradouro", "endereço": "logradouro", "logradouro": "logradouro", "rua": "logradouro",
-  "numero": "numero", "número": "numero", "nº": "numero",
+  "numero": "numero", "número": "numero", "nº": "numero", "n": "numero",
   "complemento": "complemento",
   "bairro": "bairro",
   "cidade": "cidade", "municipio": "cidade", "município": "cidade",
@@ -142,11 +143,27 @@ function normalizeHeader(h: string) {
   return String(h ?? "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
 
+function resolveHeader(h: string): keyof PacienteInsert | "ddd" | null {
+  const n = normalizeHeader(h);
+  if (COL_ALIAS[n]) return COL_ALIAS[n];
+  // Cabeçalhos como "BAIRRO SÃO JOÃO", "BAIRRO CENTRO" → bairro
+  if (n.startsWith("bairro")) return "bairro";
+  if (n.startsWith("cartao sus") || n.startsWith("cartaosus") || n.startsWith("cns")) return "cns";
+  if (n.startsWith("nome")) return "nome";
+  if (n.startsWith("telefone") || n.startsWith("celular") || n.startsWith("fone")) return "telefone";
+  if (n.startsWith("rua") || n.startsWith("logradouro") || n.startsWith("endereco")) return "logradouro";
+  return null;
+}
+
 function parseDateBR(v: unknown): string | null {
   if (v == null || v === "") return null;
-  if (v instanceof Date) return v.toISOString().slice(0, 10);
+  if (v instanceof Date) {
+    const y = v.getFullYear();
+    const m = String(v.getMonth() + 1).padStart(2, "0");
+    const d = String(v.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
   if (typeof v === "number") {
-    // serial do Excel
     const d = XLSX.SSF?.parse_date_code?.(v);
     if (d) {
       const mm = String(d.m).padStart(2, "0");
@@ -155,7 +172,6 @@ function parseDateBR(v: unknown): string | null {
     }
   }
   const s = String(v).trim();
-  // dd/mm/aaaa
   const m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/);
   if (m) {
     const dd = m[1].padStart(2, "0");
@@ -164,76 +180,180 @@ function parseDateBR(v: unknown): string | null {
     if (yy.length === 2) yy = (Number(yy) > 30 ? "19" : "20") + yy;
     return `${yy}-${mm}-${dd}`;
   }
-  // ISO
   if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
   return null;
+}
+
+function normalizarCNS(v: unknown): string | null {
+  if (v == null || v === "") return null;
+  let s = String(v).replace(/\D/g, "");
+  if (!s) return null;
+  if (s.length < 15) s = s.padStart(15, "0"); // preserva zeros à esquerda quando veio como número
+  return s;
+}
+
+function formatarTelefoneComDDD(numero: string, ddd?: string): string {
+  const dig = numero.replace(/\D/g, "");
+  if (!dig) return "";
+  if (dig.length === 10 || dig.length === 11) {
+    const d = dig.slice(0, 2); const rest = dig.slice(2);
+    const meio = rest.length === 9 ? rest.slice(0, 5) : rest.slice(0, 4);
+    const fim = rest.length === 9 ? rest.slice(5) : rest.slice(4);
+    return `(${d}) ${meio}-${fim}`;
+  }
+  const d = (ddd ?? "").replace(/\D/g, "").slice(0, 2);
+  if (dig.length >= 8 && d.length === 2) {
+    const meio = dig.length === 9 ? dig.slice(0, 5) : dig.slice(0, 4);
+    const fim = dig.length === 9 ? dig.slice(5) : dig.slice(4);
+    return `(${d}) ${meio}-${fim}`;
+  }
+  return dig;
+}
+
+function parseTelefones(raw: unknown, ddd?: string): string {
+  if (raw == null || raw === "") return "";
+  const partes = String(raw).split(/[\/;,\n]+/).map((s) => s.trim()).filter(Boolean);
+  const numeros: string[] = [];
+  for (const p of partes) {
+    const fmt = formatarTelefoneComDDD(p, ddd);
+    if (fmt && !numeros.includes(fmt)) numeros.push(fmt);
+  }
+  return numeros.join(" / ");
 }
 
 export type RelatorioImportacao = {
   criados: number;
   atualizados: number;
   ignorados: number;
+  preservados: number;
+  duplicidades_arquivo: number;
   erros: { linha: number; motivo: string; nome?: string; cpf?: string }[];
 };
 
+const CAMPOS_ATUALIZAVEIS: (keyof PacienteInsert)[] = [
+  "nome", "cns", "data_nascimento", "telefone",
+  "cep", "logradouro", "numero", "complemento", "bairro", "cidade", "estado",
+  "comorbidades", "observacoes",
+];
+
 export async function importarPlanilhaPacientes(file: File): Promise<RelatorioImportacao> {
   const buf = await file.arrayBuffer();
-  const wb = XLSX.read(buf, { type: "array" });
+  const wb = XLSX.read(buf, { type: "array", cellDates: true });
   const ws = wb.Sheets[wb.SheetNames[0]];
   const json: Record<string, unknown>[] = XLSX.utils.sheet_to_json(ws, { defval: "", raw: true });
 
-  const rel: RelatorioImportacao = { criados: 0, atualizados: 0, ignorados: 0, erros: [] };
+  const rel: RelatorioImportacao = {
+    criados: 0, atualizados: 0, ignorados: 0, preservados: 0, duplicidades_arquivo: 0, erros: [],
+  };
+
+  // 1) Parse + consolidação por CPF dentro do arquivo
+  type Item = { linha: number; cpf: string; dados: Partial<PacienteInsert> };
+  const porCpf = new Map<string, Item>();
 
   for (let i = 0; i < json.length; i++) {
     const row = json[i];
-    const linhaPlanilha = i + 2; // 1 = cabeçalho
-    const obj: Partial<PacienteInsert> = {};
+    const linha = i + 2;
+    const dados: Partial<PacienteInsert> = {};
+    let ddd: string | undefined;
+    let telefoneRaw: unknown = undefined;
+
     for (const k of Object.keys(row)) {
-      const key = COL_ALIAS[normalizeHeader(k)];
+      const key = resolveHeader(k);
       if (!key) continue;
       const v = row[k];
       if (v === "" || v == null) continue;
+      if (key === "ddd") { ddd = String(v).replace(/\D/g, "").slice(0, 2); continue; }
+      if (key === "telefone") { telefoneRaw = v; continue; }
       if (key === "data_nascimento") {
         const d = parseDateBR(v);
-        if (d) (obj as Record<string, unknown>)[key] = d;
+        if (d) dados.data_nascimento = d;
+      } else if (key === "cns") {
+        const c = normalizarCNS(v);
+        if (c) dados.cns = c;
+      } else if (key === "cpf") {
+        dados.cpf = String(v).trim();
       } else {
-        (obj as Record<string, unknown>)[key] = String(v).trim();
+        (dados as Record<string, unknown>)[key] = String(v).trim();
       }
     }
-    if (!obj.nome || !obj.cpf) {
+
+    if (telefoneRaw !== undefined) {
+      const tel = parseTelefones(telefoneRaw, ddd);
+      if (tel) dados.telefone = tel;
+    }
+
+    if (!dados.nome || !dados.cpf) {
       rel.ignorados++;
-      rel.erros.push({ linha: linhaPlanilha, motivo: "Nome ou CPF ausente", nome: obj.nome, cpf: obj.cpf });
+      rel.erros.push({ linha, motivo: "Nome ou CPF ausente", nome: dados.nome, cpf: dados.cpf });
       continue;
     }
-    const cpf = normalizarCPF(obj.cpf);
+    const cpf = normalizarCPF(dados.cpf);
     if (!validarCPF(cpf)) {
       rel.ignorados++;
-      rel.erros.push({ linha: linhaPlanilha, motivo: "CPF inválido", nome: obj.nome, cpf });
+      rel.erros.push({ linha, motivo: "CPF inválido", nome: dados.nome, cpf });
       continue;
     }
-    const cns = (obj.cns ?? "").toString().replace(/\D/g, "") || null;
-    if (cns && !validarCNS(cns)) {
-      rel.ignorados++;
-      rel.erros.push({ linha: linhaPlanilha, motivo: "Cartão SUS inválido", nome: obj.nome, cpf });
-      continue;
+    if (dados.cns && !validarCNS(dados.cns)) {
+      delete dados.cns; // não bloqueia — apenas descarta CNS inválido
     }
+
+    const existente = porCpf.get(cpf);
+    if (existente) {
+      rel.duplicidades_arquivo++;
+      for (const campo of Object.keys(dados) as (keyof PacienteInsert)[]) {
+        const v = (dados as Record<string, unknown>)[campo];
+        if (v && !(existente.dados as Record<string, unknown>)[campo]) {
+          (existente.dados as Record<string, unknown>)[campo] = v;
+        }
+      }
+    } else {
+      porCpf.set(cpf, { linha, cpf, dados });
+    }
+  }
+
+  // 2) Busca em lote CPFs existentes
+  const cpfs = Array.from(porCpf.keys());
+  const existentesPorCpf = new Map<string, Paciente>();
+  const CHUNK = 200;
+  for (let i = 0; i < cpfs.length; i += CHUNK) {
+    const slice = cpfs.slice(i, i + CHUNK);
+    const { data, error } = await supabase.from("pacientes").select("*").in("cpf", slice);
+    if (error) throw error;
+    for (const p of data ?? []) existentesPorCpf.set(p.cpf, p);
+  }
+
+  // 3) Gravação — insere novos; atualiza existentes apenas em campos vazios
+  for (const [cpf, item] of porCpf) {
     try {
-      const { data: existente } = await supabase.from("pacientes").select("id").eq("cpf", cpf).maybeSingle();
-      const payload = { ...obj, cpf, cns } as PacienteInsert;
+      const existente = existentesPorCpf.get(cpf);
       if (existente) {
-        const { error } = await supabase.from("pacientes").update(payload as PacienteUpdate).eq("id", existente.id);
+        const patch: PacienteUpdate = {};
+        let mudou = false;
+        for (const campo of CAMPOS_ATUALIZAVEIS) {
+          const atual = (existente as Record<string, unknown>)[campo];
+          const novo = (item.dados as Record<string, unknown>)[campo];
+          const vazio = atual == null || atual === "";
+          if (vazio && novo) {
+            (patch as Record<string, unknown>)[campo] = novo;
+            mudou = true;
+          }
+        }
+        if (!mudou) { rel.preservados++; continue; }
+        const { error } = await supabase.from("pacientes").update(patch).eq("id", existente.id);
         if (error) throw error;
         rel.atualizados++;
       } else {
+        const payload = { ...item.dados, cpf } as PacienteInsert;
         const { error } = await supabase.from("pacientes").insert(payload);
         if (error) throw error;
         rel.criados++;
       }
     } catch (e) {
       rel.ignorados++;
-      rel.erros.push({ linha: linhaPlanilha, motivo: (e as Error).message, nome: obj.nome, cpf });
+      rel.erros.push({ linha: item.linha, motivo: (e as Error).message, nome: item.dados.nome, cpf });
     }
   }
+
   return rel;
 }
 
