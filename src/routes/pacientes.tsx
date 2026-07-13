@@ -156,9 +156,11 @@ function PacientesPage() {
               <h3 className="font-semibold text-sm">Relatório da última importação</h3>
               <button onClick={() => setRelatorio(null)} className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
             </div>
-            <div className="flex gap-6 text-sm">
+            <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
               <span><strong className="text-success">{relatorio.criados}</strong> criados</span>
-              <span><strong className="text-info">{relatorio.atualizados}</strong> atualizados</span>
+              <span><strong className="text-info">{relatorio.atualizados}</strong> atualizados (campos vazios preenchidos)</span>
+              <span><strong>{relatorio.preservados}</strong> preservados (já existiam)</span>
+              <span><strong>{relatorio.duplicidades_arquivo}</strong> duplicidades no arquivo</span>
               <span><strong className="text-destructive">{relatorio.ignorados}</strong> ignorados</span>
             </div>
             {relatorio.erros.length > 0 && (
