@@ -46,7 +46,6 @@ function BaseDados() {
 
   const [data, setData] = useState("");
   const [importOpen, setImportOpen] = useState(false);
-  const qc = useQueryClient();
   const [paciente, setPaciente] = useState("");
   const [municipio, setMunicipio] = useState("");
   const [unidade, setUnidade] = useState("");
