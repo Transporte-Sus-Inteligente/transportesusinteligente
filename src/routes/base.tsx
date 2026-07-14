@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import {
   atualizarAgendamento, cancelarAgendamento, listarAgendamentos,
   STATUS_LIST, type Agendamento, type StatusAgendamento, getAcompanhantes,
+  ajustarQuantidadeAcompanhantes,
 } from "@/lib/agendamentos";
 import { listarVeiculos, calcularOcupacao, lugaresDeAgendamento, detectarConflitoHorario } from "@/lib/veiculos";
 import { listarMotoristas } from "@/lib/motoristas";
@@ -400,15 +401,34 @@ function GruposLogistica({ rows, onDefinirTransporte, onEditar, onCancelar, sele
 function EditDialog({ row, onClose }: { row: Agendamento; onClose: () => void }) {
   const [form, setForm] = useState<Agendamento>(row);
   const [saving, setSaving] = useState(false);
+  const acompAtuais = useMemo(() => getAcompanhantes(form), [form]);
+  const [qtdAcomp, setQtdAcomp] = useState<number>(acompAtuais.length);
+  const identificados = acompAtuais.filter((a) => (a.nome ?? "").trim()).length;
 
   function set<K extends keyof Agendamento>(k: K, v: Agendamento[K]) {
     setForm((s) => ({ ...s, [k]: v }));
   }
 
   async function save() {
+    // Se reduzir e houver identificados que serão perdidos, pedir confirmação.
+    if (qtdAcomp < acompAtuais.length) {
+      const perdidos = Math.max(0, identificados - qtdAcomp);
+      if (perdidos > 0) {
+        const ok = window.confirm(
+          `A redução removerá os dados de ${perdidos} acompanhante(s) já identificado(s). Deseja continuar?`,
+        );
+        if (!ok) return;
+      }
+    }
+    const novaLista = ajustarQuantidadeAcompanhantes(acompAtuais, qtdAcomp);
     setSaving(true);
     try {
-      await atualizarAgendamento(row.id, form);
+      await atualizarAgendamento(row.id, {
+        ...form,
+        acompanhantes: novaLista as never,
+        necessita_acompanhante: novaLista.length > 0,
+        nome_acompanhante: novaLista.find((a) => (a.nome ?? "").trim())?.nome ?? null,
+      });
       toast.success("Agendamento atualizado.");
       onClose();
     } catch (e) { toast.error((e as Error).message); }
@@ -468,6 +488,23 @@ function EditDialog({ row, onClose }: { row: Agendamento; onClose: () => void })
           <select className="i" value={form.status} onChange={(e) => set("status", e.target.value as StatusAgendamento)}>
             {STATUS_LIST.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
+        </Lbl>
+        <Lbl label="Quantidade de acompanhantes">
+          <select
+            className="i"
+            value={qtdAcomp}
+            onChange={(e) => setQtdAcomp(Number(e.target.value))}
+          >
+            {[0, 1, 2, 3].map((n) => (
+              <option key={n} value={n}>{n} acompanhante{n === 1 ? "" : "s"}</option>
+            ))}
+          </select>
+          <p className="text-[11px] text-muted-foreground mt-1">
+            A Marcação informa apenas a quantidade. Nome e CPF de cada acompanhante são preenchidos depois pela Logística.
+            {qtdAcomp > 0 && (
+              <> Situação atual: <strong>{identificados} de {acompAtuais.length} identificado(s)</strong>.</>
+            )}
+          </p>
         </Lbl>
         <Lbl label="Observações" full>
           <textarea className="i min-h-20" value={form.observacoes ?? ""} onChange={(e) => set("observacoes", e.target.value)} />
@@ -811,9 +848,35 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
 
 
         <div className="rounded-lg border bg-muted/30 p-3 space-y-2">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-semibold">Acompanhantes informados pela Marcação</span>
-            <span className="font-mono">{acomp.length} {acomp.length === 1 ? "acompanhante" : "acompanhantes"}</span>
+          <div className="flex items-center justify-between text-xs gap-2 flex-wrap">
+            <span className="font-semibold">Acompanhantes — identificação (Logística)</span>
+            <span className="font-mono">
+              {acomp.filter((a) => (a.nome ?? "").trim()).length} de {acomp.length} identificado(s)
+            </span>
+          </div>
+          <div className="flex items-center gap-2 text-xs">
+            <label className="text-muted-foreground">Quantidade prevista:</label>
+            <select
+              className="i !w-auto !h-8"
+              value={acomp.length}
+              onChange={(e) => {
+                const nova = Number(e.target.value);
+                const identificadosAtuais = acomp.filter((a) => (a.nome ?? "").trim()).length;
+                if (nova < acomp.length) {
+                  const perdidos = Math.max(0, identificadosAtuais - nova);
+                  if (perdidos > 0) {
+                    const ok = window.confirm(
+                      `A redução removerá os dados de ${perdidos} acompanhante(s) já identificado(s). Deseja continuar?`,
+                    );
+                    if (!ok) return;
+                  }
+                }
+                setAcomp((atual) => ajustarQuantidadeAcompanhantes(atual, nova).map((a) => ({ nome: a.nome ?? "", cpf: a.cpf ?? "" })));
+              }}
+            >
+              {[0, 1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+            <span className="text-muted-foreground">Ocupação = paciente + {acomp.length} = <strong>{1 + acomp.length}</strong> vaga(s).</span>
           </div>
           {acomp.length === 0 ? (
             <p className="text-xs text-muted-foreground">Sem acompanhantes para este paciente.</p>
