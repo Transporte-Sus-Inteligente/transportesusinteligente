@@ -17,6 +17,8 @@ import { localizarViagemPorHorarioPaciente, viagensDoVeiculoNaData, type ViagemE
 import { detectarProximidade, MOTIVO_LABEL, type AgendamentoProximo } from "@/lib/proximidade";
 import { useAuth } from "@/lib/auth";
 import { LoteTransporteDialog } from "@/components/LoteTransporteDialog";
+import { ImportarAgendamentosDialog } from "@/components/ImportarAgendamentosDialog";
+import { Upload } from "lucide-react";
 
 function horaHHMM(valor: string | null | undefined): string {
   const match = String(valor ?? "").trim().match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
@@ -43,6 +45,7 @@ function BaseDados() {
   const { data: rows = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
 
   const [data, setData] = useState("");
+  const [importOpen, setImportOpen] = useState(false);
   const [paciente, setPaciente] = useState("");
   const [municipio, setMunicipio] = useState("");
   const [unidade, setUnidade] = useState("");
@@ -102,6 +105,9 @@ function BaseDados() {
             <Link to="/novo" className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90">
               <CalendarPlus className="h-4 w-4" /> Novo
             </Link>
+            <button onClick={() => setImportOpen(true)} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border text-sm font-semibold hover:bg-muted">
+              <Upload className="h-4 w-4" /> Importar
+            </button>
             <button onClick={() => exportarExcel(filtered)} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-success text-success-foreground text-sm font-semibold hover:opacity-90">
               <Download className="h-4 w-4" /> Excel
             </button>
@@ -172,6 +178,12 @@ function BaseDados() {
           onDone={() => { limparSel(); qc.invalidateQueries({ queryKey: ["agendamentos"] }); }}
         />
       )}
+
+      <ImportarAgendamentosDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        onImportado={() => qc.invalidateQueries({ queryKey: ["agendamentos"] })}
+      />
 
       <style>{`
         .filter { height:2.25rem; padding:0 0.625rem; border:1px solid var(--color-border); border-radius:0.375rem; font-size:0.8125rem; background:var(--color-background); outline:none; }
