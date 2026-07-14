@@ -17,6 +17,8 @@ import { localizarViagemPorHorarioPaciente, viagensDoVeiculoNaData, type ViagemE
 import { detectarProximidade, MOTIVO_LABEL, type AgendamentoProximo } from "@/lib/proximidade";
 import { useAuth } from "@/lib/auth";
 import { LoteTransporteDialog } from "@/components/LoteTransporteDialog";
+import { ImportarAgendamentosDialog } from "@/components/ImportarAgendamentosDialog";
+import { Upload } from "lucide-react";
 
 function horaHHMM(valor: string | null | undefined): string {
   const match = String(valor ?? "").trim().match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
