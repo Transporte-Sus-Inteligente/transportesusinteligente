@@ -489,6 +489,23 @@ function EditDialog({ row, onClose }: { row: Agendamento; onClose: () => void })
             {STATUS_LIST.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
         </Lbl>
+        <Lbl label="Quantidade de acompanhantes">
+          <select
+            className="i"
+            value={qtdAcomp}
+            onChange={(e) => setQtdAcomp(Number(e.target.value))}
+          >
+            {[0, 1, 2, 3].map((n) => (
+              <option key={n} value={n}>{n} acompanhante{n === 1 ? "" : "s"}</option>
+            ))}
+          </select>
+          <p className="text-[11px] text-muted-foreground mt-1">
+            A Marcação informa apenas a quantidade. Nome e CPF de cada acompanhante são preenchidos depois pela Logística.
+            {qtdAcomp > 0 && (
+              <> Situação atual: <strong>{identificados} de {acompAtuais.length} identificado(s)</strong>.</>
+            )}
+          </p>
+        </Lbl>
         <Lbl label="Observações" full>
           <textarea className="i min-h-20" value={form.observacoes ?? ""} onChange={(e) => set("observacoes", e.target.value)} />
         </Lbl>
