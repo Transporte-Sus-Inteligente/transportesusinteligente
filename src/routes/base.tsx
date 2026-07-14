@@ -401,15 +401,34 @@ function GruposLogistica({ rows, onDefinirTransporte, onEditar, onCancelar, sele
 function EditDialog({ row, onClose }: { row: Agendamento; onClose: () => void }) {
   const [form, setForm] = useState<Agendamento>(row);
   const [saving, setSaving] = useState(false);
+  const acompAtuais = useMemo(() => getAcompanhantes(form), [form]);
+  const [qtdAcomp, setQtdAcomp] = useState<number>(acompAtuais.length);
+  const identificados = acompAtuais.filter((a) => (a.nome ?? "").trim()).length;
 
   function set<K extends keyof Agendamento>(k: K, v: Agendamento[K]) {
     setForm((s) => ({ ...s, [k]: v }));
   }
 
   async function save() {
+    // Se reduzir e houver identificados que serão perdidos, pedir confirmação.
+    if (qtdAcomp < acompAtuais.length) {
+      const perdidos = Math.max(0, identificados - qtdAcomp);
+      if (perdidos > 0) {
+        const ok = window.confirm(
+          `A redução removerá os dados de ${perdidos} acompanhante(s) já identificado(s). Deseja continuar?`,
+        );
+        if (!ok) return;
+      }
+    }
+    const novaLista = ajustarQuantidadeAcompanhantes(acompAtuais, qtdAcomp);
     setSaving(true);
     try {
-      await atualizarAgendamento(row.id, form);
+      await atualizarAgendamento(row.id, {
+        ...form,
+        acompanhantes: novaLista as never,
+        necessita_acompanhante: novaLista.length > 0,
+        nome_acompanhante: novaLista.find((a) => (a.nome ?? "").trim())?.nome ?? null,
+      });
       toast.success("Agendamento atualizado.");
       onClose();
     } catch (e) { toast.error((e as Error).message); }
