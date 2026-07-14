@@ -59,18 +59,31 @@ function parseData(v: unknown): string | null {
 function parseHora(v: unknown): string | null {
   if (v == null || v === "") return null;
   if (v instanceof Date) {
-    return `${String(v.getHours()).padStart(2, "0")}:${String(v.getMinutes()).padStart(2, "0")}:00`;
-  }
-  if (typeof v === "number") {
-    // Excel serial fraction of day
-    const total = Math.round(v * 24 * 60);
-    const hh = Math.floor(total / 60) % 24;
-    const mm = total % 60;
+    const hh = v.getHours(), mm = v.getMinutes();
+    if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return null;
     return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:00`;
   }
-  const s = String(v).trim();
-  const m = s.match(/^(\d{1,2})[:h.](\d{2})(?::(\d{2}))?/i);
-  if (m) return `${m[1].padStart(2, "0")}:${m[2]}:${(m[3] ?? "00")}`;
+  if (typeof v === "number" && isFinite(v)) {
+    const frac = v - Math.floor(v);
+    const base = frac === 0 && v < 1 ? v : frac;
+    const total = Math.round(base * 24 * 60);
+    const hh = Math.floor(total / 60) % 24;
+    const mm = ((total % 60) + 60) % 60;
+    return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:00`;
+  }
+  const s = String(v).trim().replace(/\s+/g, "");
+  if (!s) return null;
+  const m = s.match(/^(\d{1,2})[:h.](\d{1,2})(?::(\d{1,2}))?/i);
+  if (m) {
+    const hh = Number(m[1]), mm = Number(m[2]);
+    if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return null;
+    return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:${(m[3] ?? "00").padStart(2, "0")}`;
+  }
+  const only = s.match(/^(\d{1,2})h?$/i);
+  if (only) {
+    const hh = Number(only[1]);
+    if (hh >= 0 && hh <= 23) return `${String(hh).padStart(2, "0")}:00:00`;
+  }
   return null;
 }
 
