@@ -17,9 +17,20 @@ const COL_ALIAS: Record<string, string> = {
   "hora do atendimento": "horario", "hora atendimento": "horario",
   "municipio": "municipio", "município": "municipio",
   "municipio destino": "municipio", "município destino": "municipio",
+  "municipio de destino": "municipio", "município de destino": "municipio",
   "municipio de realizacao": "municipio", "município de realização": "municipio",
+  "municipio realizacao": "municipio", "município realização": "municipio",
+  "municipio do atendimento": "municipio", "município do atendimento": "municipio",
+  "municipio atendimento": "municipio", "município atendimento": "municipio",
+  "municipio do procedimento": "municipio", "município do procedimento": "municipio",
+  "cidade": "municipio", "cidade destino": "municipio", "cidade de destino": "municipio",
+  "cidade do atendimento": "municipio", "cidade atendimento": "municipio",
+  "cidade de realizacao": "municipio", "cidade de realização": "municipio",
+  "destino": "municipio",
   "unidade": "unidade", "unidade destino": "unidade",
   "unidade de realizacao": "unidade", "unidade de realização": "unidade",
+  "unidade do atendimento": "unidade", "unidade atendimento": "unidade",
+  "local do atendimento": "unidade", "local de atendimento": "unidade",
   "procedimento": "procedimento", "exame": "procedimento",
   "unidade solicitante": "unidade_solicitante", "solicitante": "unidade_solicitante",
   "observacao": "observacoes", "observação": "observacoes", "observacoes": "observacoes", "observações": "observacoes", "obs": "observacoes",
@@ -27,6 +38,7 @@ const COL_ALIAS: Record<string, string> = {
   "horario saida": "horario_saida", "horário saída": "horario_saida", "hora saida": "horario_saida",
   "horario retorno": "horario_retorno", "horário retorno": "horario_retorno",
   "tipo": "tipo_transporte", "tipo transporte": "tipo_transporte", "tipo de transporte": "tipo_transporte",
+
 };
 
 function normHeader(h: string) {
