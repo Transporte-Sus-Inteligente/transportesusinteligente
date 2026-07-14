@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import {
   atualizarAgendamento, cancelarAgendamento, listarAgendamentos,
   STATUS_LIST, type Agendamento, type StatusAgendamento, getAcompanhantes,
-  ajustarQuantidadeAcompanhantes, getStatusIdentificacaoAcompanhantes,
+  ajustarQuantidadeAcompanhantes,
 } from "@/lib/agendamentos";
 import { listarVeiculos, calcularOcupacao, lugaresDeAgendamento, detectarConflitoHorario } from "@/lib/veiculos";
 import { listarMotoristas } from "@/lib/motoristas";
