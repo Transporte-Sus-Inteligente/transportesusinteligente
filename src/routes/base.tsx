@@ -848,9 +848,35 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
 
 
         <div className="rounded-lg border bg-muted/30 p-3 space-y-2">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-semibold">Acompanhantes informados pela Marcação</span>
-            <span className="font-mono">{acomp.length} {acomp.length === 1 ? "acompanhante" : "acompanhantes"}</span>
+          <div className="flex items-center justify-between text-xs gap-2 flex-wrap">
+            <span className="font-semibold">Acompanhantes — identificação (Logística)</span>
+            <span className="font-mono">
+              {acomp.filter((a) => (a.nome ?? "").trim()).length} de {acomp.length} identificado(s)
+            </span>
+          </div>
+          <div className="flex items-center gap-2 text-xs">
+            <label className="text-muted-foreground">Quantidade prevista:</label>
+            <select
+              className="i !w-auto !h-8"
+              value={acomp.length}
+              onChange={(e) => {
+                const nova = Number(e.target.value);
+                const identificadosAtuais = acomp.filter((a) => (a.nome ?? "").trim()).length;
+                if (nova < acomp.length) {
+                  const perdidos = Math.max(0, identificadosAtuais - nova);
+                  if (perdidos > 0) {
+                    const ok = window.confirm(
+                      `A redução removerá os dados de ${perdidos} acompanhante(s) já identificado(s). Deseja continuar?`,
+                    );
+                    if (!ok) return;
+                  }
+                }
+                setAcomp((atual) => ajustarQuantidadeAcompanhantes(atual, nova).map((a) => ({ nome: a.nome ?? "", cpf: a.cpf ?? "" })));
+              }}
+            >
+              {[0, 1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+            <span className="text-muted-foreground">Ocupação = paciente + {acomp.length} = <strong>{1 + acomp.length}</strong> vaga(s).</span>
           </div>
           {acomp.length === 0 ? (
             <p className="text-xs text-muted-foreground">Sem acompanhantes para este paciente.</p>
