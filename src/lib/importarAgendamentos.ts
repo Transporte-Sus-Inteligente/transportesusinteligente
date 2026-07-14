@@ -127,8 +127,8 @@ export async function gerarPreviaAgendamentos(file: File): Promise<PreviaImporta
     const cpf = normalizarCPF(String(raw.cpf ?? ""));
     const nome_arquivo = raw.nome ? String(raw.nome).trim() : undefined;
 
-    if (!cpf || !validarCPF(cpf)) {
-      linhas.push({ linha, cpf, nome_arquivo, dados: {}, status: "invalido", motivo: "CPF ausente ou inválido" });
+    if (!cpf || cpf.length !== 11) {
+      linhas.push({ linha, cpf, nome_arquivo, dados: {}, status: "invalido", motivo: "CPF ausente ou formato inválido" });
       continue;
     }
 
