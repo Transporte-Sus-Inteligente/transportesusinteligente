@@ -47,6 +47,57 @@ export function getAcompanhantesPreenchidos(r: Pick<Agendamento, "acompanhantes"
   return getAcompanhantes(r).filter((a) => (a.nome ?? "").trim());
 }
 
+/** Quantidade total prevista de acompanhantes (identificados + pendentes). */
+export function getQuantidadeAcompanhantes(r: Pick<Agendamento, "acompanhantes">): number {
+  return getAcompanhantes(r).length;
+}
+
+/** Situação da identificação dos acompanhantes previstos. */
+export function getStatusIdentificacaoAcompanhantes(r: Pick<Agendamento, "acompanhantes">): {
+  total: number;
+  identificados: number;
+  pendentes: number;
+  label: string;
+} {
+  const total = getQuantidadeAcompanhantes(r);
+  const identificados = getAcompanhantesPreenchidos(r).length;
+  const pendentes = total - identificados;
+  let label: string;
+  if (total === 0) label = "Sem acompanhante";
+  else if (identificados === total) label = `Acompanhantes identificados (${total}/${total})`;
+  else if (identificados === 0) label = `${total} acompanhante(s) pendente(s) de identificação`;
+  else label = `${identificados} de ${total} acompanhante(s) identificado(s)`;
+  return { total, identificados, pendentes, label };
+}
+
+/** Redimensiona a lista de acompanhantes preservando entradas já identificadas.
+ *  - Aumentar: acrescenta placeholders vazios ao final.
+ *  - Reduzir: remove primeiro placeholders vazios; depois, se ainda faltar,
+ *    remove do fim (o chamador deve ter pedido confirmação antes).
+ */
+export function ajustarQuantidadeAcompanhantes(
+  atual: Acompanhante[],
+  novaQtd: number,
+): Acompanhante[] {
+  const qtd = Math.max(0, Math.floor(novaQtd));
+  const lista = [...atual];
+  if (qtd === lista.length) return lista;
+  if (qtd > lista.length) {
+    while (lista.length < qtd) lista.push({ nome: "", cpf: "" });
+    return lista;
+  }
+  const remover = lista.length - qtd;
+  let removidos = 0;
+  for (let i = lista.length - 1; i >= 0 && removidos < remover; i--) {
+    if (!(lista[i].nome ?? "").trim() && !(lista[i].cpf ?? "").trim()) {
+      lista.splice(i, 1);
+      removidos++;
+    }
+  }
+  while (lista.length > qtd) lista.pop();
+  return lista;
+}
+
 export function getContatoEmergencia(r: Pick<Agendamento, "contato_emergencia">): ContatoEmergencia | null {
   const c = r.contato_emergencia as unknown as ContatoEmergencia | null;
   return c && c.nome ? c : null;
