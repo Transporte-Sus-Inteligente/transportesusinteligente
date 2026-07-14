@@ -139,13 +139,20 @@ export async function gerarPreviaAgendamentos(file: File): Promise<PreviaImporta
       raw[key] = v;
     }
 
-    const cpf = normalizarCPF(String(raw.cpf ?? ""));
+    const cpfRaw = raw.cpf;
+    let cpfDigits = normalizarCPF(String(cpfRaw ?? ""));
+    // Excel pode ter lido como número e removido zeros à esquerda
+    if (typeof cpfRaw === "number" && cpfDigits.length > 0 && cpfDigits.length < 11) {
+      cpfDigits = cpfDigits.padStart(11, "0");
+    }
+    const cpf = cpfDigits;
     const nome_arquivo = raw.nome ? String(raw.nome).trim() : undefined;
 
     if (!cpf || cpf.length !== 11) {
       linhas.push({ linha, cpf, nome_arquivo, dados: {}, status: "invalido", motivo: "CPF ausente ou formato inválido" });
       continue;
     }
+
 
     const data = parseData(raw.data);
     const horario = parseHora(raw.horario);
