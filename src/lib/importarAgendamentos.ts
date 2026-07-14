@@ -17,9 +17,20 @@ const COL_ALIAS: Record<string, string> = {
   "hora do atendimento": "horario", "hora atendimento": "horario",
   "municipio": "municipio", "município": "municipio",
   "municipio destino": "municipio", "município destino": "municipio",
+  "municipio de destino": "municipio", "município de destino": "municipio",
   "municipio de realizacao": "municipio", "município de realização": "municipio",
+  "municipio realizacao": "municipio", "município realização": "municipio",
+  "municipio do atendimento": "municipio", "município do atendimento": "municipio",
+  "municipio atendimento": "municipio", "município atendimento": "municipio",
+  "municipio do procedimento": "municipio", "município do procedimento": "municipio",
+  "cidade": "municipio", "cidade destino": "municipio", "cidade de destino": "municipio",
+  "cidade do atendimento": "municipio", "cidade atendimento": "municipio",
+  "cidade de realizacao": "municipio", "cidade de realização": "municipio",
+  "destino": "municipio",
   "unidade": "unidade", "unidade destino": "unidade",
   "unidade de realizacao": "unidade", "unidade de realização": "unidade",
+  "unidade do atendimento": "unidade", "unidade atendimento": "unidade",
+  "local do atendimento": "unidade", "local de atendimento": "unidade",
   "procedimento": "procedimento", "exame": "procedimento",
   "unidade solicitante": "unidade_solicitante", "solicitante": "unidade_solicitante",
   "observacao": "observacoes", "observação": "observacoes", "observacoes": "observacoes", "observações": "observacoes", "obs": "observacoes",
@@ -27,6 +38,7 @@ const COL_ALIAS: Record<string, string> = {
   "horario saida": "horario_saida", "horário saída": "horario_saida", "hora saida": "horario_saida",
   "horario retorno": "horario_retorno", "horário retorno": "horario_retorno",
   "tipo": "tipo_transporte", "tipo transporte": "tipo_transporte", "tipo de transporte": "tipo_transporte",
+
 };
 
 function normHeader(h: string) {
@@ -127,13 +139,20 @@ export async function gerarPreviaAgendamentos(file: File): Promise<PreviaImporta
       raw[key] = v;
     }
 
-    const cpf = normalizarCPF(String(raw.cpf ?? ""));
+    const cpfRaw = raw.cpf;
+    let cpfDigits = normalizarCPF(String(cpfRaw ?? ""));
+    // Excel pode ter lido como número e removido zeros à esquerda
+    if (typeof cpfRaw === "number" && cpfDigits.length > 0 && cpfDigits.length < 11) {
+      cpfDigits = cpfDigits.padStart(11, "0");
+    }
+    const cpf = cpfDigits;
     const nome_arquivo = raw.nome ? String(raw.nome).trim() : undefined;
 
     if (!cpf || cpf.length !== 11) {
       linhas.push({ linha, cpf, nome_arquivo, dados: {}, status: "invalido", motivo: "CPF ausente ou formato inválido" });
       continue;
     }
+
 
     const data = parseData(raw.data);
     const horario = parseHora(raw.horario);
@@ -175,24 +194,23 @@ export async function gerarPreviaAgendamentos(file: File): Promise<PreviaImporta
     linhas.push({ linha, cpf, nome_arquivo, dados, status: "novo" });
   }
 
-  // Buscar pacientes por CPF em lote
+  // Buscar pacientes por CPF em lote — comparar por CPF normalizado (11 dígitos)
+  // aceitando registros antigos com pontuação/espaços.
   const cpfs = Array.from(new Set(linhas.filter((l) => l.status === "novo").map((l) => l.cpf)));
-  const pacientesPorCpf = new Map<string, { id: string; nome: string; cns: string | null; telefone: string | null; data_nascimento: string | null; cep: string | null; logradouro: string | null; numero: string | null; bairro: string | null; cidade: string | null; estado: string | null; complemento: string | null; comorbidades: string | null }>();
+  const pacFull = new Map<string, Record<string, unknown>>();
   const CHUNK = 200;
   for (let i = 0; i < cpfs.length; i += CHUNK) {
     const slice = cpfs.slice(i, i + CHUNK);
-    const { data, error } = await supabase.from("pacientes").select("id,nome,cns,telefone,data_nascimento,cep,logradouro,numero,bairro,cidade,estado,complemento,comorbidades").in("cpf", slice);
+    const formatted = slice.map((c) => `${c.slice(0,3)}.${c.slice(3,6)}.${c.slice(6,9)}-${c.slice(9)}`);
+    const variants = Array.from(new Set([...slice, ...formatted]));
+    const { data, error } = await supabase.from("pacientes").select("*").in("cpf", variants);
     if (error) throw error;
-    for (const p of data ?? []) pacientesPorCpf.set((p as never as { cpf: string }).cpf ?? "", p as never);
+    for (const p of data ?? []) {
+      const norm = String((p as { cpf: string }).cpf ?? "").replace(/\D/g, "");
+      if (norm.length === 11) pacFull.set(norm, p as Record<string, unknown>);
+    }
   }
-  // Re-consultar com cpf incluído
-  const pacFull = new Map<string, Record<string, unknown>>();
-  for (let i = 0; i < cpfs.length; i += CHUNK) {
-    const slice = cpfs.slice(i, i + CHUNK);
-    const { data, error } = await supabase.from("pacientes").select("*").in("cpf", slice);
-    if (error) throw error;
-    for (const p of data ?? []) pacFull.set((p as { cpf: string }).cpf, p as Record<string, unknown>);
-  }
+
 
   // Marcar não cadastrados e preencher paciente_id + dados cadastrais
   for (const l of linhas) {
