@@ -40,6 +40,39 @@ import {
 import { getAcompanhantesPreenchidos } from "@/lib/agendamentos";
 import { CalendarPlus, FileSpreadsheet, FileText, Plus, RotateCcw, Search, StopCircle, Trash2, Upload, X, Pencil, Lock } from "lucide-react";
 
+function normalizarCEP(v?: string | null) {
+  return (v ?? "").replace(/\D/g, "");
+}
+function formatarCEP(v?: string | null) {
+  const d = normalizarCEP(v);
+  if (d.length !== 8) return "";
+  return `${d.slice(0, 5)}-${d.slice(5)}`;
+}
+function numeroInformado(v?: string | null) {
+  const s = (v ?? "").trim();
+  if (!s) return false;
+  if (/^s\/?n$/i.test(s)) return true;
+  return true;
+}
+type SituacaoEndereco = "completo" | "incompleto" | "sem_cep" | "cep_invalido";
+function avaliarCompletudeEndereco(p: { cep?: string | null; logradouro?: string | null; numero?: string | null; bairro?: string | null }) {
+  const cepDigits = normalizarCEP(p.cep);
+  const cepPreenchido = cepDigits.length > 0;
+  const cepValido = cepDigits.length === 8;
+  const camposFaltantes: string[] = [];
+  if (!cepPreenchido) camposFaltantes.push("Sem CEP");
+  else if (!cepValido) camposFaltantes.push("CEP incompleto");
+  if (!(p.logradouro ?? "").trim()) camposFaltantes.push("Sem logradouro");
+  if (!numeroInformado(p.numero)) camposFaltantes.push("Sem número");
+  if (!(p.bairro ?? "").trim()) camposFaltantes.push("Sem bairro");
+  const completo = camposFaltantes.length === 0;
+  let status: SituacaoEndereco = "completo";
+  if (!cepPreenchido) status = "sem_cep";
+  else if (!cepValido) status = "cep_invalido";
+  else if (!completo) status = "incompleto";
+  return { completo, camposFaltantes, cepValido, cepPreenchido, status };
+}
+
 function fmtDataHoraBR(d?: string | null) {
   if (!d) return "—";
   const dt = new Date(d);
@@ -51,6 +84,7 @@ function fmtDataBR(d?: string | null) {
   if (!d) return "—";
   return d.slice(0, 10).split("-").reverse().join("/");
 }
+
 
 export const Route = createFileRoute("/pacientes")({
   head: () => ({
@@ -73,10 +107,13 @@ function PacientesPage() {
   const nav = useNavigate();
   const { isAdmin } = useAuth();
   const [termo, setTermo] = useState("");
+  const [filtroSituacao, setFiltroSituacao] = useState<"todos" | SituacaoEndereco | "incompleto_qualquer" | "sem_logradouro" | "sem_numero" | "sem_bairro">("todos");
+  const [ordenacao, setOrdenacao] = useState<"nome" | "cep" | "situacao" | "bairro" | "incompletos_primeiro">("nome");
   const [editing, setEditing] = useState<(PacienteInsert & { id?: string }) | null>(null);
   const [historico, setHistorico] = useState<Paciente | null>(null);
   const [relatorio, setRelatorio] = useState<RelatorioImportacao | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+
 
   const { data: pacientes = [], isFetching } = useQuery({
     queryKey: ["pacientes", termo],
@@ -140,14 +177,63 @@ function PacientesPage() {
       />
 
       <div className="p-8 space-y-5">
-        <div className="rounded-xl border bg-card p-4 flex items-center gap-3">
-          <Search className="h-4 w-4 text-muted-foreground" />
-          <input
-            value={termo}
-            onChange={(e) => setTermo(e.target.value)}
-            placeholder="Buscar por nome, CPF ou Cartão SUS…"
-            className="flex-1 h-10 bg-transparent outline-none text-sm"
-          />
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+          {(() => {
+            const total = pacientes.length;
+            const avals = pacientes.map((p) => avaliarCompletudeEndereco(p));
+            const completos = avals.filter((a) => a.status === "completo").length;
+            const incompletos = avals.filter((a) => a.status === "incompleto").length;
+            const semCep = avals.filter((a) => a.status === "sem_cep").length;
+            const cepInvalido = avals.filter((a) => a.status === "cep_invalido").length;
+            const cards = [
+              { label: "Total", val: total, cls: "border" },
+              { label: "Endereços completos", val: completos, cls: "border-success/40 bg-success/5 text-success" },
+              { label: "Endereços incompletos", val: incompletos, cls: "border-warning/40 bg-warning/5" },
+              { label: "Sem CEP", val: semCep, cls: "border-muted" },
+              { label: "CEP inválido", val: cepInvalido, cls: "border-destructive/40 bg-destructive/5 text-destructive" },
+            ];
+            return cards.map((c) => (
+              <div key={c.label} className={`rounded-xl border p-3 ${c.cls}`}>
+                <div className="text-2xl font-semibold">{c.val}</div>
+                <div className="text-xs text-muted-foreground">{c.label}</div>
+              </div>
+            ));
+          })()}
+        </div>
+
+        <div className="rounded-xl border bg-card p-4 flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2 flex-1 min-w-64">
+            <Search className="h-4 w-4 text-muted-foreground" />
+            <input
+              value={termo}
+              onChange={(e) => setTermo(e.target.value)}
+              placeholder="Buscar por nome, CPF, Cartão SUS ou CEP…"
+              className="flex-1 h-10 bg-transparent outline-none text-sm"
+            />
+          </div>
+          <label className="text-xs flex items-center gap-2">
+            Situação:
+            <select value={filtroSituacao} onChange={(e) => setFiltroSituacao(e.target.value as typeof filtroSituacao)} className="h-9 rounded border bg-card px-2 text-sm">
+              <option value="todos">Todos</option>
+              <option value="completo">Endereço completo</option>
+              <option value="incompleto_qualquer">Endereço incompleto</option>
+              <option value="sem_cep">Sem CEP</option>
+              <option value="cep_invalido">CEP inválido/incompleto</option>
+              <option value="sem_logradouro">Sem logradouro</option>
+              <option value="sem_numero">Sem número</option>
+              <option value="sem_bairro">Sem bairro</option>
+            </select>
+          </label>
+          <label className="text-xs flex items-center gap-2">
+            Ordenar:
+            <select value={ordenacao} onChange={(e) => setOrdenacao(e.target.value as typeof ordenacao)} className="h-9 rounded border bg-card px-2 text-sm">
+              <option value="nome">Nome</option>
+              <option value="cep">CEP</option>
+              <option value="situacao">Situação</option>
+              <option value="bairro">Bairro</option>
+              <option value="incompletos_primeiro">Incompletos primeiro</option>
+            </select>
+          </label>
         </div>
 
         {relatorio && (
@@ -176,46 +262,101 @@ function PacientesPage() {
           </div>
         )}
 
-        <div className="rounded-xl border bg-card overflow-hidden">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/60 text-xs text-muted-foreground">
-              <tr>
-                <th className="text-left px-3 py-2">Nome</th>
-                <th className="text-left px-3 py-2">CPF</th>
-                <th className="text-left px-3 py-2">CNS</th>
-                <th className="text-left px-3 py-2">Telefone</th>
-                <th className="text-left px-3 py-2">Cidade</th>
-                <th className="text-left px-3 py-2">Comorbidades</th>
-                <th className="text-right px-3 py-2">Ações</th>
-              </tr>
-            </thead>
-            <tbody>
-              {pacientes.map((p) => (
-                <tr key={p.id} className="border-t hover:bg-muted/40">
-                  <td className="px-3 py-2 font-medium">{p.nome}</td>
-                  <td className="px-3 py-2 font-mono text-xs">{formatarCPF(p.cpf)}</td>
-                  <td className="px-3 py-2 font-mono text-xs">{p.cns ?? "—"}</td>
-                  <td className="px-3 py-2">{p.telefone ?? "—"}</td>
-                  <td className="px-3 py-2">{p.cidade ?? "—"}</td>
-                  <td className="px-3 py-2 text-xs">{p.comorbidades ? <span className="inline-flex items-center gap-1 rounded-full bg-warning/15 text-warning-foreground border border-warning/30 px-2 py-0.5">⚠ {p.comorbidades.slice(0, 40)}{p.comorbidades.length > 40 ? "…" : ""}</span> : "—"}</td>
-                  <td className="px-3 py-2 text-right">
-                    <div className="inline-flex gap-1">
-                      <button title="Agendar" onClick={() => nav({ to: "/novo", search: { paciente: p.id } as never })} className="p-1.5 rounded hover:bg-primary/10 text-primary"><CalendarPlus className="h-4 w-4" /></button>
-                      <button title="Prontuário" onClick={() => setHistorico(p)} className="p-1.5 rounded hover:bg-info/10 text-info"><FileText className="h-4 w-4" /></button>
-                      <button title="Editar" onClick={() => setEditing(p)} className="p-1.5 rounded hover:bg-muted"><Pencil className="h-4 w-4" /></button>
-                      {isAdmin && (
-                        <button title="Excluir" onClick={() => { if (confirm(`Excluir ${p.nome}?`)) deleteMut.mutate(p.id); }} className="p-1.5 rounded hover:bg-destructive/10 text-destructive"><Trash2 className="h-4 w-4" /></button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {pacientes.length === 0 && (
-                <tr><td colSpan={7} className="px-3 py-12 text-center text-muted-foreground text-sm">Nenhum paciente encontrado.</td></tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+        {(() => {
+          const cepBusca = normalizarCEP(termo);
+          const termoLower = termo.trim().toLowerCase();
+          const lista = pacientes
+            .map((p) => ({ p, aval: avaliarCompletudeEndereco(p) }))
+            .filter(({ p, aval }) => {
+              if (filtroSituacao === "completo" && aval.status !== "completo") return false;
+              if (filtroSituacao === "sem_cep" && aval.status !== "sem_cep") return false;
+              if (filtroSituacao === "cep_invalido" && aval.status !== "cep_invalido") return false;
+              if (filtroSituacao === "incompleto_qualquer" && aval.completo) return false;
+              if (filtroSituacao === "sem_logradouro" && (p.logradouro ?? "").trim()) return false;
+              if (filtroSituacao === "sem_numero" && numeroInformado(p.numero)) return false;
+              if (filtroSituacao === "sem_bairro" && (p.bairro ?? "").trim()) return false;
+              if (cepBusca.length >= 3 && !normalizarCEP(p.cep).includes(cepBusca)) {
+                // ainda considerar match por nome/cpf/cns via server (já filtrou)
+                if (!(p.nome ?? "").toLowerCase().includes(termoLower)) return false;
+              }
+              return true;
+            });
+          const statusRank: Record<SituacaoEndereco, number> = { cep_invalido: 0, sem_cep: 1, incompleto: 2, completo: 3 };
+          lista.sort((a, b) => {
+            switch (ordenacao) {
+              case "cep": return normalizarCEP(a.p.cep).localeCompare(normalizarCEP(b.p.cep));
+              case "bairro": return (a.p.bairro ?? "").localeCompare(b.p.bairro ?? "");
+              case "situacao": return statusRank[a.aval.status] - statusRank[b.aval.status];
+              case "incompletos_primeiro": {
+                const d = (a.aval.completo ? 1 : 0) - (b.aval.completo ? 1 : 0);
+                return d !== 0 ? d : (a.p.nome ?? "").localeCompare(b.p.nome ?? "");
+              }
+              default: return (a.p.nome ?? "").localeCompare(b.p.nome ?? "");
+            }
+          });
+          return (
+            <div className="rounded-xl border bg-card overflow-hidden">
+              <table className="w-full text-sm">
+                <thead className="bg-muted/60 text-xs text-muted-foreground">
+                  <tr>
+                    <th className="text-left px-3 py-2">Nome</th>
+                    <th className="text-left px-3 py-2">CPF</th>
+                    <th className="text-left px-3 py-2">Telefone</th>
+                    <th className="text-left px-3 py-2">Bairro</th>
+                    <th className="text-left px-3 py-2">CEP</th>
+                    <th className="text-left px-3 py-2">Situação do endereço</th>
+                    <th className="text-left px-3 py-2">Comorbidades</th>
+                    <th className="text-right px-3 py-2">Ações</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {lista.map(({ p, aval }) => {
+                    const cepFmt = formatarCEP(p.cep);
+                    let cepLabel: React.ReactNode = <span className="text-muted-foreground">Não informado</span>;
+                    if (aval.cepValido) cepLabel = <span className="font-mono text-xs">{cepFmt}</span>;
+                    else if (aval.cepPreenchido) cepLabel = <span className="font-mono text-xs text-destructive">CEP incompleto</span>;
+                    let badge: React.ReactNode;
+                    if (aval.status === "completo") badge = <span className="text-xs rounded-full px-2 py-0.5 border border-success/40 bg-success/10 text-success">Completo</span>;
+                    else if (aval.status === "sem_cep") badge = <span className="text-xs rounded-full px-2 py-0.5 border bg-muted text-muted-foreground">Sem CEP</span>;
+                    else if (aval.status === "cep_invalido") badge = <span className="text-xs rounded-full px-2 py-0.5 border border-destructive/40 bg-destructive/10 text-destructive">CEP inválido</span>;
+                    else badge = <span className="text-xs rounded-full px-2 py-0.5 border border-warning/40 bg-warning/10 text-warning-foreground">Incompleto</span>;
+                    return (
+                      <tr key={p.id} className="border-t hover:bg-muted/40">
+                        <td className="px-3 py-2 font-medium">{p.nome}</td>
+                        <td className="px-3 py-2 font-mono text-xs">{formatarCPF(p.cpf)}</td>
+                        <td className="px-3 py-2">{p.telefone ?? "—"}</td>
+                        <td className="px-3 py-2">{p.bairro ?? "—"}</td>
+                        <td className="px-3 py-2">{cepLabel}</td>
+                        <td className="px-3 py-2">
+                          <div className="flex flex-col gap-0.5">
+                            {badge}
+                            {!aval.completo && aval.camposFaltantes.length > 0 && (
+                              <span className="text-[10px] text-muted-foreground">{aval.camposFaltantes.join(" · ")}</span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2 text-xs">{p.comorbidades ? <span className="inline-flex items-center gap-1 rounded-full bg-warning/15 text-warning-foreground border border-warning/30 px-2 py-0.5">⚠ {p.comorbidades.slice(0, 30)}{p.comorbidades.length > 30 ? "…" : ""}</span> : "—"}</td>
+                        <td className="px-3 py-2 text-right">
+                          <div className="inline-flex gap-1">
+                            <button title="Agendar" onClick={() => nav({ to: "/novo", search: { paciente: p.id } as never })} className="p-1.5 rounded hover:bg-primary/10 text-primary"><CalendarPlus className="h-4 w-4" /></button>
+                            <button title="Prontuário" onClick={() => setHistorico(p)} className="p-1.5 rounded hover:bg-info/10 text-info"><FileText className="h-4 w-4" /></button>
+                            <button title="Editar" onClick={() => setEditing(p)} className="p-1.5 rounded hover:bg-muted"><Pencil className="h-4 w-4" /></button>
+                            {isAdmin && (
+                              <button title="Excluir" onClick={() => { if (confirm(`Excluir ${p.nome}?`)) deleteMut.mutate(p.id); }} className="p-1.5 rounded hover:bg-destructive/10 text-destructive"><Trash2 className="h-4 w-4" /></button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {lista.length === 0 && (
+                    <tr><td colSpan={8} className="px-3 py-12 text-center text-muted-foreground text-sm">Nenhum paciente encontrado.</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          );
+        })()}
       </div>
 
       {editing && <PacienteFormModal value={editing} onClose={() => setEditing(null)} onSave={(v) => salvarMut.mutate(v)} saving={salvarMut.isPending} />}
@@ -223,6 +364,7 @@ function PacientesPage() {
     </>
   );
 }
+
 
 function PacienteFormModal({ value, onClose, onSave, saving }: { value: PacienteInsert & { id?: string }; onClose: () => void; onSave: (v: PacienteInsert & { id?: string }) => void; saving: boolean }) {
   const [v, setV] = useState(value);
