@@ -107,10 +107,13 @@ function PacientesPage() {
   const nav = useNavigate();
   const { isAdmin } = useAuth();
   const [termo, setTermo] = useState("");
+  const [filtroSituacao, setFiltroSituacao] = useState<"todos" | SituacaoEndereco | "incompleto_qualquer" | "sem_logradouro" | "sem_numero" | "sem_bairro">("todos");
+  const [ordenacao, setOrdenacao] = useState<"nome" | "cep" | "situacao" | "bairro" | "incompletos_primeiro">("nome");
   const [editing, setEditing] = useState<(PacienteInsert & { id?: string }) | null>(null);
   const [historico, setHistorico] = useState<Paciente | null>(null);
   const [relatorio, setRelatorio] = useState<RelatorioImportacao | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+
 
   const { data: pacientes = [], isFetching } = useQuery({
     queryKey: ["pacientes", termo],
