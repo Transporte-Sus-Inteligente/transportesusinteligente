@@ -40,6 +40,39 @@ import {
 import { getAcompanhantesPreenchidos } from "@/lib/agendamentos";
 import { CalendarPlus, FileSpreadsheet, FileText, Plus, RotateCcw, Search, StopCircle, Trash2, Upload, X, Pencil, Lock } from "lucide-react";
 
+function normalizarCEP(v?: string | null) {
+  return (v ?? "").replace(/\D/g, "");
+}
+function formatarCEP(v?: string | null) {
+  const d = normalizarCEP(v);
+  if (d.length !== 8) return "";
+  return `${d.slice(0, 5)}-${d.slice(5)}`;
+}
+function numeroInformado(v?: string | null) {
+  const s = (v ?? "").trim();
+  if (!s) return false;
+  if (/^s\/?n$/i.test(s)) return true;
+  return true;
+}
+type SituacaoEndereco = "completo" | "incompleto" | "sem_cep" | "cep_invalido";
+function avaliarCompletudeEndereco(p: { cep?: string | null; logradouro?: string | null; numero?: string | null; bairro?: string | null }) {
+  const cepDigits = normalizarCEP(p.cep);
+  const cepPreenchido = cepDigits.length > 0;
+  const cepValido = cepDigits.length === 8;
+  const camposFaltantes: string[] = [];
+  if (!cepPreenchido) camposFaltantes.push("Sem CEP");
+  else if (!cepValido) camposFaltantes.push("CEP incompleto");
+  if (!(p.logradouro ?? "").trim()) camposFaltantes.push("Sem logradouro");
+  if (!numeroInformado(p.numero)) camposFaltantes.push("Sem número");
+  if (!(p.bairro ?? "").trim()) camposFaltantes.push("Sem bairro");
+  const completo = camposFaltantes.length === 0;
+  let status: SituacaoEndereco = "completo";
+  if (!cepPreenchido) status = "sem_cep";
+  else if (!cepValido) status = "cep_invalido";
+  else if (!completo) status = "incompleto";
+  return { completo, camposFaltantes, cepValido, cepPreenchido, status };
+}
+
 function fmtDataHoraBR(d?: string | null) {
   if (!d) return "—";
   const dt = new Date(d);
@@ -51,6 +84,7 @@ function fmtDataBR(d?: string | null) {
   if (!d) return "—";
   return d.slice(0, 10).split("-").reverse().join("/");
 }
+
 
 export const Route = createFileRoute("/pacientes")({
   head: () => ({
