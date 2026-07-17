@@ -43,6 +43,7 @@ export type Database = {
           acompanhantes: Json
           atualizado_por: string | null
           bairro: string | null
+          carro_passeio_obrigatorio: boolean
           cep: string | null
           cidade: string | null
           cns: string | null
@@ -93,6 +94,7 @@ export type Database = {
           acompanhantes?: Json
           atualizado_por?: string | null
           bairro?: string | null
+          carro_passeio_obrigatorio?: boolean
           cep?: string | null
           cidade?: string | null
           cns?: string | null
@@ -143,6 +145,7 @@ export type Database = {
           acompanhantes?: Json
           atualizado_por?: string | null
           bairro?: string | null
+          carro_passeio_obrigatorio?: boolean
           cep?: string | null
           cidade?: string | null
           cns?: string | null
