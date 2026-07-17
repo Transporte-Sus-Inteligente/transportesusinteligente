@@ -52,6 +52,7 @@ type LinhaAgenda = {
   unidade_destino: string;
   municipio_destino: string;
   acompanhantes: 0 | 1 | 2 | 3;
+  carro_passeio_obrigatorio: boolean;
   observacoes: string;
 };
 
@@ -64,6 +65,7 @@ function novaLinha(): LinhaAgenda {
     unidade_destino: "",
     municipio_destino: "",
     acompanhantes: 0,
+    carro_passeio_obrigatorio: false,
     observacoes: "",
   };
 }
@@ -239,6 +241,7 @@ function NovoAgendamento() {
           necessita_acompanhante: l.acompanhantes > 0,
           acompanhantes: acompPlaceholders as never,
           observacoes: l.observacoes || null,
+          carro_passeio_obrigatorio: l.carro_passeio_obrigatorio,
           status: anexar || podeVerAcompDetalhes ? "Agendado" : "Aguardando logistica",
           paciente_id: paciente.id,
           ...(anexar ? {
