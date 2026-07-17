@@ -366,6 +366,7 @@ function PacientesPage() {
 
       {editing && <PacienteFormModal value={editing} onClose={() => setEditing(null)} onSave={(v) => salvarMut.mutate(v)} saving={salvarMut.isPending} />}
       {historico && <HistoricoModal paciente={historico} onClose={() => setHistorico(null)} />}
+      <ImportarSusCpfDialog open={importSusOpen} onOpenChange={setImportSusOpen} onImportado={() => qc.invalidateQueries({ queryKey: ["pacientes"] })} />
     </>
   );
 }
