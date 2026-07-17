@@ -422,44 +422,36 @@ function GruposLogistica({ rows, compacto, onDefinirTransporte, onEditar, onCanc
             <div className="divide-y">
               {mun.horarios.map((h) => {
                 const idsHor = h.unidades.flatMap((u) => u.pacientes.filter((p) => p.status !== "Cancelado").map((p) => p.id));
-                const horMarcado = idsHor.length > 0 && idsHor.every((id) => selecionados.has(id));
                 const pacsHor = h.unidades.flatMap((u) => u.pacientes);
                 const paxHor = pacsHor.reduce((s, p) => s + lugaresDeAgendamento(p), 0);
+                const acompHor = pacsHor.reduce((s, p) => s + getAcompanhantes(p).length, 0);
                 return (
                   <div key={h.horario}>
                     <div className="px-4 py-2 bg-muted/50 flex flex-wrap items-center gap-3">
                       <label className="inline-flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={horMarcado}
-                          onChange={(e) => marcarLote(idsHor, e.target.checked)}
-                        />
+                        <TriCheckbox ids={idsHor} />
                         <span className="font-mono font-semibold text-primary">🕒 {h.horario}</span>
                       </label>
                       <span className="text-xs text-muted-foreground">
-                        {h.total} paciente{h.total === 1 ? "" : "s"} · <span className="text-primary font-semibold">{paxHor} passageiro{paxHor === 1 ? "" : "s"}</span> · {h.unidades.length} unidade{h.unidades.length === 1 ? "" : "s"}
+                        {h.total} paciente{h.total === 1 ? "" : "s"} · {acompHor} acomp. · <span className="text-primary font-semibold">{paxHor} passageiro{paxHor === 1 ? "" : "s"}</span> · {h.unidades.length} unidade{h.unidades.length === 1 ? "" : "s"}
                       </span>
                     </div>
                     <div className="divide-y">
                       {h.unidades.map((u) => {
                         const idsUni = u.pacientes.filter((p) => p.status !== "Cancelado").map((p) => p.id);
-                        const uniMarcado = idsUni.length > 0 && idsUni.every((id) => selecionados.has(id));
                         const comV = u.pacientes.filter((p) => p.veiculo_id || p.veiculo_placa).length;
                         const sem = u.pacientes.length - comV;
                         const pax = u.pacientes.reduce((s, p) => s + lugaresDeAgendamento(p), 0);
+                        const acompUni = u.pacientes.reduce((s, p) => s + getAcompanhantes(p).length, 0);
                         return (
                           <div key={u.unidade}>
                             <div className="px-4 py-2 bg-primary/10 border-y border-primary/20 flex flex-wrap items-center gap-3">
                               <label className="inline-flex items-center gap-2 cursor-pointer">
-                                <input
-                                  type="checkbox"
-                                  checked={uniMarcado}
-                                  onChange={(e) => marcarLote(idsUni, e.target.checked)}
-                                />
+                                <TriCheckbox ids={idsUni} />
                                 <span className="font-semibold text-sm">🏥 {u.unidade}</span>
                               </label>
                               <span className="text-xs text-muted-foreground">
-                                {u.pacientes.length} paciente{u.pacientes.length === 1 ? "" : "s"} · <span className="text-primary font-semibold">{pax} passageiro{pax === 1 ? "" : "s"}</span>
+                                {u.pacientes.length} paciente{u.pacientes.length === 1 ? "" : "s"} · {acompUni} acomp. · <span className="text-primary font-semibold">{pax} passageiro{pax === 1 ? "" : "s"}</span>
                                 {" · "}
                                 {sem > 0 ? <span className="text-warning font-semibold">{sem} sem veículo</span> : <span className="text-success font-semibold">ok</span>}
                               </span>
