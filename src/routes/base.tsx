@@ -788,6 +788,27 @@ function EditDialog({ row, onClose }: { row: Agendamento; onClose: () => void })
         <Lbl label="Observações" full>
           <textarea className="i min-h-20" value={form.observacoes ?? ""} onChange={(e) => set("observacoes", e.target.value)} />
         </Lbl>
+        <Lbl label="Restrição de veículo" full>
+          <label className="inline-flex items-start gap-2 text-xs cursor-pointer">
+            <input
+              type="checkbox"
+              checked={!!(form as { carro_passeio_obrigatorio?: boolean }).carro_passeio_obrigatorio}
+              onChange={(e) => setForm((s) => ({ ...s, carro_passeio_obrigatorio: e.target.checked } as typeof s))}
+              className="mt-0.5"
+            />
+            <span>
+              <strong>Exige carro de passeio</strong>
+              <span className="block text-muted-foreground">
+                Marque quando o paciente não puder ser transportado em van, ambulância ou veículo coletivo.
+                {(form as { veiculo_id?: string | null }).veiculo_id && (form as { carro_passeio_obrigatorio?: boolean }).carro_passeio_obrigatorio && (
+                  <span className="block text-warning font-semibold mt-1">
+                    Atenção: já existe veículo atribuído. A Logística deverá revisar a compatibilidade.
+                  </span>
+                )}
+              </span>
+            </span>
+          </label>
+        </Lbl>
       </div>
       <DialogFooter saving={saving} onSave={save} onClose={onClose} />
     </Modal>
