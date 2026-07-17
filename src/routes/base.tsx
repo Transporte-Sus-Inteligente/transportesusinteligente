@@ -360,8 +360,10 @@ function GruposLogistica({ rows, compacto, onDefinirTransporte, onEditar, onCanc
       {grupos.map((mun) => {
         const idsMun = mun.horarios.flatMap((h) => h.unidades.flatMap((u) => u.pacientes.filter((p) => p.status !== "Cancelado").map((p) => p.id)));
         const munMarcado = idsMun.length > 0 && idsMun.every((id) => selecionados.has(id));
-        const comVeic = rows.filter((r) => r.municipio_destino === mun.municipio && (r.veiculo_id || r.veiculo_placa)).length;
-        const aguardando = mun.total - comVeic;
+        const pacsMun = mun.horarios.flatMap((h) => h.unidades.flatMap((u) => u.pacientes));
+        const paxMun = pacsMun.reduce((s, p) => s + lugaresDeAgendamento(p), 0);
+        const comVeicMun = pacsMun.filter((p) => p.veiculo_id || p.veiculo_placa).length;
+        const semVeicMun = pacsMun.length - comVeicMun;
         return (
           <div key={mun.municipio} className="rounded-xl border bg-card shadow-sm overflow-hidden">
             <div className="px-4 py-3 border-b bg-card flex flex-wrap items-center gap-3">
@@ -374,13 +376,17 @@ function GruposLogistica({ rows, compacto, onDefinirTransporte, onEditar, onCanc
                 <span className="font-bold text-base">📍 {mun.municipio}</span>
               </label>
               <span className="text-xs text-muted-foreground">
-                {mun.total} pac. · {comVeic} com veículo · {aguardando > 0 ? <span className="text-warning font-semibold">{aguardando} aguardando</span> : <span className="text-success font-semibold">tudo alocado</span>}
+                {mun.total} paciente{mun.total === 1 ? "" : "s"} · <span className="text-primary font-semibold">{paxMun} passageiro{paxMun === 1 ? "" : "s"}</span> ·
+                {semVeicMun > 0 ? <> <span className="text-warning font-semibold">{semVeicMun} sem veículo</span></> : <> <span className="text-success font-semibold">tudo alocado</span></>}
+                {comVeicMun > 0 && <> · {comVeicMun} com veículo</>}
               </span>
             </div>
             <div className="divide-y">
               {mun.horarios.map((h) => {
                 const idsHor = h.unidades.flatMap((u) => u.pacientes.filter((p) => p.status !== "Cancelado").map((p) => p.id));
                 const horMarcado = idsHor.length > 0 && idsHor.every((id) => selecionados.has(id));
+                const pacsHor = h.unidades.flatMap((u) => u.pacientes);
+                const paxHor = pacsHor.reduce((s, p) => s + lugaresDeAgendamento(p), 0);
                 return (
                   <div key={h.horario}>
                     <div className="px-4 py-2 bg-muted/50 flex flex-wrap items-center gap-3">
@@ -392,7 +398,9 @@ function GruposLogistica({ rows, compacto, onDefinirTransporte, onEditar, onCanc
                         />
                         <span className="font-mono font-semibold text-primary">🕒 {h.horario}</span>
                       </label>
-                      <span className="text-xs text-muted-foreground">{h.total} paciente(s)</span>
+                      <span className="text-xs text-muted-foreground">
+                        {h.total} paciente{h.total === 1 ? "" : "s"} · <span className="text-primary font-semibold">{paxHor} passageiro{paxHor === 1 ? "" : "s"}</span> · {h.unidades.length} unidade{h.unidades.length === 1 ? "" : "s"}
+                      </span>
                     </div>
                     <div className="divide-y">
                       {h.unidades.map((u) => {
@@ -400,8 +408,7 @@ function GruposLogistica({ rows, compacto, onDefinirTransporte, onEditar, onCanc
                         const uniMarcado = idsUni.length > 0 && idsUni.every((id) => selecionados.has(id));
                         const comV = u.pacientes.filter((p) => p.veiculo_id || p.veiculo_placa).length;
                         const sem = u.pacientes.length - comV;
-                        const acompTotal = u.pacientes.reduce((s, p) => s + getAcompanhantes(p).length, 0);
-                        const ocup = u.pacientes.reduce((s, p) => s + lugaresDeAgendamento(p), 0);
+                        const pax = u.pacientes.reduce((s, p) => s + lugaresDeAgendamento(p), 0);
                         return (
                           <div key={u.unidade}>
                             <div className="px-4 py-2 bg-primary/10 border-y border-primary/20 flex flex-wrap items-center gap-3">
@@ -414,7 +421,7 @@ function GruposLogistica({ rows, compacto, onDefinirTransporte, onEditar, onCanc
                                 <span className="font-semibold text-sm">🏥 {u.unidade}</span>
                               </label>
                               <span className="text-xs text-muted-foreground">
-                                {u.pacientes.length} pac. · {acompTotal} acomp. · ocupação {ocup}
+                                {u.pacientes.length} paciente{u.pacientes.length === 1 ? "" : "s"} · <span className="text-primary font-semibold">{pax} passageiro{pax === 1 ? "" : "s"}</span>
                                 {" · "}
                                 {sem > 0 ? <span className="text-warning font-semibold">{sem} sem veículo</span> : <span className="text-success font-semibold">ok</span>}
                               </span>
@@ -423,6 +430,8 @@ function GruposLogistica({ rows, compacto, onDefinirTransporte, onEditar, onCanc
                               {u.pacientes.map((p) => {
                                 const semVeic = !p.veiculo_id && !p.veiculo_placa;
                                 const acompCount = getAcompanhantes(p).length;
+                                const pax = lugaresDeAgendamento(p);
+                                const sit = getStatusIdentificacaoAcompanhantes(p);
                                 const dt = new Date(`${p.data_viagem}T${(p.horario_procedimento ?? "00:00").slice(0,5)}:00`);
                                 const proximoMin = (dt.getTime() - agora.getTime()) / 60000;
                                 const proximo = proximoMin >= 0 && proximoMin <= 120;
@@ -434,11 +443,22 @@ function GruposLogistica({ rows, compacto, onDefinirTransporte, onEditar, onCanc
                                       disabled={p.status === "Cancelado"}
                                       onChange={() => onToggleSel(p.id)}
                                     />
-                                    <span className="font-medium min-w-48 flex-1">{p.nome_paciente}</span>
-                                    <span className="font-mono text-muted-foreground">{p.cpf}</span>
-                                    {p.telefone && <span className="text-muted-foreground">{p.telefone}</span>}
-                                    {p.idade !== null && <span className="text-muted-foreground">{p.idade}a</span>}
-                                    {acompCount > 0 && <span className="text-muted-foreground">+{acompCount} acomp.</span>}
+                                    <span className="font-medium min-w-48 flex-1">
+                                      {p.nome_paciente}
+                                      {p.idade !== null && <span className="text-muted-foreground font-normal"> · {p.idade}a</span>}
+                                    </span>
+                                    <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-primary/10 text-primary font-semibold">
+                                      <Users className="h-3 w-3" />
+                                      {pax} passageiro{pax === 1 ? "" : "s"}
+                                    </span>
+                                    {acompCount > 0 && (
+                                      <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${sit.pendentes === 0 ? "bg-success/15 text-success" : "bg-warning/20 text-warning"}`}>
+                                        {sit.pendentes === 0 ? "Acomp. identificados" : sit.identificados === 0 ? `${sit.total} acomp. pendente${sit.total === 1 ? "" : "s"}` : `${sit.identificados}/${sit.total} identificados`}
+                                      </span>
+                                    )}
+                                    {!compacto && <span className="font-mono text-muted-foreground">{p.cpf}</span>}
+                                    {!compacto && p.telefone && <span className="text-muted-foreground">{p.telefone}</span>}
+                                    {!compacto && p.procedimento && <span className="text-muted-foreground italic truncate max-w-40">{p.procedimento}</span>}
                                     <StatusBadge status={p.status} />
                                     {semVeic ? (
                                       <span className="text-[10px] px-1.5 py-0.5 rounded bg-warning/20 text-warning font-semibold">SEM VEÍCULO</span>
