@@ -114,6 +114,7 @@ function PacientesPage() {
   const [historico, setHistorico] = useState<Paciente | null>(null);
   const [relatorio, setRelatorio] = useState<RelatorioImportacao | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [importSusOpen, setImportSusOpen] = useState(false);
 
 
   const { data: pacientes = [], isFetching } = useQuery({
