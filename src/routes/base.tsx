@@ -132,6 +132,21 @@ function BaseDados() {
     return { agendamentos: ativos.length, pacientes: ativos.length, acomp, passageiros, comV, semV, veiculos, municipios };
   }, [filtered]);
 
+  // Prune: remove da seleção pacientes que saíram do resultado dos filtros
+  useEffect(() => {
+    setSelecionados((s) => {
+      if (s.size === 0) return s;
+      const visiveis = new Set(filtered.map((r) => r.id));
+      const n = new Set<string>();
+      for (const id of s) if (visiveis.has(id)) n.add(id);
+      if (n.size !== s.size) {
+        setAvisoPrune(s.size - n.size);
+        window.setTimeout(() => setAvisoPrune(0), 4000);
+      }
+      return n;
+    });
+  }, [filtered]);
+
   async function onCancel(r: Agendamento) {
     if (!confirm(`Cancelar agendamento de ${r.nome_paciente}?`)) return;
     try {
