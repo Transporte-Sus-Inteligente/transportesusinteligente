@@ -38,7 +38,8 @@ import {
   type NotaInternaPaciente,
 } from "@/lib/notasInternasPaciente";
 import { getAcompanhantesPreenchidos } from "@/lib/agendamentos";
-import { CalendarPlus, FileSpreadsheet, FileText, Plus, RotateCcw, Search, StopCircle, Trash2, Upload, X, Pencil, Lock } from "lucide-react";
+import { CalendarPlus, FileSpreadsheet, FileText, Plus, RotateCcw, Search, StopCircle, Trash2, Upload, X, Pencil, Lock, Users } from "lucide-react";
+import { ImportarSusCpfDialog } from "@/components/ImportarSusCpfDialog";
 
 function normalizarCEP(v?: string | null) {
   return (v ?? "").replace(/\D/g, "");
@@ -113,6 +114,7 @@ function PacientesPage() {
   const [historico, setHistorico] = useState<Paciente | null>(null);
   const [relatorio, setRelatorio] = useState<RelatorioImportacao | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [importSusOpen, setImportSusOpen] = useState(false);
 
 
   const { data: pacientes = [], isFetching } = useQuery({
@@ -167,6 +169,9 @@ function PacientesPage() {
             </button>
             <button onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-success text-success-foreground text-sm font-semibold hover:opacity-90">
               <Upload className="h-4 w-4" /> Importar Planilha
+            </button>
+            <button onClick={() => setImportSusOpen(true)} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border-2 border-primary text-primary text-sm font-semibold hover:bg-primary/10">
+              <Users className="h-4 w-4" /> Importar SUS × CPF
             </button>
             <button onClick={baixarModeloPlanilhaPacientes} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border text-sm font-semibold hover:bg-muted">
               <FileSpreadsheet className="h-4 w-4" /> Modelo
@@ -361,6 +366,7 @@ function PacientesPage() {
 
       {editing && <PacienteFormModal value={editing} onClose={() => setEditing(null)} onSave={(v) => salvarMut.mutate(v)} saving={salvarMut.isPending} />}
       {historico && <HistoricoModal paciente={historico} onClose={() => setHistorico(null)} />}
+      <ImportarSusCpfDialog open={importSusOpen} onOpenChange={setImportSusOpen} onImportado={() => qc.invalidateQueries({ queryKey: ["pacientes"] })} />
     </>
   );
 }
