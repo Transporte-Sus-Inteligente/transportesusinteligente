@@ -7,7 +7,7 @@ import {
   getAcompanhantes,
   type Agendamento,
 } from "@/lib/agendamentos";
-import { listarVeiculos, lugaresDeAgendamento } from "@/lib/veiculos";
+import { listarVeiculos, lugaresDeAgendamento, isCarroPasseio } from "@/lib/veiculos";
 import { listarMotoristas } from "@/lib/motoristas";
 import { MunicipioCombobox } from "@/components/UnidadeCombobox";
 
@@ -59,10 +59,20 @@ export function LoteTransporteDialog({ pacientes, onClose, onDone }: Props) {
   const jaComVeiculo = selecionaveis.filter((p) => p.veiculo_id || p.veiculo_placa);
   const excedeCapacidade = !!veiculo && ocupacaoNec > veiculo.capacidade;
   const precisaConfirmarSubstituir = jaComVeiculo.length > 0 && !substituir;
+  const exigemCarroPasseio = selecionaveis.filter(
+    (p) => !!(p as { carro_passeio_obrigatorio?: boolean }).carro_passeio_obrigatorio,
+  );
+  const loteExigeCarroPasseio = exigemCarroPasseio.length > 0;
+  const veiculoIncompativelLote = loteExigeCarroPasseio && !!veiculo && !isCarroPasseio((veiculo as { tipo?: string }).tipo);
 
   async function salvar() {
     if (!veiculoId) return toast.error("Selecione um veículo.");
     if (!veiculo) return toast.error("Veículo inválido.");
+    if (veiculoIncompativelLote) {
+      return toast.error(
+        `${exigemCarroPasseio.length} paciente(s) do lote exigem carro de passeio. Selecione um veículo compatível.`,
+      );
+    }
     if (excedeCapacidade) {
       return toast.error(
         `Ocupação (${ocupacaoNec}) excede a capacidade do veículo (${veiculo.capacidade}).`,
