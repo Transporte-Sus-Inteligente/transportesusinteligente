@@ -379,6 +379,21 @@ function GruposLogistica({ rows, compacto, onDefinirTransporte, onEditar, onCanc
     });
   }
 
+  function TriCheckbox({ ids, className }: { ids: string[]; className?: string }) {
+    const total = ids.length;
+    const marc = ids.filter((id) => selecionados.has(id)).length;
+    const state: "none" | "some" | "all" = total === 0 ? "none" : marc === 0 ? "none" : marc === total ? "all" : "some";
+    return (
+      <input
+        type="checkbox"
+        className={className}
+        checked={state === "all"}
+        ref={(el) => { if (el) el.indeterminate = state === "some"; }}
+        onChange={() => marcarLote(ids, state !== "all")}
+      />
+    );
+  }
+
   return (
     <div className="space-y-4">
       <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground px-1">
@@ -386,24 +401,20 @@ function GruposLogistica({ rows, compacto, onDefinirTransporte, onEditar, onCanc
       </div>
       {grupos.map((mun) => {
         const idsMun = mun.horarios.flatMap((h) => h.unidades.flatMap((u) => u.pacientes.filter((p) => p.status !== "Cancelado").map((p) => p.id)));
-        const munMarcado = idsMun.length > 0 && idsMun.every((id) => selecionados.has(id));
         const pacsMun = mun.horarios.flatMap((h) => h.unidades.flatMap((u) => u.pacientes));
         const paxMun = pacsMun.reduce((s, p) => s + lugaresDeAgendamento(p), 0);
+        const acompMun = pacsMun.reduce((s, p) => s + getAcompanhantes(p).length, 0);
         const comVeicMun = pacsMun.filter((p) => p.veiculo_id || p.veiculo_placa).length;
         const semVeicMun = pacsMun.length - comVeicMun;
         return (
           <div key={mun.municipio} className="rounded-xl border bg-card shadow-sm overflow-hidden">
             <div className="px-4 py-3 border-b bg-card flex flex-wrap items-center gap-3">
               <label className="inline-flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={munMarcado}
-                  onChange={(e) => marcarLote(idsMun, e.target.checked)}
-                />
+                <TriCheckbox ids={idsMun} />
                 <span className="font-bold text-base">📍 {mun.municipio}</span>
               </label>
               <span className="text-xs text-muted-foreground">
-                {mun.total} paciente{mun.total === 1 ? "" : "s"} · <span className="text-primary font-semibold">{paxMun} passageiro{paxMun === 1 ? "" : "s"}</span> ·
+                {mun.total} paciente{mun.total === 1 ? "" : "s"} · {acompMun} acomp. · <span className="text-primary font-semibold">{paxMun} passageiro{paxMun === 1 ? "" : "s"}</span> ·
                 {semVeicMun > 0 ? <> <span className="text-warning font-semibold">{semVeicMun} sem veículo</span></> : <> <span className="text-success font-semibold">tudo alocado</span></>}
                 {comVeicMun > 0 && <> · {comVeicMun} com veículo</>}
               </span>
