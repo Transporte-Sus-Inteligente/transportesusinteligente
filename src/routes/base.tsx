@@ -68,6 +68,7 @@ function BaseDados() {
   const [situacao, setSituacao] = useState<SituacaoTransporte>("");
   const [faixaPax, setFaixaPax] = useState<FaixaPassageiros>("");
   const [modoCompacto, setModoCompacto] = useState(true);
+  const [maisFiltros, setMaisFiltros] = useState(false);
   const [editing, setEditing] = useState<Agendamento | null>(null);
   const [transp, setTransp] = useState<Agendamento | null>(null);
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
