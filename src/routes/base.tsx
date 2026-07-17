@@ -144,7 +144,7 @@ function BaseDados() {
     <>
       <PageHeader
         title="Base de Dados"
-        description={`${filtered.length} de ${rows.length} agendamentos`}
+        description={`Organização dos transportes do dia — ${kpis.agendamentos} agendamento${kpis.agendamentos === 1 ? "" : "s"} · ${kpis.passageiros} passageiro${kpis.passageiros === 1 ? "" : "s"}`}
         actions={
           <div className="flex flex-wrap gap-2">
             <Link to="/novo" className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90">
@@ -165,14 +165,35 @@ function BaseDados() {
           </div>
         }
       />
-      <div className="p-8 space-y-5">
-        <div className="rounded-xl border bg-card p-4 grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3">
+      <div className="p-8 space-y-5 pb-28">
+        {/* Resumo do dia */}
+        <div className="rounded-xl border bg-card p-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
+          <span><strong className="text-base">{kpis.agendamentos}</strong> agendamentos</span>
+          <span><strong className="text-base">{kpis.acomp}</strong> acompanhantes</span>
+          <span><strong className="text-base text-primary">{kpis.passageiros}</strong> passageiros</span>
+          <span className={kpis.semV > 0 ? "text-warning font-semibold" : "text-muted-foreground"}>{kpis.semV} sem veículo</span>
+          <span className="text-success">{kpis.comV} com veículo</span>
+          <span className="text-muted-foreground">{kpis.veiculos} veículo(s) utilizado(s)</span>
+          <span className="text-muted-foreground">{kpis.municipios} município(s)</span>
+          <div className="ml-auto inline-flex rounded-md border overflow-hidden">
+            <button
+              onClick={() => setModoCompacto(true)}
+              className={`px-3 h-8 text-xs ${modoCompacto ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
+            >Lista compacta</button>
+            <button
+              onClick={() => setModoCompacto(false)}
+              className={`px-3 h-8 text-xs ${!modoCompacto ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
+            >Lista detalhada</button>
+          </div>
+        </div>
+
+        <div className="rounded-xl border bg-card p-4 grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
           <input type="date" value={data} onChange={(e) => setData(e.target.value)} className="filter" />
-          <input placeholder="Paciente / CPF" value={paciente} onChange={(e) => setPaciente(e.target.value)} className="filter" />
           <input placeholder="Município" value={municipio} onChange={(e) => setMunicipio(e.target.value)} className="filter" />
+          <input type="time" placeholder="Horário" value={horarioFiltro} onChange={(e) => setHorarioFiltro(e.target.value)} className="filter" />
           <input placeholder="Unidade" value={unidade} onChange={(e) => setUnidade(e.target.value)} className="filter" />
           <input placeholder="Procedimento" value={procedimento} onChange={(e) => setProcedimento(e.target.value)} className="filter" />
-          <input type="time" placeholder="Horário" value={horarioFiltro} onChange={(e) => setHorarioFiltro(e.target.value)} className="filter" />
+          <input placeholder="Paciente / CPF" value={paciente} onChange={(e) => setPaciente(e.target.value)} className="filter" />
           <select value={tipoFiltro} onChange={(e) => setTipoFiltro(e.target.value as never)} className="filter">
             <option value="">Todos os tipos</option>
             <option value="intermunicipal">Intermunicipal</option>
@@ -183,36 +204,57 @@ function BaseDados() {
             <option value="">Todos os status</option>
             {STATUS_LIST.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
+          <select value={situacao} onChange={(e) => setSituacao(e.target.value as SituacaoTransporte)} className="filter">
+            <option value="">Situação do transporte</option>
+            <option value="sem_veiculo">Sem veículo</option>
+            <option value="com_veiculo">Com veículo</option>
+            <option value="sem_motorista">Sem motorista</option>
+            <option value="completo">Transporte completo</option>
+            <option value="capacidade_pendente">Capacidade pendente</option>
+            <option value="acomp_pendente">Acompanhante pendente</option>
+          </select>
+          <select value={faixaPax} onChange={(e) => setFaixaPax(e.target.value as FaixaPassageiros)} className="filter">
+            <option value="">Passageiros: todos</option>
+            <option value="1">1 passageiro</option>
+            <option value="2">2 passageiros</option>
+            <option value="3+">3 ou mais</option>
+          </select>
         </div>
 
-        {selecionados.size > 0 && (
-          <div className="sticky top-2 z-20 rounded-xl border bg-primary/10 border-primary/30 backdrop-blur px-4 py-3 flex flex-wrap items-center gap-3 shadow-sm">
+        <GruposLogistica rows={filtered} compacto={modoCompacto} onDefinirTransporte={setTransp} onEditar={setEditing} onCancelar={onCancel} selecionados={selecionados} onToggleSel={toggleSel} setSelecionados={setSelecionados} />
+
+      </div>
+
+      {/* Barra fixa inferior de seleção em lote */}
+      {selecionados.size > 0 && (() => {
+        const sel = filtered.filter((r) => selecionados.has(r.id));
+        const acomp = sel.reduce((s, p) => s + getAcompanhantes(p).length, 0);
+        const pax = sel.reduce((s, p) => s + lugaresDeAgendamento(p), 0);
+        const muns = new Set(sel.map((p) => p.municipio_destino)).size;
+        const horarios = new Set(sel.map((p) => (p.horario_procedimento ?? "").slice(0, 5))).size;
+        const unis = new Set(sel.map((p) => `${p.municipio_destino}|${p.unidade_destino}`)).size;
+        return (
+          <div className="fixed bottom-0 left-0 right-0 z-30 border-t bg-card/95 backdrop-blur shadow-lg px-4 py-3 flex flex-wrap items-center gap-3">
             <Users className="h-4 w-4 text-primary" />
             <span className="text-sm font-semibold">
-              {(() => {
-                const sel = filtered.filter((r) => selecionados.has(r.id));
-                const acomp = sel.reduce((s, p) => s + getAcompanhantes(p).length, 0);
-                const ocup = sel.reduce((s, p) => s + lugaresDeAgendamento(p), 0);
-                const muns = new Set(sel.map((p) => p.municipio_destino)).size;
-                const unis = new Set(sel.map((p) => `${p.municipio_destino}|${p.unidade_destino}`)).size;
-                return `${sel.length} paciente(s) · ${acomp} acomp. · ocupação ${ocup} · ${muns} município(s) · ${unis} unidade(s)`;
-              })()}
+              {sel.length} paciente(s) · {acomp} acomp. · <span className="text-primary">{pax} passageiros</span>
+            </span>
+            <span className="text-xs text-muted-foreground">
+              {muns} município(s) · {horarios} horário(s) · {unis} unidade(s)
             </span>
             <div className="ml-auto flex gap-2">
-              <button onClick={limparSel} className="h-8 px-3 rounded border text-xs">Limpar seleção</button>
+              <button onClick={limparSel} className="h-9 px-3 rounded border text-xs">Limpar seleção</button>
               <button
                 onClick={() => setLoteOpen(true)}
-                className="h-8 px-3 rounded bg-primary text-primary-foreground text-xs font-semibold inline-flex items-center gap-1"
+                className="h-9 px-4 rounded bg-primary text-primary-foreground text-sm font-semibold inline-flex items-center gap-2 hover:opacity-90"
               >
-                <Truck className="h-3.5 w-3.5" /> Atribuir veículo em lote
+                <Truck className="h-4 w-4" /> Definir transporte em lote
               </button>
             </div>
           </div>
-        )}
+        );
+      })()}
 
-        <GruposLogistica rows={filtered} onDefinirTransporte={setTransp} onEditar={setEditing} onCancelar={onCancel} selecionados={selecionados} onToggleSel={toggleSel} setSelecionados={setSelecionados} />
-
-      </div>
 
       {editing && <EditDialog row={editing} onClose={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["agendamentos"] }); }} />}
       {transp && <TransporteDialog row={transp} onClose={() => { setTransp(null); qc.invalidateQueries({ queryKey: ["agendamentos"] }); }} />}
