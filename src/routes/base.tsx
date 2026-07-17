@@ -72,6 +72,7 @@ function BaseDados() {
   const [transp, setTransp] = useState<Agendamento | null>(null);
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
   const [loteOpen, setLoteOpen] = useState(false);
+  const [avisoPrune, setAvisoPrune] = useState<number>(0);
 
   function toggleSel(id: string) {
     setSelecionados((s) => {
@@ -129,6 +130,21 @@ function BaseDados() {
     const veiculos = new Set(ativos.filter((r) => r.veiculo_placa).map((r) => r.veiculo_placa)).size;
     const municipios = new Set(ativos.map((r) => r.municipio_destino)).size;
     return { agendamentos: ativos.length, pacientes: ativos.length, acomp, passageiros, comV, semV, veiculos, municipios };
+  }, [filtered]);
+
+  // Prune: remove da seleção pacientes que saíram do resultado dos filtros
+  useEffect(() => {
+    setSelecionados((s) => {
+      if (s.size === 0) return s;
+      const visiveis = new Set(filtered.map((r) => r.id));
+      const n = new Set<string>();
+      for (const id of s) if (visiveis.has(id)) n.add(id);
+      if (n.size !== s.size) {
+        setAvisoPrune(s.size - n.size);
+        window.setTimeout(() => setAvisoPrune(0), 4000);
+      }
+      return n;
+    });
   }, [filtered]);
 
   async function onCancel(r: Agendamento) {
@@ -233,6 +249,7 @@ function BaseDados() {
         const muns = new Set(sel.map((p) => p.municipio_destino)).size;
         const horarios = new Set(sel.map((p) => (p.horario_procedimento ?? "").slice(0, 5))).size;
         const unis = new Set(sel.map((p) => `${p.municipio_destino}|${p.unidade_destino}`)).size;
+        const jaCom = sel.filter((p) => p.veiculo_id || p.veiculo_placa).length;
         return (
           <div className="fixed bottom-0 left-0 right-0 z-30 border-t bg-card/95 backdrop-blur shadow-lg px-4 py-3 flex flex-wrap items-center gap-3">
             <Users className="h-4 w-4 text-primary" />
@@ -242,6 +259,16 @@ function BaseDados() {
             <span className="text-xs text-muted-foreground">
               {muns} município(s) · {horarios} horário(s) · {unis} unidade(s)
             </span>
+            {jaCom > 0 && (
+              <span className="text-xs inline-flex items-center gap-1 px-2 py-0.5 rounded bg-warning/15 text-warning font-semibold">
+                <AlertTriangle className="h-3 w-3" /> {jaCom} já com veículo — será solicitada confirmação
+              </span>
+            )}
+            {avisoPrune > 0 && (
+              <span className="text-xs text-muted-foreground italic">
+                ({avisoPrune} removido(s) da seleção pelo filtro)
+              </span>
+            )}
             <div className="ml-auto flex gap-2">
               <button onClick={limparSel} className="h-9 px-3 rounded border text-xs">Limpar seleção</button>
               <button
@@ -352,6 +379,21 @@ function GruposLogistica({ rows, compacto, onDefinirTransporte, onEditar, onCanc
     });
   }
 
+  function TriCheckbox({ ids, className }: { ids: string[]; className?: string }) {
+    const total = ids.length;
+    const marc = ids.filter((id) => selecionados.has(id)).length;
+    const state: "none" | "some" | "all" = total === 0 ? "none" : marc === 0 ? "none" : marc === total ? "all" : "some";
+    return (
+      <input
+        type="checkbox"
+        className={className}
+        checked={state === "all"}
+        ref={(el) => { if (el) el.indeterminate = state === "some"; }}
+        onChange={() => marcarLote(ids, state !== "all")}
+      />
+    );
+  }
+
   return (
     <div className="space-y-4">
       <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground px-1">
@@ -359,24 +401,20 @@ function GruposLogistica({ rows, compacto, onDefinirTransporte, onEditar, onCanc
       </div>
       {grupos.map((mun) => {
         const idsMun = mun.horarios.flatMap((h) => h.unidades.flatMap((u) => u.pacientes.filter((p) => p.status !== "Cancelado").map((p) => p.id)));
-        const munMarcado = idsMun.length > 0 && idsMun.every((id) => selecionados.has(id));
         const pacsMun = mun.horarios.flatMap((h) => h.unidades.flatMap((u) => u.pacientes));
         const paxMun = pacsMun.reduce((s, p) => s + lugaresDeAgendamento(p), 0);
+        const acompMun = pacsMun.reduce((s, p) => s + getAcompanhantes(p).length, 0);
         const comVeicMun = pacsMun.filter((p) => p.veiculo_id || p.veiculo_placa).length;
         const semVeicMun = pacsMun.length - comVeicMun;
         return (
           <div key={mun.municipio} className="rounded-xl border bg-card shadow-sm overflow-hidden">
             <div className="px-4 py-3 border-b bg-card flex flex-wrap items-center gap-3">
               <label className="inline-flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={munMarcado}
-                  onChange={(e) => marcarLote(idsMun, e.target.checked)}
-                />
+                <TriCheckbox ids={idsMun} />
                 <span className="font-bold text-base">📍 {mun.municipio}</span>
               </label>
               <span className="text-xs text-muted-foreground">
-                {mun.total} paciente{mun.total === 1 ? "" : "s"} · <span className="text-primary font-semibold">{paxMun} passageiro{paxMun === 1 ? "" : "s"}</span> ·
+                {mun.total} paciente{mun.total === 1 ? "" : "s"} · {acompMun} acomp. · <span className="text-primary font-semibold">{paxMun} passageiro{paxMun === 1 ? "" : "s"}</span> ·
                 {semVeicMun > 0 ? <> <span className="text-warning font-semibold">{semVeicMun} sem veículo</span></> : <> <span className="text-success font-semibold">tudo alocado</span></>}
                 {comVeicMun > 0 && <> · {comVeicMun} com veículo</>}
               </span>
@@ -384,44 +422,36 @@ function GruposLogistica({ rows, compacto, onDefinirTransporte, onEditar, onCanc
             <div className="divide-y">
               {mun.horarios.map((h) => {
                 const idsHor = h.unidades.flatMap((u) => u.pacientes.filter((p) => p.status !== "Cancelado").map((p) => p.id));
-                const horMarcado = idsHor.length > 0 && idsHor.every((id) => selecionados.has(id));
                 const pacsHor = h.unidades.flatMap((u) => u.pacientes);
                 const paxHor = pacsHor.reduce((s, p) => s + lugaresDeAgendamento(p), 0);
+                const acompHor = pacsHor.reduce((s, p) => s + getAcompanhantes(p).length, 0);
                 return (
                   <div key={h.horario}>
                     <div className="px-4 py-2 bg-muted/50 flex flex-wrap items-center gap-3">
                       <label className="inline-flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={horMarcado}
-                          onChange={(e) => marcarLote(idsHor, e.target.checked)}
-                        />
+                        <TriCheckbox ids={idsHor} />
                         <span className="font-mono font-semibold text-primary">🕒 {h.horario}</span>
                       </label>
                       <span className="text-xs text-muted-foreground">
-                        {h.total} paciente{h.total === 1 ? "" : "s"} · <span className="text-primary font-semibold">{paxHor} passageiro{paxHor === 1 ? "" : "s"}</span> · {h.unidades.length} unidade{h.unidades.length === 1 ? "" : "s"}
+                        {h.total} paciente{h.total === 1 ? "" : "s"} · {acompHor} acomp. · <span className="text-primary font-semibold">{paxHor} passageiro{paxHor === 1 ? "" : "s"}</span> · {h.unidades.length} unidade{h.unidades.length === 1 ? "" : "s"}
                       </span>
                     </div>
                     <div className="divide-y">
                       {h.unidades.map((u) => {
                         const idsUni = u.pacientes.filter((p) => p.status !== "Cancelado").map((p) => p.id);
-                        const uniMarcado = idsUni.length > 0 && idsUni.every((id) => selecionados.has(id));
                         const comV = u.pacientes.filter((p) => p.veiculo_id || p.veiculo_placa).length;
                         const sem = u.pacientes.length - comV;
                         const pax = u.pacientes.reduce((s, p) => s + lugaresDeAgendamento(p), 0);
+                        const acompUni = u.pacientes.reduce((s, p) => s + getAcompanhantes(p).length, 0);
                         return (
                           <div key={u.unidade}>
                             <div className="px-4 py-2 bg-primary/10 border-y border-primary/20 flex flex-wrap items-center gap-3">
                               <label className="inline-flex items-center gap-2 cursor-pointer">
-                                <input
-                                  type="checkbox"
-                                  checked={uniMarcado}
-                                  onChange={(e) => marcarLote(idsUni, e.target.checked)}
-                                />
+                                <TriCheckbox ids={idsUni} />
                                 <span className="font-semibold text-sm">🏥 {u.unidade}</span>
                               </label>
                               <span className="text-xs text-muted-foreground">
-                                {u.pacientes.length} paciente{u.pacientes.length === 1 ? "" : "s"} · <span className="text-primary font-semibold">{pax} passageiro{pax === 1 ? "" : "s"}</span>
+                                {u.pacientes.length} paciente{u.pacientes.length === 1 ? "" : "s"} · {acompUni} acomp. · <span className="text-primary font-semibold">{pax} passageiro{pax === 1 ? "" : "s"}</span>
                                 {" · "}
                                 {sem > 0 ? <span className="text-warning font-semibold">{sem} sem veículo</span> : <span className="text-success font-semibold">ok</span>}
                               </span>
