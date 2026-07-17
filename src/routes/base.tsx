@@ -574,6 +574,14 @@ function GruposLogistica({ rows, compacto, onDefinirTransporte, onEditar, onCanc
                               {acompCount > 0 && sit.pendentes > 0 && (
                                 <div className="text-[9px] text-warning font-semibold mt-0.5">acomp. pendente</div>
                               )}
+                              {(p as { carro_passeio_obrigatorio?: boolean }).carro_passeio_obrigatorio && (
+                                <div
+                                  className="inline-flex items-center gap-1 text-[9px] font-semibold mt-0.5 px-1.5 py-0.5 rounded bg-warning/15 text-warning border border-warning/30"
+                                  title="Este agendamento exige carro de passeio"
+                                >
+                                  <Car className="h-2.5 w-2.5" /> Carro de passeio
+                                </div>
+                              )}
                             </td>
                             <td className="px-2 py-2 align-middle">
                               {semVeic ? (
@@ -636,6 +644,12 @@ function GruposLogistica({ rows, compacto, onDefinirTransporte, onEditar, onCanc
                                   <div><span className="text-muted-foreground">Procedimento:</span> {p.procedimento}</div>
                                   <div className="col-span-2">
                                     <span className="text-muted-foreground">Acompanhantes:</span> {sit.label}
+                                  </div>
+                                  <div className="col-span-2">
+                                    <span className="text-muted-foreground">Restrição de veículo:</span>{" "}
+                                    {(p as { carro_passeio_obrigatorio?: boolean }).carro_passeio_obrigatorio
+                                      ? <span className="text-warning font-semibold">Carro de passeio obrigatório</span>
+                                      : "Sem restrição"}
                                   </div>
                                   {p.observacoes && (
                                     <div className="col-span-full">
