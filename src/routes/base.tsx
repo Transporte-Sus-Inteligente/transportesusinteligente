@@ -1064,15 +1064,40 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
           </div>
         )}
 
+        {exigeCarroPasseio && (
+          <div className="rounded-lg border border-warning/50 bg-warning/10 p-3 text-xs flex items-start gap-2">
+            <Car className="h-4 w-4 text-warning mt-0.5 shrink-0" />
+            <span><strong>Este agendamento exige carro de passeio.</strong> Veículos de transporte coletivo, van ou ambulância não podem ser confirmados.</span>
+          </div>
+        )}
+
         <Lbl label="Veículo cadastrado">
           <select className="i" value={veiculoId} onChange={(e) => setVeiculoId(e.target.value)}>
             <option value="">— Sem veículo —</option>
-            {veiculos.filter((v) => v.ativo || v.id === veiculoId).map((v) => (
-              <option key={v.id} value={v.id}>{v.nome} · {v.placa} · {v.capacidade} lugares {v.ativo ? "" : "(inativo)"}</option>
-            ))}
+            {(() => {
+              const ativos = veiculos.filter((v) => v.ativo || v.id === veiculoId);
+              const ordenados = exigeCarroPasseio
+                ? [...ativos].sort((a, b) => {
+                    const ca = isCarroPasseio((a as { tipo?: string }).tipo) ? 0 : 1;
+                    const cb = isCarroPasseio((b as { tipo?: string }).tipo) ? 0 : 1;
+                    return ca - cb;
+                  })
+                : ativos;
+              return ordenados.map((v) => {
+                const compat = !exigeCarroPasseio || isCarroPasseio((v as { tipo?: string }).tipo);
+                return (
+                  <option key={v.id} value={v.id}>
+                    {compat ? "" : "⚠ "}{v.nome} · {v.placa} · {v.capacidade} lugares{v.ativo ? "" : " (inativo)"}{exigeCarroPasseio && !compat ? " — incompatível" : ""}
+                  </option>
+                );
+              });
+            })()}
           </select>
           {veiculos.length === 0 && (
             <p className="text-[11px] text-warning mt-1">Nenhum veículo cadastrado. Cadastre em <strong>Veículos</strong>.</p>
+          )}
+          {veiculoIncompativel && (
+            <p className="text-[11px] text-destructive mt-1 font-semibold">Este veículo não é carro de passeio. Escolha um compatível.</p>
           )}
           {veiculo && (
             <p className="text-[11px] text-muted-foreground mt-1">
