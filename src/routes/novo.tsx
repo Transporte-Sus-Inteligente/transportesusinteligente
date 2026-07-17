@@ -389,6 +389,20 @@ function NovoAgendamento() {
                     />
                   </div>
                   <input className="inp md:col-span-3" placeholder="Observações desta data (opcional)" value={l.observacoes} onChange={(e) => updateLinha(l.id, { observacoes: e.target.value })} />
+                  <label className="md:col-span-3 inline-flex items-start gap-2 text-xs rounded-md border bg-warning/5 border-warning/30 px-3 py-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={l.carro_passeio_obrigatorio}
+                      onChange={(e) => updateLinha(l.id, { carro_passeio_obrigatorio: e.target.checked })}
+                      className="mt-0.5"
+                    />
+                    <span>
+                      <strong>Exige carro de passeio</strong>
+                      <span className="block text-muted-foreground text-[11px]">
+                        Marque quando o paciente não puder ser transportado em van, ambulância ou veículo coletivo.
+                      </span>
+                    </span>
+                  </label>
                 </div>
                 <ProximidadeAlerta
                   data={l.data_viagem}
