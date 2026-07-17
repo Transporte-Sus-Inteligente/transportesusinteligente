@@ -311,7 +311,12 @@ function agruparPorMunicipioHorarioUnidade(rows: Agendamento[]): GrupoMunicipio[
     horarios.sort((a, b) => a.horario.localeCompare(b.horario));
     munArr.push({ municipio, horarios, total: horarios.reduce((s, h) => s + h.total, 0) });
   }
-  munArr.sort((a, b) => a.municipio.localeCompare(b.municipio, "pt-BR"));
+  munArr.sort((a, b) => {
+    const pa = prioridadeMunicipio(a.municipio);
+    const pb = prioridadeMunicipio(b.municipio);
+    if (pa !== pb) return pa - pb;
+    return a.municipio.localeCompare(b.municipio, "pt-BR");
+  });
   return munArr;
 }
 
