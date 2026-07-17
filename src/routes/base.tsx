@@ -67,6 +67,7 @@ function BaseDados() {
   const [status, setStatus] = useState<StatusAgendamento | "">("");
   const [situacao, setSituacao] = useState<SituacaoTransporte>("");
   const [faixaPax, setFaixaPax] = useState<FaixaPassageiros>("");
+  const [restricao, setRestricao] = useState<"" | "sem_restricao" | "carro_passeio">("");
   const [modoCompacto, setModoCompacto] = useState(true);
   const [maisFiltros, setMaisFiltros] = useState(false);
   const [editing, setEditing] = useState<Agendamento | null>(null);
@@ -107,6 +108,9 @@ function BaseDados() {
       if (faixaPax === "1" && pax !== 1) return false;
       if (faixaPax === "2" && pax !== 2) return false;
       if (faixaPax === "3+" && pax < 3) return false;
+      const carroObr = !!(r as { carro_passeio_obrigatorio?: boolean }).carro_passeio_obrigatorio;
+      if (restricao === "carro_passeio" && !carroObr) return false;
+      if (restricao === "sem_restricao" && carroObr) return false;
       return true;
     });
     return [...arr].sort((a, b) => {
@@ -120,7 +124,7 @@ function BaseDados() {
         (a.nome_paciente ?? "").localeCompare(b.nome_paciente ?? "", "pt-BR")
       );
     });
-  }, [rows, data, paciente, municipio, unidade, procedimento, horarioFiltro, tipoFiltro, status, situacao, faixaPax]);
+  }, [rows, data, paciente, municipio, unidade, procedimento, horarioFiltro, tipoFiltro, status, situacao, faixaPax, restricao]);
 
   const kpis = useMemo(() => {
     const ativos = filtered.filter((r) => r.status !== "Cancelado");
