@@ -42,6 +42,16 @@ export const Route = createFileRoute("/base")({
   component: BaseDados,
 });
 
+const MUNICIPIOS_PRIORITARIOS = ["VOLTA REDONDA", "BARRA MANSA", "RIO DE JANEIRO"];
+function prioridadeMunicipio(nome: string): number {
+  const n = textoBusca(nome).toUpperCase();
+  const idx = MUNICIPIOS_PRIORITARIOS.findIndex((m) => textoBusca(m).toUpperCase() === n);
+  return idx === -1 ? 999 : idx;
+}
+
+type SituacaoTransporte = "" | "sem_veiculo" | "com_veiculo" | "sem_motorista" | "completo" | "capacidade_pendente" | "acomp_pendente";
+type FaixaPassageiros = "" | "1" | "2" | "3+";
+
 function BaseDados() {
   const qc = useQueryClient();
   const { data: rows = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
@@ -55,6 +65,9 @@ function BaseDados() {
   const [horarioFiltro, setHorarioFiltro] = useState("");
   const [tipoFiltro, setTipoFiltro] = useState<"" | "intermunicipal" | "municipal" | "hemodialise">("");
   const [status, setStatus] = useState<StatusAgendamento | "">("");
+  const [situacao, setSituacao] = useState<SituacaoTransporte>("");
+  const [faixaPax, setFaixaPax] = useState<FaixaPassageiros>("");
+  const [modoCompacto, setModoCompacto] = useState(true);
   const [editing, setEditing] = useState<Agendamento | null>(null);
   const [transp, setTransp] = useState<Agendamento | null>(null);
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
@@ -70,23 +83,53 @@ function BaseDados() {
   function limparSel() { setSelecionados(new Set()); }
 
   const filtered = useMemo(() => {
-    const arr = rows.filter((r) =>
-      (!data || r.data_viagem === data) &&
-      (!paciente || r.nome_paciente.toLowerCase().includes(paciente.toLowerCase()) || r.cpf.includes(paciente)) &&
-      (!municipio || r.municipio_destino.toLowerCase().includes(municipio.toLowerCase())) &&
-      (!unidade || r.unidade_destino.toLowerCase().includes(unidade.toLowerCase())) &&
-      (!procedimento || r.procedimento.toLowerCase().includes(procedimento.toLowerCase())) &&
-      (!horarioFiltro || r.horario_procedimento.slice(0, 5) === horarioFiltro) &&
-      (!tipoFiltro || (r as { tipo_transporte?: string }).tipo_transporte === tipoFiltro) &&
-      (!status || r.status === status)
-    );
-    return [...arr].sort((a, b) =>
-      (a.municipio_destino ?? "").localeCompare(b.municipio_destino ?? "", "pt-BR") ||
-      (a.horario_procedimento ?? "").localeCompare(b.horario_procedimento ?? "") ||
-      (a.unidade_destino ?? "").localeCompare(b.unidade_destino ?? "", "pt-BR") ||
-      (a.nome_paciente ?? "").localeCompare(b.nome_paciente ?? "", "pt-BR")
-    );
-  }, [rows, data, paciente, municipio, unidade, procedimento, horarioFiltro, tipoFiltro, status]);
+    const arr = rows.filter((r) => {
+      if (data && r.data_viagem !== data) return false;
+      if (paciente && !(r.nome_paciente.toLowerCase().includes(paciente.toLowerCase()) || r.cpf.includes(paciente))) return false;
+      if (municipio && !r.municipio_destino.toLowerCase().includes(municipio.toLowerCase())) return false;
+      if (unidade && !r.unidade_destino.toLowerCase().includes(unidade.toLowerCase())) return false;
+      if (procedimento && !r.procedimento.toLowerCase().includes(procedimento.toLowerCase())) return false;
+      if (horarioFiltro && r.horario_procedimento.slice(0, 5) !== horarioFiltro) return false;
+      if (tipoFiltro && (r as { tipo_transporte?: string }).tipo_transporte !== tipoFiltro) return false;
+      if (status && r.status !== status) return false;
+      const comV = !!(r.veiculo_id || r.veiculo_placa);
+      const comM = !!(r.motorista_id || r.motorista_nome);
+      const pax = lugaresDeAgendamento(r);
+      const sit = getStatusIdentificacaoAcompanhantes(r);
+      if (situacao === "sem_veiculo" && comV) return false;
+      if (situacao === "com_veiculo" && !comV) return false;
+      if (situacao === "sem_motorista" && comM) return false;
+      if (situacao === "completo" && !(comV && comM)) return false;
+      if (situacao === "capacidade_pendente" && comV) return false;
+      if (situacao === "acomp_pendente" && sit.pendentes === 0) return false;
+      if (faixaPax === "1" && pax !== 1) return false;
+      if (faixaPax === "2" && pax !== 2) return false;
+      if (faixaPax === "3+" && pax < 3) return false;
+      return true;
+    });
+    return [...arr].sort((a, b) => {
+      const pa = prioridadeMunicipio(a.municipio_destino ?? "");
+      const pb = prioridadeMunicipio(b.municipio_destino ?? "");
+      if (pa !== pb) return pa - pb;
+      return (
+        (a.municipio_destino ?? "").localeCompare(b.municipio_destino ?? "", "pt-BR") ||
+        (a.horario_procedimento ?? "").localeCompare(b.horario_procedimento ?? "") ||
+        (a.unidade_destino ?? "").localeCompare(b.unidade_destino ?? "", "pt-BR") ||
+        (a.nome_paciente ?? "").localeCompare(b.nome_paciente ?? "", "pt-BR")
+      );
+    });
+  }, [rows, data, paciente, municipio, unidade, procedimento, horarioFiltro, tipoFiltro, status, situacao, faixaPax]);
+
+  const kpis = useMemo(() => {
+    const ativos = filtered.filter((r) => r.status !== "Cancelado");
+    const passageiros = ativos.reduce((s, r) => s + lugaresDeAgendamento(r), 0);
+    const acomp = ativos.reduce((s, r) => s + getAcompanhantes(r).length, 0);
+    const comV = ativos.filter((r) => r.veiculo_id || r.veiculo_placa).length;
+    const semV = ativos.length - comV;
+    const veiculos = new Set(ativos.filter((r) => r.veiculo_placa).map((r) => r.veiculo_placa)).size;
+    const municipios = new Set(ativos.map((r) => r.municipio_destino)).size;
+    return { agendamentos: ativos.length, pacientes: ativos.length, acomp, passageiros, comV, semV, veiculos, municipios };
+  }, [filtered]);
 
   async function onCancel(r: Agendamento) {
     if (!confirm(`Cancelar agendamento de ${r.nome_paciente}?`)) return;
