@@ -385,7 +385,15 @@ function PacienteFormModal({ value, onClose, onSave, saving }: { value: Paciente
           <button onClick={onClose}><X className="h-4 w-4" /></button>
         </div>
         <form
-          onSubmit={(e) => { e.preventDefault(); onSave(v); }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            const cepDigits = normalizarCEP(v.cep);
+            if (cepDigits.length > 0 && cepDigits.length !== 8) {
+              toast.error("Informe um CEP válido com 8 dígitos.");
+              return;
+            }
+            onSave({ ...v, cep: cepDigits || null });
+          }}
           className="p-6 grid grid-cols-1 md:grid-cols-2 gap-3"
         >
           <Lbl label="Nome *" full><input required className="inp" value={v.nome ?? ""} onChange={(e) => up("nome", e.target.value)} /></Lbl>
