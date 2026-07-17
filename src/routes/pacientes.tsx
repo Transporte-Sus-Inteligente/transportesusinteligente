@@ -170,6 +170,9 @@ function PacientesPage() {
             <button onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-success text-success-foreground text-sm font-semibold hover:opacity-90">
               <Upload className="h-4 w-4" /> Importar Planilha
             </button>
+            <button onClick={() => setImportSusOpen(true)} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border-2 border-primary text-primary text-sm font-semibold hover:bg-primary/10">
+              <Users className="h-4 w-4" /> Importar SUS × CPF
+            </button>
             <button onClick={baixarModeloPlanilhaPacientes} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border text-sm font-semibold hover:bg-muted">
               <FileSpreadsheet className="h-4 w-4" /> Modelo
             </button>
