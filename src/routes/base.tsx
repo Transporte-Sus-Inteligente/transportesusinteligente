@@ -72,6 +72,7 @@ function BaseDados() {
   const [transp, setTransp] = useState<Agendamento | null>(null);
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
   const [loteOpen, setLoteOpen] = useState(false);
+  const [avisoPrune, setAvisoPrune] = useState<number>(0);
 
   function toggleSel(id: string) {
     setSelecionados((s) => {
