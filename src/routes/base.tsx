@@ -512,9 +512,9 @@ function GruposLogistica({ rows, compacto, onDefinirTransporte, onEditar, onCanc
                         .map((x) => x.id);
 
                       return (
-                        <>
+                        <React.Fragment key={p.id}>
                           <tr
-                            key={p.id}
+
                             className={`border-t hover:bg-muted/40 cursor-pointer ${primeiroDoHorario ? "border-t-2 border-t-muted" : ""} ${cancelado ? "opacity-60" : ""}`}
                             onClick={() => toggleExpand(p.id)}
                           >
