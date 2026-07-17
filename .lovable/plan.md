@@ -1,120 +1,58 @@
-# Plano: Base de Pacientes e Agendamento Automatizado
+## Contexto
 
-Implementação incremental, sem apagar dados nem funcionalidades existentes.
+O pedido veio no template de "erro", mas é uma refatoração ampla da tela `/base`. Não há erro de código a corrigir — trata-se de reformular a apresentação, seleção e atribuição em lote. Antes de mexer em ~970 linhas de `src/routes/base.tsx`, preciso confirmar o plano.
 
-## 1. Banco de dados (migration)
+## Auditoria rápida do que já existe
 
-Nova tabela `pacientes` (base única de pacientes):
+- `src/routes/base.tsx` (972 linhas): já agrupa por Município → Horário → Unidade, tem filtros, seleção múltipla e integração com `LoteTransporteDialog`.
+- `src/components/LoteTransporteDialog.tsx` (287 linhas): modal de atribuição em lote com validação de capacidade e conflito.
+- `src/lib/agendamentos.ts`: `getAcompanhantes`, `getQuantidadeAcompanhantes`, `getStatusIdentificacaoAcompanhantes` — fonte única de verdade.
+- `src/lib/veiculos.ts`: `lugaresDeAgendamento` (= 1 + acompanhantes), `calcularOcupacao`, `detectarConflitoHorario`.
 
-```text
-pacientes
-  id, nome, cpf (unique), cns (unique nullable),
-  data_nascimento, telefone,
-  cep, logradouro, numero, complemento, bairro, cidade, estado,
-  comorbidades, observacoes,
-  created_at, updated_at, criado_por_user_id
-```
+Tudo o que o spec pede já tem primitivas. O trabalho é UI + refino.
 
-- Índices: `cpf`, `cns`, `nome` (trgm opcional p/ busca).
-- RLS: SELECT/INSERT/UPDATE para admin, logistica, marcacao aprovados.
-- GRANT para `authenticated` e `service_role`.
-- Coluna opcional `paciente_id uuid` em `agendamentos` (FK lógica, nullable, para preservar registros antigos).
+## Plano de execução (uma única entrega)
 
-## 2. Camada de dados (`src/lib/pacientes.ts`)
+### Etapa 1 — Refactor visual de `src/routes/base.tsx`
 
-- `listarPacientes(filtro)` — busca por nome / CPF / CNS (ilike).
-- `buscarPaciente(termo)` — top 10 resultados.
-- `obterPaciente(id)`.
-- `upsertPaciente(input)` — usa CPF como chave, atualiza se existir.
-- `importarPlanilha(file)` — lê XLSX, valida CPF/CNS, retorna `{ criados, atualizados, ignorados, erros: [{linha, motivo}] }`.
-- `historicoPaciente(pacienteId)` — lista agendamentos vinculados (por `paciente_id` ou por CPF para legados).
+1. Substituir cards grandes por lista compacta hierárquica: Município → Horário → Unidade → linha do paciente (uma linha por paciente).
+2. Cabeçalhos de grupo com checkbox tri-state (unchecked / indeterminate / checked) e resumo: pacientes · passageiros · sem veículo · com veículo.
+3. Ordenação estável: Volta Redonda → Barra Mansa → Rio de Janeiro → demais (alfabético); dentro de município: horário → unidade → nome.
+4. Reaproveitar `lugaresDeAgendamento` e `getStatusIdentificacaoAcompanhantes` — sem criar nova lógica de contagem.
+5. Linha do paciente exibe: nome (idade) · "N passageiros" · situação dos acompanhantes · veículo · motorista · status · ações (ícones).
 
-Validação CPF reaproveitável em `src/lib/validacoes.ts`.
+### Etapa 2 — Resumo do dia e toggle de modo
 
-## 3. Tela "Base de Pacientes" (`src/routes/pacientes.tsx`)
+1. Barra superior com KPIs: agendamentos · pacientes · acompanhantes · passageiros · sem veículo · com veículo · veículos · municípios.
+2. Toggle `Lista compacta` / `Lista detalhada` (default compacta) via `useState` local.
+3. Corrigir título/subtítulo e a string ambígua "2 de agendamentos".
 
-- Listagem com busca, paginação simples.
-- Botão "Novo Paciente" (modal com formulário).
-- Botão "Importar Planilha" (upload .xlsx, exibe relatório).
-- Botão "Modelo de Planilha" (download .xlsx com cabeçalhos).
-- Ação por linha:
-  - "Ver histórico" (drawer com agendamentos passados/futuros).
-  - "Agendar" (vai para `/novo?paciente=<id>`).
-  - "Agendar novamente" (clona último agendamento, abre `/novo` pré-preenchido).
-- Visível para: admin, logistica, marcacao.
-- Adicionar item no `NAV` em `AppShell.tsx`.
+### Etapa 3 — Filtros adicionais
 
-## 4. Agendamento Rápido (`src/routes/novo.tsx`)
+1. `Situação do transporte`: Todos / Sem veículo / Com veículo / Sem motorista / Completo / Capacidade pendente / Acompanhante pendente.
+2. `Quantidade de passageiros`: Todos / 1 / 2 / 3+.
+3. Reordenar filtros existentes.
 
-Primeiro campo: **Buscar paciente** (combobox com debounce 250ms, mostra nome · CPF · CNS).
+### Etapa 4 — Barra fixa e ação em lote
 
-- Ao selecionar: preenche e bloqueia campos do paciente (nome, CPF, CNS, telefone, endereço, comorbidades).
-- Botão "Editar dados do paciente" → desbloqueia + salva atualização no upsert.
-- Botão "Cadastrar novo paciente" → modal inline; ao salvar, fica selecionado.
-- Alerta visual quando já existe agendamento ativo para o mesmo paciente na mesma data.
+1. Barra fixa inferior aparece com ≥1 selecionado: contagens + botão `Definir transporte em lote`.
+2. Reusar `LoteTransporteDialog` — se necessário, apenas incrementar copy (passageiros vs agendamentos). Sem alterar lógica de conflito/capacidade.
+3. Ação opcional `Selecionar compatíveis` no cabeçalho de horário (mesmo município + horário próximo + sem veículo, limitado à capacidade padrão VAN=16).
 
-### Múltiplas datas no mesmo agendamento
+### Etapa 5 — Verificação
 
-Bloco "Datas e horários" repetível:
+1. `tsgo` para typecheck.
+2. Checar no preview a nova apresentação com dados atuais (banco vazio → verificar estados vazios; mockar se necessário só na inspeção).
 
-```text
-[ Data ] [ Horário ] [ Procedimento ] [ Local ] [ Cidade ] [ Acompanhantes ] [ Obs ] [ x ]
-[ + Adicionar nova data/horário ]
-```
+## Restrições respeitadas
 
-- No submit: cria N linhas em `agendamentos`, todas com mesmo `paciente_id` e dados do paciente copiados (compatibilidade com colunas atuais).
-- Marcação continua sem definir veículo/motorista/horário de saída.
+- Não altera: DB, migrations, RLS, pacientes, veículos, motoristas, unidades, hemodiálise, PDFs, relatórios, importações, `atualizarAgendamento`, cálculo de ocupação.
+- Alterações confinadas a `src/routes/base.tsx` e, se necessário, ajustes cosméticos em `src/components/LoteTransporteDialog.tsx` (copy).
 
-## 5. Status estendido
+## Perguntas antes de codar
 
-Adicionar valores ao enum `agendamento_status`:
-`Solicitado`, `Aguardando logistica`, `Veiculo definido`, `Confirmado` (manter `Agendado`, `Realizado`, `Faltou`, `Cancelado` por compatibilidade).
+1. Ordem prioritária dos municípios ("Volta Redonda → Barra Mansa → Rio de Janeiro → demais alfabético") — confirma esta lista fixa ou prefere alfabético puro?
+2. `Selecionar compatíveis` — implementar já nesta rodada ou deixar para etapa seguinte (é o item mais heurístico)?
+3. Posso considerar `LoteTransporteDialog` atual como suficiente (só ajustar copy "passageiros") ou você quer que eu adicione os campos "horário de saída / retorno / observação logística" nesta mesma rodada?
 
-- Marcação cria com status `Aguardando logistica`.
-- Logística passa para `Veiculo definido` ao atribuir veículo, `Confirmado` ao finalizar.
-
-## 6. Painel "Agendamentos pendentes de logística"
-
-Em `/base` (ou novo widget no Dashboard): filtro padrão `status = Aguardando logistica` para o perfil Logística.
-
-## 7. Filtros rápidos em `/base` e `/agenda`
-
-Adicionar filtros: data, cidade, procedimento, local, paciente, status, comorbidades (sim/não), com acompanhante (sim/não).
-
-## 8. Indicadores e UX
-
-- Badge "⚠ Comorbidade" destacado nas listas.
-- Toast de alerta no `novo.tsx` quando paciente já tem viagem no mesmo dia.
-- Validação anti-duplicidade na importação e no cadastro manual.
-
-## 9. Permissões (sem mudar o que já existe)
-
-| Ação | Admin | Logística | Marcação |
-|---|---|---|---|
-| Ver/CRUD Base de Pacientes | ✓ | ✓ | ✓ |
-| Importar planilha | ✓ | ✓ | ✓ |
-| Criar agendamento | ✓ | ✓ | ✓ |
-| Editar veículo/motorista | ✓ | ✓ | — |
-| Ver/editar nome+CPF acompanhantes | ✓ | ✓ | — (só quantidade) |
-| Gerenciar usuários | ✓ | — | — |
-
-## 10. Itens **fora deste escopo** (podem vir em segunda rodada se desejar)
-
-- Agendamento em lote multi-paciente.
-- Modelos de destino frequente com auto-preenchimento.
-- Painel de produtividade com gráficos.
-- Relatório diário automático por e-mail.
-
-Posso já incluir esses depois, mas a primeira entrega foca em: Base de Pacientes + Importação + Busca + Múltiplas datas + Status + Permissões, que cobre o núcleo do pedido.
-
-## Ordem de execução
-
-1. Migration (tabela `pacientes`, coluna `paciente_id`, status novos, grants, RLS).
-2. `src/lib/pacientes.ts` + validação CPF.
-3. Tela `/pacientes` (lista, modal, importação, modelo, histórico).
-4. Item no menu (`AppShell`).
-5. Reescrita do `/novo` com busca + múltiplas datas.
-6. Ajuste de status default + painel "pendentes de logística" em `/base`.
-7. Filtros e badge de comorbidade.
-
-Confirma para eu seguir?
+Sem essas confirmações eu adotaria: (1) ordem fixa como no spec, (2) implementar `Selecionar compatíveis`, (3) apenas ajustar copy do modal atual.
