@@ -221,13 +221,13 @@ function BaseDados() {
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
               Mais filtros{(() => {
-                const n = [horarioFiltro, procedimento, tipoFiltro, status, situacao, faixaPax].filter(Boolean).length;
+                const n = [horarioFiltro, procedimento, tipoFiltro, status, situacao, faixaPax, restricao].filter(Boolean).length;
                 return n > 0 ? ` (${n})` : "";
               })()}
               {maisFiltros ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
             </button>
             <button
-              onClick={() => { setData(""); setMunicipio(""); setUnidade(""); setPaciente(""); setHorarioFiltro(""); setProcedimento(""); setTipoFiltro(""); setStatus(""); setSituacao(""); setFaixaPax(""); }}
+              onClick={() => { setData(""); setMunicipio(""); setUnidade(""); setPaciente(""); setHorarioFiltro(""); setProcedimento(""); setTipoFiltro(""); setStatus(""); setSituacao(""); setFaixaPax(""); setRestricao(""); }}
               className="h-9 px-3 rounded-md border text-xs hover:bg-muted"
             >Limpar filtros</button>
           </div>
@@ -259,6 +259,11 @@ function BaseDados() {
                 <option value="1">1 passageiro</option>
                 <option value="2">2 passageiros</option>
                 <option value="3+">3 ou mais</option>
+              </select>
+              <select value={restricao} onChange={(e) => setRestricao(e.target.value as "" | "sem_restricao" | "carro_passeio")} className="filter">
+                <option value="">Restrição de veículo: todos</option>
+                <option value="sem_restricao">Sem restrição</option>
+                <option value="carro_passeio">Carro de passeio obrigatório</option>
               </select>
             </div>
           )}
