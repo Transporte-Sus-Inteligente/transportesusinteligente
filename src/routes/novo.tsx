@@ -52,6 +52,7 @@ type LinhaAgenda = {
   unidade_destino: string;
   municipio_destino: string;
   acompanhantes: 0 | 1 | 2 | 3;
+  carro_passeio_obrigatorio: boolean;
   observacoes: string;
 };
 
@@ -64,6 +65,7 @@ function novaLinha(): LinhaAgenda {
     unidade_destino: "",
     municipio_destino: "",
     acompanhantes: 0,
+    carro_passeio_obrigatorio: false,
     observacoes: "",
   };
 }
@@ -239,6 +241,7 @@ function NovoAgendamento() {
           necessita_acompanhante: l.acompanhantes > 0,
           acompanhantes: acompPlaceholders as never,
           observacoes: l.observacoes || null,
+          carro_passeio_obrigatorio: l.carro_passeio_obrigatorio,
           status: anexar || podeVerAcompDetalhes ? "Agendado" : "Aguardando logistica",
           paciente_id: paciente.id,
           ...(anexar ? {
@@ -386,6 +389,20 @@ function NovoAgendamento() {
                     />
                   </div>
                   <input className="inp md:col-span-3" placeholder="Observações desta data (opcional)" value={l.observacoes} onChange={(e) => updateLinha(l.id, { observacoes: e.target.value })} />
+                  <label className="md:col-span-3 inline-flex items-start gap-2 text-xs rounded-md border bg-warning/5 border-warning/30 px-3 py-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={l.carro_passeio_obrigatorio}
+                      onChange={(e) => updateLinha(l.id, { carro_passeio_obrigatorio: e.target.checked })}
+                      className="mt-0.5"
+                    />
+                    <span>
+                      <strong>Exige carro de passeio</strong>
+                      <span className="block text-muted-foreground text-[11px]">
+                        Marque quando o paciente não puder ser transportado em van, ambulância ou veículo coletivo.
+                      </span>
+                    </span>
+                  </label>
                 </div>
                 <ProximidadeAlerta
                   data={l.data_viagem}
@@ -509,9 +526,14 @@ function CadastroRapidoPaciente({ value, onClose, onSaved }: { value: PacienteIn
   }
   async function salvar(e: React.FormEvent) {
     e.preventDefault();
+    const cepDigits = String(v.cep ?? "").replace(/\D/g, "");
+    if (cepDigits.length > 0 && cepDigits.length !== 8) {
+      toast.error("Informe um CEP válido com 8 dígitos.");
+      return;
+    }
     setSaving(true);
     try {
-      const p = await upsertPaciente(v);
+      const p = await upsertPaciente({ ...v, cep: cepDigits || null });
       toast.success("Paciente salvo.");
       onSaved(p);
     } catch (err) {
@@ -520,6 +542,10 @@ function CadastroRapidoPaciente({ value, onClose, onSaved }: { value: PacienteIn
       setSaving(false);
     }
   }
+  const cepDisplay = (() => {
+    const d = String(v.cep ?? "").replace(/\D/g, "").slice(0, 8);
+    return d.length <= 5 ? d : `${d.slice(0, 5)}-${d.slice(5)}`;
+  })();
   return (
     <div className="fixed inset-0 bg-black/40 grid place-items-center z-50 p-4" onClick={onClose}>
       <div className="bg-card rounded-xl border shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-auto" onClick={(e) => e.stopPropagation()}>
@@ -533,8 +559,20 @@ function CadastroRapidoPaciente({ value, onClose, onSaved }: { value: PacienteIn
           <L label="Cartão SUS"><input className="cinp" value={v.cns ?? ""} onChange={(e) => up("cns", e.target.value)} /></L>
           <L label="Telefone"><input className="cinp" value={v.telefone ?? ""} onChange={(e) => up("telefone", e.target.value)} /></L>
           <L label="Data de nascimento"><input type="date" className="cinp" value={v.data_nascimento ?? ""} onChange={(e) => up("data_nascimento", e.target.value || null)} /></L>
-          <L label="Cidade"><input className="cinp" value={v.cidade ?? ""} onChange={(e) => up("cidade", e.target.value)} /></L>
+          <L label="CEP">
+            <input
+              className="cinp"
+              placeholder="00000-000"
+              value={cepDisplay}
+              inputMode="numeric"
+              onChange={(e) => up("cep", e.target.value.replace(/\D/g, "").slice(0, 8))}
+            />
+          </L>
+          <L label="Logradouro" full><input className="cinp" value={v.logradouro ?? ""} onChange={(e) => up("logradouro", e.target.value)} /></L>
+          <L label="Número"><input className="cinp" value={v.numero ?? ""} onChange={(e) => up("numero", e.target.value)} /></L>
+          <L label="Complemento"><input className="cinp" value={v.complemento ?? ""} onChange={(e) => up("complemento", e.target.value)} /></L>
           <L label="Bairro"><input className="cinp" value={v.bairro ?? ""} onChange={(e) => up("bairro", e.target.value)} /></L>
+          <L label="Cidade"><input className="cinp" value={v.cidade ?? ""} onChange={(e) => up("cidade", e.target.value)} /></L>
           <L label="Comorbidades" full><textarea className="cinp min-h-16" value={v.comorbidades ?? ""} onChange={(e) => up("comorbidades", e.target.value)} /></L>
           <div className="md:col-span-2 flex justify-end gap-2 pt-2">
             <button type="button" onClick={onClose} className="h-10 px-4 rounded border text-sm">Cancelar</button>

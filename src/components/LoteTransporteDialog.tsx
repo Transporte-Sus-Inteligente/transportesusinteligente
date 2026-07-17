@@ -7,7 +7,7 @@ import {
   getAcompanhantes,
   type Agendamento,
 } from "@/lib/agendamentos";
-import { listarVeiculos, lugaresDeAgendamento } from "@/lib/veiculos";
+import { listarVeiculos, lugaresDeAgendamento, isCarroPasseio } from "@/lib/veiculos";
 import { listarMotoristas } from "@/lib/motoristas";
 import { MunicipioCombobox } from "@/components/UnidadeCombobox";
 
@@ -59,10 +59,20 @@ export function LoteTransporteDialog({ pacientes, onClose, onDone }: Props) {
   const jaComVeiculo = selecionaveis.filter((p) => p.veiculo_id || p.veiculo_placa);
   const excedeCapacidade = !!veiculo && ocupacaoNec > veiculo.capacidade;
   const precisaConfirmarSubstituir = jaComVeiculo.length > 0 && !substituir;
+  const exigemCarroPasseio = selecionaveis.filter(
+    (p) => !!(p as { carro_passeio_obrigatorio?: boolean }).carro_passeio_obrigatorio,
+  );
+  const loteExigeCarroPasseio = exigemCarroPasseio.length > 0;
+  const veiculoIncompativelLote = loteExigeCarroPasseio && !!veiculo && !isCarroPasseio((veiculo as { tipo?: string }).tipo);
 
   async function salvar() {
     if (!veiculoId) return toast.error("Selecione um veículo.");
     if (!veiculo) return toast.error("Veículo inválido.");
+    if (veiculoIncompativelLote) {
+      return toast.error(
+        `${exigemCarroPasseio.length} paciente(s) do lote exigem carro de passeio. Selecione um veículo compatível.`,
+      );
+    }
     if (excedeCapacidade) {
       return toast.error(
         `Ocupação (${ocupacaoNec}) excede a capacidade do veículo (${veiculo.capacidade}).`,
@@ -260,6 +270,17 @@ export function LoteTransporteDialog({ pacientes, onClose, onDone }: Props) {
               </div>
             </div>
           )}
+
+          {loteExigeCarroPasseio && (
+            <div className={`rounded-lg border p-3 text-xs flex items-start gap-2 ${veiculoIncompativelLote ? "border-destructive/50 bg-destructive/10" : "border-warning/40 bg-warning/10"}`}>
+              <AlertTriangle className={`h-4 w-4 shrink-0 mt-0.5 ${veiculoIncompativelLote ? "text-destructive" : "text-warning"}`} />
+              <div>
+                <strong>{exigemCarroPasseio.length} de {totalPacientes}</strong> paciente(s) selecionados exigem <strong>carro de passeio</strong>.
+                O veículo escolhido para o lote deve ser carro de passeio (van, ambulância ou coletivo não são permitidos).
+                {veiculoIncompativelLote && <div className="mt-1 font-semibold text-destructive">Veículo atual é incompatível — confirmação bloqueada.</div>}
+              </div>
+            </div>
+          )}
         </div>
 
         <footer className="px-6 py-4 border-t flex justify-end gap-2">
@@ -268,7 +289,7 @@ export function LoteTransporteDialog({ pacientes, onClose, onDone }: Props) {
           </button>
           <button
             onClick={salvar}
-            disabled={saving || excedeCapacidade || !veiculoId}
+            disabled={saving || excedeCapacidade || !veiculoId || veiculoIncompativelLote}
             className="h-9 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-50"
           >
             <Save className="h-4 w-4" />

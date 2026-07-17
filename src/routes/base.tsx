@@ -8,12 +8,12 @@ import {
   getStatusIdentificacaoAcompanhantes,
   ajustarQuantidadeAcompanhantes,
 } from "@/lib/agendamentos";
-import { listarVeiculos, calcularOcupacao, lugaresDeAgendamento, detectarConflitoHorario } from "@/lib/veiculos";
+import { listarVeiculos, calcularOcupacao, lugaresDeAgendamento, detectarConflitoHorario, isCarroPasseio, type TipoVeiculo } from "@/lib/veiculos";
 import { listarMotoristas } from "@/lib/motoristas";
 import { exportarExcel, gerarRelatorioPDF } from "@/lib/exporters";
 import { PageHeader } from "@/components/AppShell";
 import { StatusBadge } from "@/components/StatusBadge";
-import { Download, Pencil, X, Save, Printer, Truck, FileDown, CalendarPlus, AlertTriangle, Info, Lock, Users, ChevronDown, ChevronRight, SlidersHorizontal, Clock } from "lucide-react";
+import { Download, Pencil, X, Save, Printer, Truck, FileDown, CalendarPlus, AlertTriangle, Info, Lock, Users, ChevronDown, ChevronRight, SlidersHorizontal, Clock, Car } from "lucide-react";
 import { UnidadeCombobox, MunicipioCombobox } from "@/components/UnidadeCombobox";
 import { localizarViagemPorHorarioPaciente, viagensDoVeiculoNaData, type ViagemExistente } from "@/lib/viagens";
 import { detectarProximidade, MOTIVO_LABEL, type AgendamentoProximo } from "@/lib/proximidade";
@@ -67,6 +67,7 @@ function BaseDados() {
   const [status, setStatus] = useState<StatusAgendamento | "">("");
   const [situacao, setSituacao] = useState<SituacaoTransporte>("");
   const [faixaPax, setFaixaPax] = useState<FaixaPassageiros>("");
+  const [restricao, setRestricao] = useState<"" | "sem_restricao" | "carro_passeio">("");
   const [modoCompacto, setModoCompacto] = useState(true);
   const [maisFiltros, setMaisFiltros] = useState(false);
   const [editing, setEditing] = useState<Agendamento | null>(null);
@@ -107,6 +108,9 @@ function BaseDados() {
       if (faixaPax === "1" && pax !== 1) return false;
       if (faixaPax === "2" && pax !== 2) return false;
       if (faixaPax === "3+" && pax < 3) return false;
+      const carroObr = !!(r as { carro_passeio_obrigatorio?: boolean }).carro_passeio_obrigatorio;
+      if (restricao === "carro_passeio" && !carroObr) return false;
+      if (restricao === "sem_restricao" && carroObr) return false;
       return true;
     });
     return [...arr].sort((a, b) => {
@@ -120,7 +124,7 @@ function BaseDados() {
         (a.nome_paciente ?? "").localeCompare(b.nome_paciente ?? "", "pt-BR")
       );
     });
-  }, [rows, data, paciente, municipio, unidade, procedimento, horarioFiltro, tipoFiltro, status, situacao, faixaPax]);
+  }, [rows, data, paciente, municipio, unidade, procedimento, horarioFiltro, tipoFiltro, status, situacao, faixaPax, restricao]);
 
   const kpis = useMemo(() => {
     const ativos = filtered.filter((r) => r.status !== "Cancelado");
@@ -217,13 +221,13 @@ function BaseDados() {
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
               Mais filtros{(() => {
-                const n = [horarioFiltro, procedimento, tipoFiltro, status, situacao, faixaPax].filter(Boolean).length;
+                const n = [horarioFiltro, procedimento, tipoFiltro, status, situacao, faixaPax, restricao].filter(Boolean).length;
                 return n > 0 ? ` (${n})` : "";
               })()}
               {maisFiltros ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
             </button>
             <button
-              onClick={() => { setData(""); setMunicipio(""); setUnidade(""); setPaciente(""); setHorarioFiltro(""); setProcedimento(""); setTipoFiltro(""); setStatus(""); setSituacao(""); setFaixaPax(""); }}
+              onClick={() => { setData(""); setMunicipio(""); setUnidade(""); setPaciente(""); setHorarioFiltro(""); setProcedimento(""); setTipoFiltro(""); setStatus(""); setSituacao(""); setFaixaPax(""); setRestricao(""); }}
               className="h-9 px-3 rounded-md border text-xs hover:bg-muted"
             >Limpar filtros</button>
           </div>
@@ -255,6 +259,11 @@ function BaseDados() {
                 <option value="1">1 passageiro</option>
                 <option value="2">2 passageiros</option>
                 <option value="3+">3 ou mais</option>
+              </select>
+              <select value={restricao} onChange={(e) => setRestricao(e.target.value as "" | "sem_restricao" | "carro_passeio")} className="filter">
+                <option value="">Restrição de veículo: todos</option>
+                <option value="sem_restricao">Sem restrição</option>
+                <option value="carro_passeio">Carro de passeio obrigatório</option>
               </select>
             </div>
           )}
@@ -565,6 +574,14 @@ function GruposLogistica({ rows, compacto, onDefinirTransporte, onEditar, onCanc
                               {acompCount > 0 && sit.pendentes > 0 && (
                                 <div className="text-[9px] text-warning font-semibold mt-0.5">acomp. pendente</div>
                               )}
+                              {(p as { carro_passeio_obrigatorio?: boolean }).carro_passeio_obrigatorio && (
+                                <div
+                                  className="inline-flex items-center gap-1 text-[9px] font-semibold mt-0.5 px-1.5 py-0.5 rounded bg-warning/15 text-warning border border-warning/30"
+                                  title="Este agendamento exige carro de passeio"
+                                >
+                                  <Car className="h-2.5 w-2.5" /> Carro de passeio
+                                </div>
+                              )}
                             </td>
                             <td className="px-2 py-2 align-middle">
                               {semVeic ? (
@@ -627,6 +644,12 @@ function GruposLogistica({ rows, compacto, onDefinirTransporte, onEditar, onCanc
                                   <div><span className="text-muted-foreground">Procedimento:</span> {p.procedimento}</div>
                                   <div className="col-span-2">
                                     <span className="text-muted-foreground">Acompanhantes:</span> {sit.label}
+                                  </div>
+                                  <div className="col-span-2">
+                                    <span className="text-muted-foreground">Restrição de veículo:</span>{" "}
+                                    {(p as { carro_passeio_obrigatorio?: boolean }).carro_passeio_obrigatorio
+                                      ? <span className="text-warning font-semibold">Carro de passeio obrigatório</span>
+                                      : "Sem restrição"}
                                   </div>
                                   {p.observacoes && (
                                     <div className="col-span-full">
@@ -765,6 +788,27 @@ function EditDialog({ row, onClose }: { row: Agendamento; onClose: () => void })
         <Lbl label="Observações" full>
           <textarea className="i min-h-20" value={form.observacoes ?? ""} onChange={(e) => set("observacoes", e.target.value)} />
         </Lbl>
+        <Lbl label="Restrição de veículo" full>
+          <label className="inline-flex items-start gap-2 text-xs cursor-pointer">
+            <input
+              type="checkbox"
+              checked={!!(form as { carro_passeio_obrigatorio?: boolean }).carro_passeio_obrigatorio}
+              onChange={(e) => setForm((s) => ({ ...s, carro_passeio_obrigatorio: e.target.checked } as typeof s))}
+              className="mt-0.5"
+            />
+            <span>
+              <strong>Exige carro de passeio</strong>
+              <span className="block text-muted-foreground">
+                Marque quando o paciente não puder ser transportado em van, ambulância ou veículo coletivo.
+                {(form as { veiculo_id?: string | null }).veiculo_id && (form as { carro_passeio_obrigatorio?: boolean }).carro_passeio_obrigatorio && (
+                  <span className="block text-warning font-semibold mt-1">
+                    Atenção: já existe veículo atribuído. A Logística deverá revisar a compatibilidade.
+                  </span>
+                )}
+              </span>
+            </span>
+          </label>
+        </Lbl>
       </div>
       <DialogFooter saving={saving} onSave={save} onClose={onClose} />
     </Modal>
@@ -881,6 +925,8 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
   }, [veiculo, todos, row.data_viagem, row.id, horarioSaida, horarioRetorno]);
 
   const excede = !!ocupacao && (ocupacao.ocupados + lugaresNecessarios) > ocupacao.capacidade;
+  const exigeCarroPasseio = !!(row as { carro_passeio_obrigatorio?: boolean }).carro_passeio_obrigatorio;
+  const veiculoIncompativel = exigeCarroPasseio && !!veiculo && !isCarroPasseio((veiculo as { tipo?: string }).tipo);
 
   // Divergências apenas quando o período coincide (mesma viagem existente)
   const divergencias = useMemo(() => {
@@ -893,6 +939,10 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
 
 
   async function save() {
+    if (veiculoIncompativel) {
+      toast.error("Este agendamento exige carro de passeio. Selecione um veículo compatível.");
+      return;
+    }
     if (veiculoId && excede) {
       toast.error("VEÍCULO LOTADO — selecione outro veículo.");
       return;
@@ -1035,15 +1085,40 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
           </div>
         )}
 
+        {exigeCarroPasseio && (
+          <div className="rounded-lg border border-warning/50 bg-warning/10 p-3 text-xs flex items-start gap-2">
+            <Car className="h-4 w-4 text-warning mt-0.5 shrink-0" />
+            <span><strong>Este agendamento exige carro de passeio.</strong> Veículos de transporte coletivo, van ou ambulância não podem ser confirmados.</span>
+          </div>
+        )}
+
         <Lbl label="Veículo cadastrado">
           <select className="i" value={veiculoId} onChange={(e) => setVeiculoId(e.target.value)}>
             <option value="">— Sem veículo —</option>
-            {veiculos.filter((v) => v.ativo || v.id === veiculoId).map((v) => (
-              <option key={v.id} value={v.id}>{v.nome} · {v.placa} · {v.capacidade} lugares {v.ativo ? "" : "(inativo)"}</option>
-            ))}
+            {(() => {
+              const ativos = veiculos.filter((v) => v.ativo || v.id === veiculoId);
+              const ordenados = exigeCarroPasseio
+                ? [...ativos].sort((a, b) => {
+                    const ca = isCarroPasseio((a as { tipo?: string }).tipo) ? 0 : 1;
+                    const cb = isCarroPasseio((b as { tipo?: string }).tipo) ? 0 : 1;
+                    return ca - cb;
+                  })
+                : ativos;
+              return ordenados.map((v) => {
+                const compat = !exigeCarroPasseio || isCarroPasseio((v as { tipo?: string }).tipo);
+                return (
+                  <option key={v.id} value={v.id}>
+                    {compat ? "" : "⚠ "}{v.nome} · {v.placa} · {v.capacidade} lugares{v.ativo ? "" : " (inativo)"}{exigeCarroPasseio && !compat ? " — incompatível" : ""}
+                  </option>
+                );
+              });
+            })()}
           </select>
           {veiculos.length === 0 && (
             <p className="text-[11px] text-warning mt-1">Nenhum veículo cadastrado. Cadastre em <strong>Veículos</strong>.</p>
+          )}
+          {veiculoIncompativel && (
+            <p className="text-[11px] text-destructive mt-1 font-semibold">Este veículo não é carro de passeio. Escolha um compatível.</p>
           )}
           {veiculo && (
             <p className="text-[11px] text-muted-foreground mt-1">

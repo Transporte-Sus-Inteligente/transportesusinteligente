@@ -1,0 +1,1 @@
+ALTER TABLE public.agendamentos ADD COLUMN IF NOT EXISTS carro_passeio_obrigatorio boolean NOT NULL DEFAULT false;
