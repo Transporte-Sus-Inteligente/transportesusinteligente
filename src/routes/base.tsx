@@ -904,6 +904,8 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
   }, [veiculo, todos, row.data_viagem, row.id, horarioSaida, horarioRetorno]);
 
   const excede = !!ocupacao && (ocupacao.ocupados + lugaresNecessarios) > ocupacao.capacidade;
+  const exigeCarroPasseio = !!(row as { carro_passeio_obrigatorio?: boolean }).carro_passeio_obrigatorio;
+  const veiculoIncompativel = exigeCarroPasseio && !!veiculo && !isCarroPasseio((veiculo as { tipo?: string }).tipo);
 
   // Divergências apenas quando o período coincide (mesma viagem existente)
   const divergencias = useMemo(() => {
@@ -916,6 +918,10 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
 
 
   async function save() {
+    if (veiculoIncompativel) {
+      toast.error("Este agendamento exige carro de passeio. Selecione um veículo compatível.");
+      return;
+    }
     if (veiculoId && excede) {
       toast.error("VEÍCULO LOTADO — selecione outro veículo.");
       return;
