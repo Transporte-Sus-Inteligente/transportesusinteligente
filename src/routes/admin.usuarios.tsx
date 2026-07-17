@@ -2,15 +2,87 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/AppShell";
 import { useAuth, type AppRole, setorLabel } from "@/lib/auth";
-import { Check, X, Shield, Power } from "lucide-react";
+import { Check, X, Shield, Power, UserPlus } from "lucide-react";
+import { criarUsuarioAdmin } from "@/lib/adminUsers.functions";
 
 export const Route = createFileRoute("/admin/usuarios")({
   head: () => ({ meta: [{ title: "Usuários — Administração" }] }),
   component: AdminUsuariosPage,
 });
+
+function NovoUsuarioDialog({ onCreated }: { onCreated: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [nome, setNome] = useState("");
+  const [email, setEmail] = useState("");
+  const [senha, setSenha] = useState("");
+  const [role, setRole] = useState<AppRole>("marcacao");
+  const [busy, setBusy] = useState(false);
+  const criar = useServerFn(criarUsuarioAdmin);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await criar({ data: { nome, email, senha, role } });
+      toast.success(`Usuário ${email} criado.`);
+      setNome(""); setEmail(""); setSenha(""); setRole("marcacao");
+      setOpen(false);
+      onCreated();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      toast.error(msg);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <button onClick={() => setOpen(true)} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90">
+        <UserPlus className="h-3.5 w-3.5" /> Novo usuário
+      </button>
+      {open && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={() => setOpen(false)}>
+          <form onSubmit={submit} onClick={(e) => e.stopPropagation()} className="w-full max-w-md rounded-2xl bg-card p-6 shadow-lg space-y-4">
+            <div>
+              <h2 className="font-bold text-lg">Novo usuário</h2>
+              <p className="text-xs text-muted-foreground">O usuário será criado já aprovado e ativo.</p>
+            </div>
+            <div className="space-y-1"><label className="text-xs font-medium">Nome</label>
+              <input value={nome} onChange={(e) => setNome(e.target.value)} required minLength={2}
+                className="w-full h-10 px-3 rounded-md border bg-background text-sm" /></div>
+            <div className="space-y-1"><label className="text-xs font-medium">E-mail</label>
+              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required
+                className="w-full h-10 px-3 rounded-md border bg-background text-sm" /></div>
+            <div className="space-y-1"><label className="text-xs font-medium">Senha (mín. 8)</label>
+              <input type="text" value={senha} onChange={(e) => setSenha(e.target.value)} required minLength={8}
+                className="w-full h-10 px-3 rounded-md border bg-background text-sm font-mono" />
+              <p className="text-[10px] text-muted-foreground">O usuário poderá alterar em Minha conta &rsaquo; Alterar senha.</p>
+            </div>
+            <div className="space-y-1"><label className="text-xs font-medium">Setor</label>
+              <select value={role} onChange={(e) => setRole(e.target.value as AppRole)}
+                className="w-full h-10 px-2 rounded-md border bg-background text-sm">
+                <option value="admin">Administrador</option>
+                <option value="logistica">Logística</option>
+                <option value="marcacao">Marcação</option>
+                <option value="atendente">Atendente</option>
+              </select></div>
+            <div className="flex gap-2 justify-end pt-2">
+              <button type="button" onClick={() => setOpen(false)} className="h-9 px-3 rounded-md border text-xs">Cancelar</button>
+              <button type="submit" disabled={busy} className="h-9 px-3 rounded-md bg-primary text-primary-foreground text-xs font-semibold disabled:opacity-50">
+                {busy ? "Criando…" : "Criar usuário"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </>
+  );
+}
 
 type Linha = {
   id: string;
@@ -91,7 +163,11 @@ function AdminUsuariosPage() {
 
   return (
     <>
-      <PageHeader title="Usuários" description="Aprove solicitações, defina setores e libere/bloqueie acessos." />
+      <PageHeader
+        title="Usuários"
+        description="Aprove solicitações, defina setores e libere/bloqueie acessos."
+        actions={<NovoUsuarioDialog onCreated={() => qc.invalidateQueries({ queryKey: ["admin-usuarios"] })} />}
+      />
       <div className="p-8 space-y-4">
         <div className="flex gap-2">
           {(["todos", "pendente", "aprovado", "negado"] as const).map((f) => (
