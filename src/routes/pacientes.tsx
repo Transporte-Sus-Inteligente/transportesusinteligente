@@ -393,7 +393,13 @@ function PacienteFormModal({ value, onClose, onSave, saving }: { value: Paciente
           <Lbl label="Cartão SUS"><input className="inp" value={v.cns ?? ""} onChange={(e) => up("cns", e.target.value)} /></Lbl>
           <Lbl label="Data de nascimento"><input type="date" className="inp" value={v.data_nascimento ?? ""} onChange={(e) => up("data_nascimento", e.target.value || null)} /></Lbl>
           <Lbl label="Telefone"><input className="inp" value={v.telefone ?? ""} onChange={(e) => up("telefone", e.target.value)} /></Lbl>
-          <Lbl label="CEP"><input className="inp" value={v.cep ?? ""} onChange={(e) => up("cep", e.target.value)} /></Lbl>
+          <Lbl label="CEP"><input
+            className="inp"
+            placeholder="00000-000"
+            inputMode="numeric"
+            value={(() => { const d = normalizarCEP(v.cep); return d.length <= 5 ? d : `${d.slice(0, 5)}-${d.slice(5)}`; })()}
+            onChange={(e) => up("cep", e.target.value.replace(/\D/g, "").slice(0, 8))}
+          /></Lbl>
           <Lbl label="Logradouro" full><input className="inp" value={v.logradouro ?? ""} onChange={(e) => up("logradouro", e.target.value)} /></Lbl>
           <Lbl label="Número"><input className="inp" value={v.numero ?? ""} onChange={(e) => up("numero", e.target.value)} /></Lbl>
           <Lbl label="Complemento"><input className="inp" value={v.complemento ?? ""} onChange={(e) => up("complemento", e.target.value)} /></Lbl>
