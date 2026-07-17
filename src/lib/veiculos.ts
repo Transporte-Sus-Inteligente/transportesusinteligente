@@ -37,6 +37,14 @@ export const TIPO_LABEL: Record<TipoVeiculo, string> = {
 
 export const TIPOS: TipoVeiculo[] = ["VAN", "CARRO_PASSEIO", "AMBULANCIA", "ONIBUS", "MICRO_ONIBUS", "CARRO_ASSISTENCIA", "CARRO_SUBSTITUTO"];
 
+/** Tipos considerados "carro de passeio" para fins de restrição operacional.
+ *  Ambulância/van/micro/ônibus NÃO entram, mesmo com poucos lugares. */
+export const TIPOS_CARRO_PASSEIO: TipoVeiculo[] = ["CARRO_PASSEIO", "CARRO_ASSISTENCIA", "CARRO_SUBSTITUTO"];
+
+export function isCarroPasseio(tipo: string | null | undefined): boolean {
+  return TIPOS_CARRO_PASSEIO.includes(String(tipo ?? "") as TipoVeiculo);
+}
+
 export type Ocupacao = {
   capacidade: number;
   ocupados: number;
