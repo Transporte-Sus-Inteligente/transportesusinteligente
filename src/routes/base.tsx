@@ -204,39 +204,62 @@ function BaseDados() {
           </div>
         </div>
 
-        <div className="rounded-xl border bg-card p-4 grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
-          <input type="date" value={data} onChange={(e) => setData(e.target.value)} className="filter" />
-          <input placeholder="Município" value={municipio} onChange={(e) => setMunicipio(e.target.value)} className="filter" />
-          <input type="time" placeholder="Horário" value={horarioFiltro} onChange={(e) => setHorarioFiltro(e.target.value)} className="filter" />
-          <input placeholder="Unidade" value={unidade} onChange={(e) => setUnidade(e.target.value)} className="filter" />
-          <input placeholder="Procedimento" value={procedimento} onChange={(e) => setProcedimento(e.target.value)} className="filter" />
-          <input placeholder="Paciente / CPF" value={paciente} onChange={(e) => setPaciente(e.target.value)} className="filter" />
-          <select value={tipoFiltro} onChange={(e) => setTipoFiltro(e.target.value as never)} className="filter">
-            <option value="">Todos os tipos</option>
-            <option value="intermunicipal">Intermunicipal</option>
-            <option value="municipal">Municipal</option>
-            <option value="hemodialise">Hemodiálise</option>
-          </select>
-          <select value={status} onChange={(e) => setStatus(e.target.value as never)} className="filter">
-            <option value="">Todos os status</option>
-            {STATUS_LIST.map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
-          <select value={situacao} onChange={(e) => setSituacao(e.target.value as SituacaoTransporte)} className="filter">
-            <option value="">Situação do transporte</option>
-            <option value="sem_veiculo">Sem veículo</option>
-            <option value="com_veiculo">Com veículo</option>
-            <option value="sem_motorista">Sem motorista</option>
-            <option value="completo">Transporte completo</option>
-            <option value="capacidade_pendente">Capacidade pendente</option>
-            <option value="acomp_pendente">Acompanhante pendente</option>
-          </select>
-          <select value={faixaPax} onChange={(e) => setFaixaPax(e.target.value as FaixaPassageiros)} className="filter">
-            <option value="">Passageiros: todos</option>
-            <option value="1">1 passageiro</option>
-            <option value="2">2 passageiros</option>
-            <option value="3+">3 ou mais</option>
-          </select>
+        {/* Filtros compactos */}
+        <div className="rounded-xl border bg-card p-3 space-y-2">
+          <div className="flex flex-wrap gap-2 items-center">
+            <input type="date" value={data} onChange={(e) => setData(e.target.value)} className="filter" />
+            <input placeholder="Município" value={municipio} onChange={(e) => setMunicipio(e.target.value)} className="filter" />
+            <input placeholder="Unidade" value={unidade} onChange={(e) => setUnidade(e.target.value)} className="filter" />
+            <input placeholder="Paciente / CPF" value={paciente} onChange={(e) => setPaciente(e.target.value)} className="filter flex-1 min-w-40" />
+            <button
+              onClick={() => setMaisFiltros((v) => !v)}
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border text-xs font-semibold hover:bg-muted"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              Mais filtros{(() => {
+                const n = [horarioFiltro, procedimento, tipoFiltro, status, situacao, faixaPax].filter(Boolean).length;
+                return n > 0 ? ` (${n})` : "";
+              })()}
+              {maisFiltros ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+            </button>
+            <button
+              onClick={() => { setData(""); setMunicipio(""); setUnidade(""); setPaciente(""); setHorarioFiltro(""); setProcedimento(""); setTipoFiltro(""); setStatus(""); setSituacao(""); setFaixaPax(""); }}
+              className="h-9 px-3 rounded-md border text-xs hover:bg-muted"
+            >Limpar filtros</button>
+          </div>
+          {maisFiltros && (
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2 pt-2 border-t">
+              <input type="time" placeholder="Horário" value={horarioFiltro} onChange={(e) => setHorarioFiltro(e.target.value)} className="filter" />
+              <input placeholder="Procedimento" value={procedimento} onChange={(e) => setProcedimento(e.target.value)} className="filter" />
+              <select value={tipoFiltro} onChange={(e) => setTipoFiltro(e.target.value as never)} className="filter">
+                <option value="">Todos os tipos</option>
+                <option value="intermunicipal">Intermunicipal</option>
+                <option value="municipal">Municipal</option>
+                <option value="hemodialise">Hemodiálise</option>
+              </select>
+              <select value={status} onChange={(e) => setStatus(e.target.value as never)} className="filter">
+                <option value="">Todos os status</option>
+                {STATUS_LIST.map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
+              <select value={situacao} onChange={(e) => setSituacao(e.target.value as SituacaoTransporte)} className="filter">
+                <option value="">Situação do transporte</option>
+                <option value="sem_veiculo">Sem veículo</option>
+                <option value="com_veiculo">Com veículo</option>
+                <option value="sem_motorista">Sem motorista</option>
+                <option value="completo">Transporte completo</option>
+                <option value="capacidade_pendente">Capacidade pendente</option>
+                <option value="acomp_pendente">Acompanhante pendente</option>
+              </select>
+              <select value={faixaPax} onChange={(e) => setFaixaPax(e.target.value as FaixaPassageiros)} className="filter">
+                <option value="">Passageiros: todos</option>
+                <option value="1">1 passageiro</option>
+                <option value="2">2 passageiros</option>
+                <option value="3+">3 ou mais</option>
+              </select>
+            </div>
+          )}
         </div>
+
 
         <GruposLogistica rows={filtered} compacto={modoCompacto} onDefinirTransporte={setTransp} onEditar={setEditing} onCancelar={onCancel} selecionados={selecionados} onToggleSel={toggleSel} setSelecionados={setSelecionados} />
 
