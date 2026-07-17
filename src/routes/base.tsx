@@ -322,6 +322,7 @@ function agruparPorMunicipioHorarioUnidade(rows: Agendamento[]): GrupoMunicipio[
 
 type GruposLogisticaProps = {
   rows: Agendamento[];
+  compacto: boolean;
   onDefinirTransporte: (r: Agendamento) => void;
   onEditar: (r: Agendamento) => void;
   onCancelar: (r: Agendamento) => void;
@@ -330,7 +331,7 @@ type GruposLogisticaProps = {
   setSelecionados: React.Dispatch<React.SetStateAction<Set<string>>>;
 };
 
-function GruposLogistica({ rows, onDefinirTransporte, onEditar, onCancelar, selecionados, onToggleSel, setSelecionados }: GruposLogisticaProps) {
+function GruposLogistica({ rows, compacto, onDefinirTransporte, onEditar, onCancelar, selecionados, onToggleSel, setSelecionados }: GruposLogisticaProps) {
   const grupos = useMemo(() => agruparPorMunicipioHorarioUnidade(rows), [rows]);
   if (grupos.length === 0) {
     return (
