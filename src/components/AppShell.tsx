@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
-import { LayoutDashboard, CalendarPlus, ClipboardList, Database, Printer, Heart, User, Truck, Users, LogOut, UserCircle2, Hospital, FileText, UserCog, PhoneCall, UserCheck, Building2, BarChart3, Activity, PieChart } from "lucide-react";
+import { LayoutDashboard, CalendarPlus, ClipboardList, Database, Printer, Heart, User, Truck, Users, LogOut, UserCircle2, Hospital, FileText, UserCog, PhoneCall, UserCheck, Building2, BarChart3, Activity, PieChart, KeyRound } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { useAuth, setorLabel, type AppRole } from "@/lib/auth";
 
@@ -126,6 +126,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="opacity-70 text-[10px] uppercase tracking-wide">{setorLabel(roles)}</div>
             </div>
           </div>
+          <Link to="/conta/senha" className="w-full inline-flex items-center justify-center gap-1.5 h-8 rounded bg-white/10 hover:bg-white/15 text-xs">
+            <KeyRound className="h-3.5 w-3.5" /> Alterar senha
+          </Link>
           <button onClick={() => { void signOut().then(() => nav({ to: "/login" })); }} className="w-full inline-flex items-center justify-center gap-1.5 h-8 rounded bg-white/10 hover:bg-white/15 text-xs">
             <LogOut className="h-3.5 w-3.5" /> Sair
           </button>

@@ -34,6 +34,7 @@ import { Route as MunicipalNovoRouteImport } from './routes/municipal.novo'
 import { Route as HemodialiseTransportesRouteImport } from './routes/hemodialise.transportes'
 import { Route as HemodialiseRelatoriosRouteImport } from './routes/hemodialise.relatorios'
 import { Route as HemodialiseGerarRouteImport } from './routes/hemodialise.gerar'
+import { Route as ContaSenhaRouteImport } from './routes/conta.senha'
 import { Route as AdminUsuariosRouteImport } from './routes/admin.usuarios'
 import { Route as AdminProfissionaisRouteImport } from './routes/admin.profissionais'
 import { Route as HemodialisePacientesIndexRouteImport } from './routes/hemodialise.pacientes.index'
@@ -166,6 +167,11 @@ const HemodialiseGerarRoute = HemodialiseGerarRouteImport.update({
   path: '/gerar',
   getParentRoute: () => HemodialiseRoute,
 } as any)
+const ContaSenhaRoute = ContaSenhaRouteImport.update({
+  id: '/conta/senha',
+  path: '/conta/senha',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminUsuariosRoute = AdminUsuariosRouteImport.update({
   id: '/admin/usuarios',
   path: '/admin/usuarios',
@@ -217,6 +223,7 @@ export interface FileRoutesByFullPath {
   '/veiculos': typeof VeiculosRoute
   '/admin/profissionais': typeof AdminProfissionaisRoute
   '/admin/usuarios': typeof AdminUsuariosRoute
+  '/conta/senha': typeof ContaSenhaRoute
   '/hemodialise/gerar': typeof HemodialiseGerarRoute
   '/hemodialise/relatorios': typeof HemodialiseRelatoriosRoute
   '/hemodialise/transportes': typeof HemodialiseTransportesRoute
@@ -248,6 +255,7 @@ export interface FileRoutesByTo {
   '/veiculos': typeof VeiculosRoute
   '/admin/profissionais': typeof AdminProfissionaisRoute
   '/admin/usuarios': typeof AdminUsuariosRoute
+  '/conta/senha': typeof ContaSenhaRoute
   '/hemodialise/gerar': typeof HemodialiseGerarRoute
   '/hemodialise/relatorios': typeof HemodialiseRelatoriosRoute
   '/hemodialise/transportes': typeof HemodialiseTransportesRoute
@@ -282,6 +290,7 @@ export interface FileRoutesById {
   '/veiculos': typeof VeiculosRoute
   '/admin/profissionais': typeof AdminProfissionaisRoute
   '/admin/usuarios': typeof AdminUsuariosRoute
+  '/conta/senha': typeof ContaSenhaRoute
   '/hemodialise/gerar': typeof HemodialiseGerarRoute
   '/hemodialise/relatorios': typeof HemodialiseRelatoriosRoute
   '/hemodialise/transportes': typeof HemodialiseTransportesRoute
@@ -317,6 +326,7 @@ export interface FileRouteTypes {
     | '/veiculos'
     | '/admin/profissionais'
     | '/admin/usuarios'
+    | '/conta/senha'
     | '/hemodialise/gerar'
     | '/hemodialise/relatorios'
     | '/hemodialise/transportes'
@@ -348,6 +358,7 @@ export interface FileRouteTypes {
     | '/veiculos'
     | '/admin/profissionais'
     | '/admin/usuarios'
+    | '/conta/senha'
     | '/hemodialise/gerar'
     | '/hemodialise/relatorios'
     | '/hemodialise/transportes'
@@ -381,6 +392,7 @@ export interface FileRouteTypes {
     | '/veiculos'
     | '/admin/profissionais'
     | '/admin/usuarios'
+    | '/conta/senha'
     | '/hemodialise/gerar'
     | '/hemodialise/relatorios'
     | '/hemodialise/transportes'
@@ -415,6 +427,7 @@ export interface RootRouteChildren {
   VeiculosRoute: typeof VeiculosRoute
   AdminProfissionaisRoute: typeof AdminProfissionaisRoute
   AdminUsuariosRoute: typeof AdminUsuariosRoute
+  ContaSenhaRoute: typeof ContaSenhaRoute
   VoucherIdRoute: typeof VoucherIdRoute
   ViagensIndexRoute: typeof ViagensIndexRoute
   ViagensDataVeiculoIdRoute: typeof ViagensDataVeiculoIdRoute
@@ -597,6 +610,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HemodialiseGerarRouteImport
       parentRoute: typeof HemodialiseRoute
     }
+    '/conta/senha': {
+      id: '/conta/senha'
+      path: '/conta/senha'
+      fullPath: '/conta/senha'
+      preLoaderRoute: typeof ContaSenhaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/usuarios': {
       id: '/admin/usuarios'
       path: '/admin/usuarios'
@@ -702,6 +722,7 @@ const rootRouteChildren: RootRouteChildren = {
   VeiculosRoute: VeiculosRoute,
   AdminProfissionaisRoute: AdminProfissionaisRoute,
   AdminUsuariosRoute: AdminUsuariosRoute,
+  ContaSenhaRoute: ContaSenhaRoute,
   VoucherIdRoute: VoucherIdRoute,
   ViagensIndexRoute: ViagensIndexRoute,
   ViagensDataVeiculoIdRoute: ViagensDataVeiculoIdRoute,
