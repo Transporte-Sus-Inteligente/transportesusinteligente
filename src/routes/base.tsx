@@ -637,7 +637,8 @@ function GruposLogistica({ rows, compacto, onDefinirTransporte, onEditar, onCanc
                               </td>
                             </tr>
                           )}
-                        </>
+                        </React.Fragment>
+
                       );
                     })}
                   </tbody>
