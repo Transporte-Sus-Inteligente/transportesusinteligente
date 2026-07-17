@@ -249,6 +249,7 @@ function BaseDados() {
         const muns = new Set(sel.map((p) => p.municipio_destino)).size;
         const horarios = new Set(sel.map((p) => (p.horario_procedimento ?? "").slice(0, 5))).size;
         const unis = new Set(sel.map((p) => `${p.municipio_destino}|${p.unidade_destino}`)).size;
+        const jaCom = sel.filter((p) => p.veiculo_id || p.veiculo_placa).length;
         return (
           <div className="fixed bottom-0 left-0 right-0 z-30 border-t bg-card/95 backdrop-blur shadow-lg px-4 py-3 flex flex-wrap items-center gap-3">
             <Users className="h-4 w-4 text-primary" />
@@ -258,6 +259,16 @@ function BaseDados() {
             <span className="text-xs text-muted-foreground">
               {muns} município(s) · {horarios} horário(s) · {unis} unidade(s)
             </span>
+            {jaCom > 0 && (
+              <span className="text-xs inline-flex items-center gap-1 px-2 py-0.5 rounded bg-warning/15 text-warning font-semibold">
+                <AlertTriangle className="h-3 w-3" /> {jaCom} já com veículo — será solicitada confirmação
+              </span>
+            )}
+            {avisoPrune > 0 && (
+              <span className="text-xs text-muted-foreground italic">
+                ({avisoPrune} removido(s) da seleção pelo filtro)
+              </span>
+            )}
             <div className="ml-auto flex gap-2">
               <button onClick={limparSel} className="h-9 px-3 rounded border text-xs">Limpar seleção</button>
               <button
