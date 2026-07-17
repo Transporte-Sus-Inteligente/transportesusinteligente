@@ -331,44 +331,31 @@ function BaseDados() {
   );
 }
 
-type GrupoUnidade = { unidade: string; pacientes: Agendamento[] };
-type GrupoHorario = { horario: string; unidades: GrupoUnidade[]; total: number };
-type GrupoMunicipio = { municipio: string; horarios: GrupoHorario[]; total: number };
+type GrupoMun = { municipio: string; pacientes: Agendamento[] };
 
-function agruparPorMunicipioHorarioUnidade(rows: Agendamento[]): GrupoMunicipio[] {
-  const mapMun = new Map<string, Map<string, Map<string, Agendamento[]>>>();
+function agruparPorMunicipio(rows: Agendamento[]): GrupoMun[] {
+  const map = new Map<string, Agendamento[]>();
   for (const r of rows) {
     const mun = r.municipio_destino || "—";
-    const hor = (r.horario_procedimento ?? "").slice(0, 5) || "—";
-    const uni = r.unidade_destino || "—";
-    if (!mapMun.has(mun)) mapMun.set(mun, new Map());
-    const mH = mapMun.get(mun)!;
-    if (!mH.has(hor)) mH.set(hor, new Map());
-    const mU = mH.get(hor)!;
-    if (!mU.has(uni)) mU.set(uni, []);
-    mU.get(uni)!.push(r);
+    if (!map.has(mun)) map.set(mun, []);
+    map.get(mun)!.push(r);
   }
-  const munArr: GrupoMunicipio[] = [];
-  for (const [municipio, mH] of mapMun) {
-    const horarios: GrupoHorario[] = [];
-    for (const [horario, mU] of mH) {
-      const unidades: GrupoUnidade[] = [];
-      for (const [unidade, pacientes] of mU) {
-        unidades.push({ unidade, pacientes: pacientes.sort((a, b) => a.nome_paciente.localeCompare(b.nome_paciente, "pt-BR")) });
-      }
-      unidades.sort((a, b) => a.unidade.localeCompare(b.unidade, "pt-BR"));
-      horarios.push({ horario, unidades, total: unidades.reduce((s, u) => s + u.pacientes.length, 0) });
-    }
-    horarios.sort((a, b) => a.horario.localeCompare(b.horario));
-    munArr.push({ municipio, horarios, total: horarios.reduce((s, h) => s + h.total, 0) });
+  const arr: GrupoMun[] = [];
+  for (const [municipio, pacientes] of map) {
+    pacientes.sort((a, b) =>
+      ((a.horario_procedimento ?? "").slice(0, 5)).localeCompare((b.horario_procedimento ?? "").slice(0, 5)) ||
+      (a.unidade_destino ?? "").localeCompare(b.unidade_destino ?? "", "pt-BR") ||
+      (a.nome_paciente ?? "").localeCompare(b.nome_paciente ?? "", "pt-BR"),
+    );
+    arr.push({ municipio, pacientes });
   }
-  munArr.sort((a, b) => {
+  arr.sort((a, b) => {
     const pa = prioridadeMunicipio(a.municipio);
     const pb = prioridadeMunicipio(b.municipio);
     if (pa !== pb) return pa - pb;
     return a.municipio.localeCompare(b.municipio, "pt-BR");
   });
-  return munArr;
+  return arr;
 }
 
 type GruposLogisticaProps = {
@@ -383,7 +370,10 @@ type GruposLogisticaProps = {
 };
 
 function GruposLogistica({ rows, compacto, onDefinirTransporte, onEditar, onCancelar, selecionados, onToggleSel, setSelecionados }: GruposLogisticaProps) {
-  const grupos = useMemo(() => agruparPorMunicipioHorarioUnidade(rows), [rows]);
+  const grupos = useMemo(() => agruparPorMunicipio(rows), [rows]);
+  const [expandidos, setExpandidos] = useState<Set<string>>(new Set());
+  const [recolhidos, setRecolhidos] = useState<Set<string>>(new Set());
+
   if (grupos.length === 0) {
     return (
       <div className="rounded-xl border bg-card p-12 text-center text-muted-foreground text-sm">
@@ -403,165 +393,264 @@ function GruposLogistica({ rows, compacto, onDefinirTransporte, onEditar, onCanc
     });
   }
 
-  function TriCheckbox({ ids, className }: { ids: string[]; className?: string }) {
+  function TriCheckbox({ ids }: { ids: string[] }) {
     const total = ids.length;
     const marc = ids.filter((id) => selecionados.has(id)).length;
     const state: "none" | "some" | "all" = total === 0 ? "none" : marc === 0 ? "none" : marc === total ? "all" : "some";
     return (
       <input
         type="checkbox"
-        className={className}
+        className="cursor-pointer"
         checked={state === "all"}
         ref={(el) => { if (el) el.indeterminate = state === "some"; }}
         onChange={() => marcarLote(ids, state !== "all")}
+        onClick={(e) => e.stopPropagation()}
       />
     );
+  }
+
+  function toggleExpand(id: string) {
+    setExpandidos((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id); else n.add(id);
+      return n;
+    });
+  }
+  function toggleRecolher(mun: string) {
+    setRecolhidos((s) => {
+      const n = new Set(s);
+      if (n.has(mun)) n.delete(mun); else n.add(mun);
+      return n;
+    });
   }
 
   return (
     <div className="space-y-4">
       <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground px-1">
-        Central de Despacho · {rows.length} agendamento{rows.length === 1 ? "" : "s"} · Município → Horário → Unidade
+        {rows.length} agendamento{rows.length === 1 ? "" : "s"} · agrupado por município · ordenado por horário
       </div>
       {grupos.map((mun) => {
-        const idsMun = mun.horarios.flatMap((h) => h.unidades.flatMap((u) => u.pacientes.filter((p) => p.status !== "Cancelado").map((p) => p.id)));
-        const pacsMun = mun.horarios.flatMap((h) => h.unidades.flatMap((u) => u.pacientes));
-        const paxMun = pacsMun.reduce((s, p) => s + lugaresDeAgendamento(p), 0);
-        const acompMun = pacsMun.reduce((s, p) => s + getAcompanhantes(p).length, 0);
-        const comVeicMun = pacsMun.filter((p) => p.veiculo_id || p.veiculo_placa).length;
-        const semVeicMun = pacsMun.length - comVeicMun;
+        const ativos = mun.pacientes.filter((p) => p.status !== "Cancelado");
+        const idsMun = ativos.map((p) => p.id);
+        const idsSemV = ativos.filter((p) => !p.veiculo_id && !p.veiculo_placa).map((p) => p.id);
+        const paxMun = mun.pacientes.reduce((s, p) => s + lugaresDeAgendamento(p), 0);
+        const acompMun = mun.pacientes.reduce((s, p) => s + getAcompanhantes(p).length, 0);
+        const comVeicMun = mun.pacientes.filter((p) => p.veiculo_id || p.veiculo_placa).length;
+        const semVeicMun = mun.pacientes.length - comVeicMun;
+        const recolhido = recolhidos.has(mun.municipio);
+
         return (
           <div key={mun.municipio} className="rounded-xl border bg-card shadow-sm overflow-hidden">
-            <div className="px-4 py-3 border-b bg-card flex flex-wrap items-center gap-3">
-              <label className="inline-flex items-center gap-2 cursor-pointer">
-                <TriCheckbox ids={idsMun} />
-                <span className="font-bold text-base">📍 {mun.municipio}</span>
-              </label>
+            {/* Cabeçalho do município — faixa compacta ~44px */}
+            <div className="h-11 px-4 border-b bg-muted/40 flex items-center gap-3">
+              <TriCheckbox ids={idsMun} />
+              <button
+                onClick={() => toggleRecolher(mun.municipio)}
+                className="inline-flex items-center gap-1 font-bold text-sm hover:text-primary"
+                title={recolhido ? "Expandir" : "Recolher"}
+              >
+                {recolhido ? <ChevronRight className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                {mun.municipio}
+              </button>
               <span className="text-xs text-muted-foreground">
-                {mun.total} paciente{mun.total === 1 ? "" : "s"} · {acompMun} acomp. · <span className="text-primary font-semibold">{paxMun} passageiro{paxMun === 1 ? "" : "s"}</span> ·
-                {semVeicMun > 0 ? <> <span className="text-warning font-semibold">{semVeicMun} sem veículo</span></> : <> <span className="text-success font-semibold">tudo alocado</span></>}
-                {comVeicMun > 0 && <> · {comVeicMun} com veículo</>}
+                {mun.pacientes.length} paciente{mun.pacientes.length === 1 ? "" : "s"} · {acompMun} acomp. ·{" "}
+                <span className="text-primary font-semibold">{paxMun} passageiro{paxMun === 1 ? "" : "s"}</span>
+                {semVeicMun > 0 && <> · <span className="text-warning font-semibold">{semVeicMun} sem veículo</span></>}
+                {comVeicMun > 0 && <> · <span className="text-success">{comVeicMun} com veículo</span></>}
               </span>
+              <div className="ml-auto flex items-center gap-1">
+                {idsSemV.length > 0 && (
+                  <button
+                    onClick={() => marcarLote(idsSemV, true)}
+                    className="h-7 px-2 rounded text-[11px] border hover:bg-muted"
+                    title="Selecionar pacientes sem veículo neste município"
+                  >
+                    Selecionar sem veículo
+                  </button>
+                )}
+                <button
+                  onClick={() => marcarLote(idsMun, true)}
+                  className="h-7 px-2 rounded text-[11px] border hover:bg-muted"
+                >Selecionar todos</button>
+              </div>
             </div>
-            <div className="divide-y">
-              {mun.horarios.map((h) => {
-                const idsHor = h.unidades.flatMap((u) => u.pacientes.filter((p) => p.status !== "Cancelado").map((p) => p.id));
-                const pacsHor = h.unidades.flatMap((u) => u.pacientes);
-                const paxHor = pacsHor.reduce((s, p) => s + lugaresDeAgendamento(p), 0);
-                const acompHor = pacsHor.reduce((s, p) => s + getAcompanhantes(p).length, 0);
-                return (
-                  <div key={h.horario}>
-                    <div className="px-4 py-2 bg-muted/50 flex flex-wrap items-center gap-3">
-                      <label className="inline-flex items-center gap-2 cursor-pointer">
-                        <TriCheckbox ids={idsHor} />
-                        <span className="font-mono font-semibold text-primary">🕒 {h.horario}</span>
-                      </label>
-                      <span className="text-xs text-muted-foreground">
-                        {h.total} paciente{h.total === 1 ? "" : "s"} · {acompHor} acomp. · <span className="text-primary font-semibold">{paxHor} passageiro{paxHor === 1 ? "" : "s"}</span> · {h.unidades.length} unidade{h.unidades.length === 1 ? "" : "s"}
-                      </span>
-                    </div>
-                    <div className="divide-y">
-                      {h.unidades.map((u) => {
-                        const idsUni = u.pacientes.filter((p) => p.status !== "Cancelado").map((p) => p.id);
-                        const comV = u.pacientes.filter((p) => p.veiculo_id || p.veiculo_placa).length;
-                        const sem = u.pacientes.length - comV;
-                        const pax = u.pacientes.reduce((s, p) => s + lugaresDeAgendamento(p), 0);
-                        const acompUni = u.pacientes.reduce((s, p) => s + getAcompanhantes(p).length, 0);
-                        return (
-                          <div key={u.unidade}>
-                            <div className="px-4 py-2 bg-primary/10 border-y border-primary/20 flex flex-wrap items-center gap-3">
-                              <label className="inline-flex items-center gap-2 cursor-pointer">
-                                <TriCheckbox ids={idsUni} />
-                                <span className="font-semibold text-sm">🏥 {u.unidade}</span>
-                              </label>
-                              <span className="text-xs text-muted-foreground">
-                                {u.pacientes.length} paciente{u.pacientes.length === 1 ? "" : "s"} · {acompUni} acomp. · <span className="text-primary font-semibold">{pax} passageiro{pax === 1 ? "" : "s"}</span>
-                                {" · "}
-                                {sem > 0 ? <span className="text-warning font-semibold">{sem} sem veículo</span> : <span className="text-success font-semibold">ok</span>}
+
+            {!recolhido && (
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead className="bg-card">
+                    <tr className="text-left text-[10px] uppercase tracking-wide text-muted-foreground border-b">
+                      <th className="w-8 px-3 py-2"></th>
+                      <th className="w-16 px-2 py-2 text-center">Horário</th>
+                      <th className="px-2 py-2">Paciente</th>
+                      <th className="px-2 py-2">Unidade</th>
+                      <th className="w-24 px-2 py-2 text-center">Passageiros</th>
+                      <th className="px-2 py-2">Transporte</th>
+                      <th className="w-24 px-2 py-2">Status</th>
+                      <th className="w-32 px-2 py-2 text-right">Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {mun.pacientes.map((p, idx) => {
+                      const semVeic = !p.veiculo_id && !p.veiculo_placa;
+                      const semMot = !p.motorista_id && !p.motorista_nome;
+                      const acompCount = getAcompanhantes(p).length;
+                      const pax = lugaresDeAgendamento(p);
+                      const sit = getStatusIdentificacaoAcompanhantes(p);
+                      const horario = (p.horario_procedimento ?? "").slice(0, 5);
+                      const horarioAnterior = idx > 0 ? (mun.pacientes[idx - 1].horario_procedimento ?? "").slice(0, 5) : null;
+                      const primeiroDoHorario = horario !== horarioAnterior;
+                      const dt = new Date(`${p.data_viagem}T${horario || "00:00"}:00`);
+                      const proximoMin = (dt.getTime() - agora.getTime()) / 60000;
+                      const proximo = proximoMin >= 0 && proximoMin <= 120;
+                      const expandido = expandidos.has(p.id);
+                      const cancelado = p.status === "Cancelado";
+
+                      // ids do mesmo município+horário (para checkbox por horário na primeira linha do grupo)
+                      const idsMesmoHorario = mun.pacientes
+                        .filter((x) => (x.horario_procedimento ?? "").slice(0, 5) === horario && x.status !== "Cancelado")
+                        .map((x) => x.id);
+
+                      return (
+                        <>
+                          <tr
+                            key={p.id}
+                            className={`border-t hover:bg-muted/40 cursor-pointer ${primeiroDoHorario ? "border-t-2 border-t-muted" : ""} ${cancelado ? "opacity-60" : ""}`}
+                            onClick={() => toggleExpand(p.id)}
+                          >
+                            <td className="px-3 py-2 align-middle" onClick={(e) => e.stopPropagation()}>
+                              <input
+                                type="checkbox"
+                                checked={selecionados.has(p.id)}
+                                disabled={cancelado}
+                                onChange={() => onToggleSel(p.id)}
+                              />
+                            </td>
+                            <td className="px-2 py-2 text-center align-middle" onClick={(e) => e.stopPropagation()}>
+                              {primeiroDoHorario ? (
+                                <label className="inline-flex items-center gap-1 cursor-pointer" title="Selecionar todos deste horário">
+                                  <TriCheckbox ids={idsMesmoHorario} />
+                                  <span className="font-mono font-semibold text-primary text-sm">{horario}</span>
+                                </label>
+                              ) : (
+                                <span className="font-mono text-muted-foreground text-[11px]">{horario}</span>
+                              )}
+                            </td>
+                            <td className="px-2 py-2 align-middle">
+                              <div className="font-semibold text-sm leading-tight">{p.nome_paciente}</div>
+                              <div className="text-[10px] text-muted-foreground">
+                                {p.idade !== null && <>{p.idade} anos</>}
+                                {!compacto && p.cpf && <> · <span className="font-mono">{p.cpf}</span></>}
+                                {!compacto && p.telefone && <> · {p.telefone}</>}
+                              </div>
+                            </td>
+                            <td className="px-2 py-2 align-middle max-w-[220px]">
+                              <div className="truncate text-[12px]" title={p.unidade_destino}>
+                                {p.unidade_destino}
+                              </div>
+                              {!compacto && p.procedimento && (
+                                <div className="text-[10px] text-muted-foreground italic truncate" title={p.procedimento}>
+                                  {p.procedimento}
+                                </div>
+                              )}
+                            </td>
+                            <td className="px-2 py-2 text-center align-middle">
+                              <span
+                                className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-primary/10 text-primary font-semibold"
+                                title={acompCount > 0 ? `Paciente + ${acompCount} acompanhante${acompCount === 1 ? "" : "s"}` : "Somente paciente"}
+                              >
+                                <Users className="h-3 w-3" />
+                                {pax}
                               </span>
-                            </div>
-                            <ul>
-                              {u.pacientes.map((p) => {
-                                const semVeic = !p.veiculo_id && !p.veiculo_placa;
-                                const acompCount = getAcompanhantes(p).length;
-                                const pax = lugaresDeAgendamento(p);
-                                const sit = getStatusIdentificacaoAcompanhantes(p);
-                                const dt = new Date(`${p.data_viagem}T${(p.horario_procedimento ?? "00:00").slice(0,5)}:00`);
-                                const proximoMin = (dt.getTime() - agora.getTime()) / 60000;
-                                const proximo = proximoMin >= 0 && proximoMin <= 120;
-                                return (
-                                  <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 border-t text-xs hover:bg-muted/30">
-                                    <input
-                                      type="checkbox"
-                                      checked={selecionados.has(p.id)}
-                                      disabled={p.status === "Cancelado"}
-                                      onChange={() => onToggleSel(p.id)}
-                                    />
-                                    <span className="font-medium min-w-48 flex-1">
-                                      {p.nome_paciente}
-                                      {p.idade !== null && <span className="text-muted-foreground font-normal"> · {p.idade}a</span>}
-                                    </span>
-                                    <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-primary/10 text-primary font-semibold">
-                                      <Users className="h-3 w-3" />
-                                      {pax} passageiro{pax === 1 ? "" : "s"}
-                                    </span>
-                                    {acompCount > 0 && (
-                                      <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${sit.pendentes === 0 ? "bg-success/15 text-success" : "bg-warning/20 text-warning"}`}>
-                                        {sit.pendentes === 0 ? "Acomp. identificados" : sit.identificados === 0 ? `${sit.total} acomp. pendente${sit.total === 1 ? "" : "s"}` : `${sit.identificados}/${sit.total} identificados`}
-                                      </span>
-                                    )}
-                                    {!compacto && <span className="font-mono text-muted-foreground">{p.cpf}</span>}
-                                    {!compacto && p.telefone && <span className="text-muted-foreground">{p.telefone}</span>}
-                                    {!compacto && p.procedimento && <span className="text-muted-foreground italic truncate max-w-40">{p.procedimento}</span>}
-                                    <StatusBadge status={p.status} />
-                                    {semVeic ? (
-                                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-warning/20 text-warning font-semibold">SEM VEÍCULO</span>
-                                    ) : (
-                                      <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-success/15 text-success font-semibold">
-                                        <Truck className="h-3 w-3" />
-                                        {p.veiculo_placa || p.veiculo}
-                                        {p.motorista_nome && <span className="font-normal">· 👤 {p.motorista_nome}</span>}
-                                      </span>
-                                    )}
-                                    {proximo && <span className="text-[10px] px-1.5 py-0.5 rounded bg-destructive/15 text-destructive font-semibold">HORÁRIO PRÓXIMO</span>}
-                                    <div className="ml-auto flex items-center gap-1">
-                                      <button
-                                        onClick={() => onDefinirTransporte(p)}
-                                        className="inline-flex items-center gap-1 px-2 py-1 rounded bg-primary text-primary-foreground text-[11px] font-semibold hover:opacity-90"
-                                        title="Anexar veículo / motorista"
-                                      >
-                                        <Truck className="h-3 w-3" /> {semVeic ? "Definir" : "Editar"}
-                                      </button>
-                                      <button onClick={() => window.open(`/voucher/${p.id}`, "_blank")} className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded hover:bg-muted" title="Voucher">
-                                        <Printer className="h-3 w-3" />
-                                      </button>
-                                      <button onClick={() => onEditar(p)} className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded hover:bg-primary-soft text-primary" title="Editar">
-                                        <Pencil className="h-3 w-3" />
-                                      </button>
-                                      {p.status !== "Cancelado" && (
-                                        <button onClick={() => onCancelar(p)} className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded hover:bg-destructive/10 text-destructive" title="Cancelar">
-                                          <X className="h-3 w-3" />
-                                        </button>
-                                      )}
+                              {acompCount > 0 && sit.pendentes > 0 && (
+                                <div className="text-[9px] text-warning font-semibold mt-0.5">acomp. pendente</div>
+                              )}
+                            </td>
+                            <td className="px-2 py-2 align-middle">
+                              {semVeic ? (
+                                <span className="text-[11px] px-2 py-0.5 rounded bg-warning/20 text-warning font-semibold">Sem veículo</span>
+                              ) : (
+                                <div className="leading-tight">
+                                  <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-success">
+                                    <Truck className="h-3 w-3" />
+                                    {(p.veiculo || p.veiculo_placa) ?? ""}
+                                    {p.veiculo_placa && p.veiculo && <span className="font-mono text-muted-foreground"> · {p.veiculo_placa}</span>}
+                                  </div>
+                                  <div className="text-[10px] text-muted-foreground">
+                                    {semMot ? <span className="text-warning">Motorista pendente</span> : p.motorista_nome}
+                                  </div>
+                                </div>
+                              )}
+                              {proximo && <div className="text-[9px] text-destructive font-semibold mt-0.5">HORÁRIO PRÓXIMO</div>}
+                            </td>
+                            <td className="px-2 py-2 align-middle">
+                              <StatusBadge status={p.status} />
+                            </td>
+                            <td className="px-2 py-2 align-middle" onClick={(e) => e.stopPropagation()}>
+                              <div className="flex items-center gap-0.5 justify-end">
+                                <button
+                                  onClick={() => onDefinirTransporte(p)}
+                                  className="p-1.5 rounded hover:bg-primary/10 text-primary"
+                                  title={semVeic ? "Definir transporte" : "Editar transporte"}
+                                >
+                                  <Truck className="h-3.5 w-3.5" />
+                                </button>
+                                <button onClick={() => window.open(`/voucher/${p.id}`, "_blank")} className="p-1.5 rounded hover:bg-muted" title="Voucher">
+                                  <Printer className="h-3.5 w-3.5" />
+                                </button>
+                                <button onClick={() => onEditar(p)} className="p-1.5 rounded hover:bg-muted text-primary" title="Editar">
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </button>
+                                {!cancelado && (
+                                  <button onClick={() => onCancelar(p)} className="p-1.5 rounded hover:bg-destructive/10 text-destructive" title="Cancelar">
+                                    <X className="h-3.5 w-3.5" />
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                          {expandido && (
+                            <tr key={`${p.id}-detalhes`} className="bg-muted/20 border-t">
+                              <td></td>
+                              <td colSpan={7} className="px-4 py-3">
+                                <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-1 text-[11px]">
+                                  <div><span className="text-muted-foreground">CPF:</span> <span className="font-mono">{p.cpf}</span></div>
+                                  {p.cns && <div><span className="text-muted-foreground">CNS:</span> <span className="font-mono">{p.cns}</span></div>}
+                                  {p.telefone && <div><span className="text-muted-foreground">Telefone:</span> {p.telefone}</div>}
+                                  {p.cep && <div><span className="text-muted-foreground">CEP:</span> {p.cep}</div>}
+                                  {(p.logradouro || p.bairro || p.cidade) && (
+                                    <div className="col-span-2">
+                                      <span className="text-muted-foreground">Endereço:</span>{" "}
+                                      {[p.logradouro, p.numero, p.bairro, p.cidade, p.estado].filter(Boolean).join(", ")}
                                     </div>
-                                  </li>
-                                );
-                              })}
-                            </ul>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+                                  )}
+                                  <div><span className="text-muted-foreground">Procedimento:</span> {p.procedimento}</div>
+                                  <div className="col-span-2">
+                                    <span className="text-muted-foreground">Acompanhantes:</span> {sit.label}
+                                  </div>
+                                  {p.observacoes && (
+                                    <div className="col-span-full">
+                                      <span className="text-muted-foreground">Observações:</span> {p.observacoes}
+                                    </div>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         );
       })}
     </div>
   );
 }
+
 
 
 function EditDialog({ row, onClose }: { row: Agendamento; onClose: () => void }) {
