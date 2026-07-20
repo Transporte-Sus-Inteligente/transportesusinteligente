@@ -43,7 +43,6 @@ export type Database = {
           acompanhantes: Json
           atualizado_por: string | null
           bairro: string | null
-          carro_passeio_obrigatorio: boolean
           cep: string | null
           cidade: string | null
           cns: string | null
@@ -79,6 +78,7 @@ export type Database = {
           procedimento: string
           programacao_hemodialise_id: string | null
           raca_cor: string | null
+          restricao_veiculo: string
           status: Database["public"]["Enums"]["agendamento_status"]
           telefone: string
           tipo_atendimento_municipal: string | null
@@ -94,7 +94,6 @@ export type Database = {
           acompanhantes?: Json
           atualizado_por?: string | null
           bairro?: string | null
-          carro_passeio_obrigatorio?: boolean
           cep?: string | null
           cidade?: string | null
           cns?: string | null
@@ -130,6 +129,7 @@ export type Database = {
           procedimento: string
           programacao_hemodialise_id?: string | null
           raca_cor?: string | null
+          restricao_veiculo?: string
           status?: Database["public"]["Enums"]["agendamento_status"]
           telefone: string
           tipo_atendimento_municipal?: string | null
@@ -145,7 +145,6 @@ export type Database = {
           acompanhantes?: Json
           atualizado_por?: string | null
           bairro?: string | null
-          carro_passeio_obrigatorio?: boolean
           cep?: string | null
           cidade?: string | null
           cns?: string | null
@@ -181,6 +180,7 @@ export type Database = {
           procedimento?: string
           programacao_hemodialise_id?: string | null
           raca_cor?: string | null
+          restricao_veiculo?: string
           status?: Database["public"]["Enums"]["agendamento_status"]
           telefone?: string
           tipo_atendimento_municipal?: string | null
