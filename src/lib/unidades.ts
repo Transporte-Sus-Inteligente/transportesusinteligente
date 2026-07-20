@@ -54,6 +54,40 @@ export async function criarUnidade(input: UnidadeInsert): Promise<Unidade> {
   return data;
 }
 
+function normNome(v?: string | null): string {
+  return (v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toUpperCase();
+}
+
+/** Busca unidade equivalente (mesmo nome normalizado + mesmo município). */
+export async function encontrarUnidadeEquivalente(
+  nome: string,
+  municipio: string,
+): Promise<Unidade | null> {
+  const n = normNome(nome);
+  const m = normNome(municipio);
+  if (!n || !m) return null;
+  const { data } = await supabase
+    .from("unidades_saude")
+    .select("*")
+    .ilike("municipio", m)
+    .limit(200);
+  if (!data) return null;
+  for (const u of data) {
+    if (normNome(u.nome) === n && normNome(u.municipio) === m) return u;
+  }
+  return null;
+}
+
+/** Cria unidade se ainda não existir; retorna a unidade final (nova ou existente) + flag. */
+export async function criarOuLocalizarUnidade(
+  input: UnidadeInsert,
+): Promise<{ unidade: Unidade; jaExistia: boolean }> {
+  const existente = await encontrarUnidadeEquivalente(input.nome, input.municipio);
+  if (existente) return { unidade: existente, jaExistia: true };
+  const unidade = await criarUnidade(input);
+  return { unidade, jaExistia: false };
+}
+
 export async function atualizarUnidade(id: string, patch: Partial<UnidadeInsert>): Promise<Unidade> {
   const payload = normalizarUnidadeParcial(patch);
   const { data, error } = await supabase.from("unidades_saude").update(payload).eq("id", id).select().single();
