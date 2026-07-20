@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Check, ChevronsUpDown } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Check, ChevronsUpDown, Plus, X } from "lucide-react";
+import { toast } from "sonner";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { listarUnidades, type Unidade } from "@/lib/unidades";
+import { listarUnidades, criarOuLocalizarUnidade, type Unidade, type UnidadeInsert } from "@/lib/unidades";
 import { cn } from "@/lib/utils";
 
 function norm(v?: string | null) {
@@ -26,6 +27,9 @@ export function UnidadeCombobox({
   required?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [criando, setCriando] = useState(false);
+  const [nomeInicial, setNomeInicial] = useState("");
+  const qc = useQueryClient();
   const { data: unidades = [] } = useQuery({ queryKey: ["unidades-todas"], queryFn: () => listarUnidades("") });
 
   const lista = useMemo(() => {
@@ -34,6 +38,16 @@ export function UnidadeCombobox({
     const filtradas = unidades.filter((u) => norm(u.municipio) === m);
     return filtradas.length > 0 ? filtradas : unidades;
   }, [unidades, municipio]);
+
+  function abrirCadastro(termo: string) {
+    if (!municipio || !municipio.trim()) {
+      toast.error("Selecione primeiro o município da unidade.");
+      return;
+    }
+    setNomeInicial(termo.trim());
+    setOpen(false);
+    setCriando(true);
+  }
 
   return (
     <>
@@ -57,7 +71,18 @@ export function UnidadeCombobox({
           <Command shouldFilter>
             <CommandInput placeholder="Buscar unidade…" />
             <CommandList>
-              <CommandEmpty>Nenhuma unidade encontrada.</CommandEmpty>
+              <CommandEmpty>
+                <div className="p-2 text-xs space-y-2">
+                  <p className="text-muted-foreground">Nenhuma unidade encontrada.</p>
+                  <button
+                    type="button"
+                    onClick={() => abrirCadastro("")}
+                    className="w-full inline-flex items-center gap-1.5 justify-center h-8 rounded bg-primary text-primary-foreground text-xs font-semibold"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Cadastrar nova unidade
+                  </button>
+                </div>
+              </CommandEmpty>
               <CommandGroup>
                 {lista.map((u) => (
                   <CommandItem
@@ -78,11 +103,19 @@ export function UnidadeCombobox({
                   </CommandItem>
                 ))}
               </CommandGroup>
+              <div className="border-t p-2">
+                <button
+                  type="button"
+                  onClick={() => abrirCadastro("")}
+                  className="w-full inline-flex items-center gap-1.5 justify-center h-8 rounded border text-xs font-semibold hover:bg-muted"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Cadastrar nova unidade
+                </button>
+              </div>
             </CommandList>
           </Command>
         </PopoverContent>
       </Popover>
-      {/* hidden input for native required validation */}
       {required && (
         <input
           tabIndex={-1}
@@ -94,7 +127,105 @@ export function UnidadeCombobox({
           style={{ position: "absolute", opacity: 0, height: 0, width: 0, pointerEvents: "none" }}
         />
       )}
+      {criando && (
+        <CadastroRapidoUnidadeDialog
+          nomeInicial={nomeInicial}
+          municipio={municipio ?? ""}
+          onClose={() => setCriando(false)}
+          onSaved={(u, jaExistia) => {
+            qc.invalidateQueries({ queryKey: ["unidades-todas"] });
+            qc.invalidateQueries({ queryKey: ["unidades"] });
+            onChange(u.nome, u);
+            setCriando(false);
+            if (jaExistia) toast.info("Esta unidade já estava cadastrada — selecionada automaticamente.");
+            else toast.success("Unidade cadastrada.");
+          }}
+        />
+      )}
     </>
+  );
+}
+
+function CadastroRapidoUnidadeDialog({
+  nomeInicial,
+  municipio,
+  onClose,
+  onSaved,
+}: {
+  nomeInicial: string;
+  municipio: string;
+  onClose: () => void;
+  onSaved: (u: Unidade, jaExistia: boolean) => void;
+}) {
+  const [v, setV] = useState<UnidadeInsert>({
+    nome: nomeInicial,
+    endereco: "",
+    cep: "",
+    bairro: "",
+    municipio,
+    estado: "",
+    complemento: "",
+    referencia: "",
+  });
+  const [saving, setSaving] = useState(false);
+  function up<K extends keyof UnidadeInsert>(k: K, val: UnidadeInsert[K]) {
+    setV((s) => ({ ...s, [k]: val }));
+  }
+  async function salvar(e: React.FormEvent) {
+    e.preventDefault();
+    if (saving) return;
+    setSaving(true);
+    try {
+      const { unidade, jaExistia } = await criarOuLocalizarUnidade(v);
+      onSaved(unidade, jaExistia);
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <div className="fixed inset-0 z-[60] bg-black/50 grid place-items-center p-4" onClick={onClose}>
+      <div className="bg-card rounded-xl border shadow-2xl max-w-xl w-full max-h-[90vh] overflow-auto" onClick={(e) => e.stopPropagation()}>
+        <header className="px-6 py-4 border-b flex items-center justify-between">
+          <div>
+            <h2 className="font-semibold">Cadastrar nova unidade</h2>
+            <p className="text-[11px] text-muted-foreground">A unidade será salva na base oficial e selecionada no agendamento.</p>
+          </div>
+          <button type="button" onClick={onClose} className="p-1 hover:bg-muted rounded"><X className="h-4 w-4" /></button>
+        </header>
+        <form onSubmit={salvar} className="p-6 grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+          <L label="Município *" full>
+            <input required className="ui" value={v.municipio ?? ""} onChange={(e) => up("municipio", e.target.value)} />
+          </L>
+          <L label="Nome da unidade *" full>
+            <input required autoFocus className="ui" value={v.nome ?? ""} onChange={(e) => up("nome", e.target.value)} />
+          </L>
+          <L label="Endereço *" full><input required className="ui" value={v.endereco ?? ""} onChange={(e) => up("endereco", e.target.value)} /></L>
+          <L label="CEP *"><input required className="ui" value={v.cep ?? ""} onChange={(e) => up("cep", e.target.value)} placeholder="00000-000" /></L>
+          <L label="Bairro *"><input required className="ui" value={v.bairro ?? ""} onChange={(e) => up("bairro", e.target.value)} /></L>
+          <L label="UF *"><input required maxLength={2} className="ui" value={v.estado ?? ""} onChange={(e) => up("estado", e.target.value.toUpperCase())} /></L>
+          <L label="Complemento"><input className="ui" value={v.complemento ?? ""} onChange={(e) => up("complemento", e.target.value)} /></L>
+          <L label="Ponto de referência" full><input className="ui" value={v.referencia ?? ""} onChange={(e) => up("referencia", e.target.value)} /></L>
+          <div className="md:col-span-2 flex justify-end gap-2 pt-2">
+            <button type="button" onClick={onClose} className="h-10 px-4 rounded border text-sm">Cancelar</button>
+            <button type="submit" disabled={saving} className="h-10 px-4 rounded bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-60 inline-flex items-center gap-2">
+              <Plus className="h-4 w-4" /> {saving ? "Salvando…" : "Salvar unidade"}
+            </button>
+          </div>
+          <style>{`.ui{width:100%;height:2.5rem;padding:0 .75rem;border:1px solid var(--color-border);border-radius:.5rem;background:var(--color-background);font-size:.875rem;outline:none;} .ui:focus{border-color:var(--color-primary);}`}</style>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function L({ label, full, children }: { label: string; full?: boolean; children: React.ReactNode }) {
+  return (
+    <label className={`block ${full ? "md:col-span-2" : ""}`}>
+      <span className="block text-[11px] font-medium text-muted-foreground mb-1">{label}</span>
+      {children}
+    </label>
   );
 }
 
@@ -144,15 +275,7 @@ export function MunicipioCombobox({
         </PopoverTrigger>
         <PopoverContent className="p-0 w-(--radix-popover-trigger-width) min-w-[240px]" align="start">
           <Command shouldFilter>
-            <CommandInput
-              placeholder="Buscar município…"
-              onValueChange={(v) => {
-                // permite digitar valor livre que ainda não existe na lista
-                if (v && !municipios.some((m) => norm(m) === norm(v))) {
-                  // mantém estado, só preenche ao confirmar via Enter no item virtual
-                }
-              }}
-            />
+            <CommandInput placeholder="Buscar município…" />
             <CommandList>
               <CommandEmpty>Nenhum município cadastrado.</CommandEmpty>
               <CommandGroup>

@@ -40,9 +40,87 @@ export const TIPOS: TipoVeiculo[] = ["VAN", "CARRO_PASSEIO", "AMBULANCIA", "ONIB
 /** Tipos considerados "carro de passeio" para fins de restrição operacional.
  *  Ambulância/van/micro/ônibus NÃO entram, mesmo com poucos lugares. */
 export const TIPOS_CARRO_PASSEIO: TipoVeiculo[] = ["CARRO_PASSEIO", "CARRO_ASSISTENCIA", "CARRO_SUBSTITUTO"];
+export const TIPOS_AMBULANCIA: TipoVeiculo[] = ["AMBULANCIA"];
 
 export function isCarroPasseio(tipo: string | null | undefined): boolean {
   return TIPOS_CARRO_PASSEIO.includes(String(tipo ?? "") as TipoVeiculo);
+}
+export function isAmbulancia(tipo: string | null | undefined): boolean {
+  return TIPOS_AMBULANCIA.includes(String(tipo ?? "") as TipoVeiculo);
+}
+
+/** Restrição operacional cadastrada no agendamento. Fonte única de verdade. */
+export type RestricaoVeiculo =
+  | "sem_restricao"
+  | "carro_passeio"
+  | "ambulancia"
+  | "carro_passeio_ou_ambulancia";
+
+export const RESTRICAO_VEICULO_LABEL: Record<RestricaoVeiculo, string> = {
+  sem_restricao: "Sem restrição",
+  carro_passeio: "Carro de passeio",
+  ambulancia: "Ambulância",
+  carro_passeio_ou_ambulancia: "Carro de passeio ou ambulância",
+};
+
+export const RESTRICAO_VEICULO_BADGE: Record<RestricaoVeiculo, string> = {
+  sem_restricao: "",
+  carro_passeio: "Carro de passeio",
+  ambulancia: "Ambulância",
+  carro_passeio_ou_ambulancia: "Passeio ou ambulância",
+};
+
+export function getRestricaoVeiculo(r: { restricao_veiculo?: string | null }): RestricaoVeiculo {
+  const v = String(r.restricao_veiculo ?? "sem_restricao");
+  if (v === "carro_passeio" || v === "ambulancia" || v === "carro_passeio_ou_ambulancia") return v;
+  return "sem_restricao";
+}
+
+/** Retorna o conjunto de tipos de veículo aceitos por uma restrição. `null` = sem limite. */
+export function tiposPermitidosPorRestricao(r: RestricaoVeiculo): Set<TipoVeiculo> | null {
+  if (r === "sem_restricao") return null;
+  if (r === "carro_passeio") return new Set(TIPOS_CARRO_PASSEIO);
+  if (r === "ambulancia") return new Set(TIPOS_AMBULANCIA);
+  return new Set([...TIPOS_CARRO_PASSEIO, ...TIPOS_AMBULANCIA]);
+}
+
+export function veiculoCompativelComRestricao(
+  tipo: string | null | undefined,
+  r: RestricaoVeiculo,
+): boolean {
+  const permitidos = tiposPermitidosPorRestricao(r);
+  if (!permitidos) return true;
+  return permitidos.has(String(tipo ?? "") as TipoVeiculo);
+}
+
+/** Interseção das restrições de vários agendamentos. Retorna `null` quando incompatíveis. */
+export function intersecaoRestricoes(lista: RestricaoVeiculo[]): {
+  restricao: RestricaoVeiculo;
+  permitidos: Set<TipoVeiculo> | null;
+  incompativel: boolean;
+} {
+  let permitidos: Set<TipoVeiculo> | null = null;
+  for (const r of lista) {
+    const set = tiposPermitidosPorRestricao(r);
+    if (!set) continue;
+    if (permitidos === null) { permitidos = new Set(set); continue; }
+    const novo = new Set<TipoVeiculo>();
+    for (const t of permitidos) if (set.has(t)) novo.add(t);
+    permitidos = novo;
+  }
+  if (permitidos === null) {
+    return { restricao: "sem_restricao", permitidos: null, incompativel: false };
+  }
+  if (permitidos.size === 0) {
+    return { restricao: "sem_restricao", permitidos, incompativel: true };
+  }
+  const temPasseio = [...permitidos].some((t) => TIPOS_CARRO_PASSEIO.includes(t));
+  const temAmb = [...permitidos].some((t) => TIPOS_AMBULANCIA.includes(t));
+  let restricao: RestricaoVeiculo = "sem_restricao";
+  if (temPasseio && temAmb) restricao = "carro_passeio_ou_ambulancia";
+  else if (temPasseio) restricao = "carro_passeio";
+  else if (temAmb) restricao = "ambulancia";
+  return { restricao, permitidos, incompativel: false };
 }
 
 export type Ocupacao = {

@@ -8,7 +8,12 @@ import {
   getStatusIdentificacaoAcompanhantes,
   ajustarQuantidadeAcompanhantes,
 } from "@/lib/agendamentos";
-import { listarVeiculos, calcularOcupacao, lugaresDeAgendamento, detectarConflitoHorario, isCarroPasseio, type TipoVeiculo } from "@/lib/veiculos";
+import {
+  listarVeiculos, calcularOcupacao, lugaresDeAgendamento, detectarConflitoHorario,
+  getRestricaoVeiculo, veiculoCompativelComRestricao, tiposPermitidosPorRestricao,
+  RESTRICAO_VEICULO_LABEL, RESTRICAO_VEICULO_BADGE,
+  type TipoVeiculo, type RestricaoVeiculo,
+} from "@/lib/veiculos";
 import { listarMotoristas } from "@/lib/motoristas";
 import { exportarExcel, gerarRelatorioPDF } from "@/lib/exporters";
 import { PageHeader } from "@/components/AppShell";
@@ -67,7 +72,7 @@ function BaseDados() {
   const [status, setStatus] = useState<StatusAgendamento | "">("");
   const [situacao, setSituacao] = useState<SituacaoTransporte>("");
   const [faixaPax, setFaixaPax] = useState<FaixaPassageiros>("");
-  const [restricao, setRestricao] = useState<"" | "sem_restricao" | "carro_passeio">("");
+  const [restricao, setRestricao] = useState<"" | RestricaoVeiculo>("");
   const [modoCompacto, setModoCompacto] = useState(true);
   const [maisFiltros, setMaisFiltros] = useState(false);
   const [editing, setEditing] = useState<Agendamento | null>(null);
@@ -108,9 +113,8 @@ function BaseDados() {
       if (faixaPax === "1" && pax !== 1) return false;
       if (faixaPax === "2" && pax !== 2) return false;
       if (faixaPax === "3+" && pax < 3) return false;
-      const carroObr = !!(r as { carro_passeio_obrigatorio?: boolean }).carro_passeio_obrigatorio;
-      if (restricao === "carro_passeio" && !carroObr) return false;
-      if (restricao === "sem_restricao" && carroObr) return false;
+      const rest = getRestricaoVeiculo(r);
+      if (restricao && rest !== restricao) return false;
       return true;
     });
     return [...arr].sort((a, b) => {
@@ -260,10 +264,12 @@ function BaseDados() {
                 <option value="2">2 passageiros</option>
                 <option value="3+">3 ou mais</option>
               </select>
-              <select value={restricao} onChange={(e) => setRestricao(e.target.value as "" | "sem_restricao" | "carro_passeio")} className="filter">
+              <select value={restricao} onChange={(e) => setRestricao(e.target.value as "" | RestricaoVeiculo)} className="filter">
                 <option value="">Restrição de veículo: todos</option>
                 <option value="sem_restricao">Sem restrição</option>
-                <option value="carro_passeio">Carro de passeio obrigatório</option>
+                <option value="carro_passeio">Carro de passeio</option>
+                <option value="ambulancia">Ambulância</option>
+                <option value="carro_passeio_ou_ambulancia">Carro de passeio ou ambulância</option>
               </select>
             </div>
           )}
@@ -574,14 +580,18 @@ function GruposLogistica({ rows, compacto, onDefinirTransporte, onEditar, onCanc
                               {acompCount > 0 && sit.pendentes > 0 && (
                                 <div className="text-[9px] text-warning font-semibold mt-0.5">acomp. pendente</div>
                               )}
-                              {(p as { carro_passeio_obrigatorio?: boolean }).carro_passeio_obrigatorio && (
-                                <div
-                                  className="inline-flex items-center gap-1 text-[9px] font-semibold mt-0.5 px-1.5 py-0.5 rounded bg-warning/15 text-warning border border-warning/30"
-                                  title="Este agendamento exige carro de passeio"
-                                >
-                                  <Car className="h-2.5 w-2.5" /> Carro de passeio
-                                </div>
-                              )}
+                              {(() => {
+                                const rest = getRestricaoVeiculo(p);
+                                if (rest === "sem_restricao") return null;
+                                return (
+                                  <div
+                                    className="inline-flex items-center gap-1 text-[9px] font-semibold mt-0.5 px-1.5 py-0.5 rounded bg-warning/15 text-warning border border-warning/30"
+                                    title={`Necessidade: ${RESTRICAO_VEICULO_LABEL[rest]}`}
+                                  >
+                                    <Car className="h-2.5 w-2.5" /> {RESTRICAO_VEICULO_BADGE[rest]}
+                                  </div>
+                                );
+                              })()}
                             </td>
                             <td className="px-2 py-2 align-middle">
                               {semVeic ? (
@@ -647,9 +657,11 @@ function GruposLogistica({ rows, compacto, onDefinirTransporte, onEditar, onCanc
                                   </div>
                                   <div className="col-span-2">
                                     <span className="text-muted-foreground">Restrição de veículo:</span>{" "}
-                                    {(p as { carro_passeio_obrigatorio?: boolean }).carro_passeio_obrigatorio
-                                      ? <span className="text-warning font-semibold">Carro de passeio obrigatório</span>
-                                      : "Sem restrição"}
+                                    {(() => {
+                                      const rest = getRestricaoVeiculo(p);
+                                      if (rest === "sem_restricao") return "Sem restrição";
+                                      return <span className="text-warning font-semibold">{RESTRICAO_VEICULO_LABEL[rest]}</span>;
+                                    })()}
                                   </div>
                                   {p.observacoes && (
                                     <div className="col-span-full">
@@ -788,26 +800,25 @@ function EditDialog({ row, onClose }: { row: Agendamento; onClose: () => void })
         <Lbl label="Observações" full>
           <textarea className="i min-h-20" value={form.observacoes ?? ""} onChange={(e) => set("observacoes", e.target.value)} />
         </Lbl>
-        <Lbl label="Restrição de veículo" full>
-          <label className="inline-flex items-start gap-2 text-xs cursor-pointer">
-            <input
-              type="checkbox"
-              checked={!!(form as { carro_passeio_obrigatorio?: boolean }).carro_passeio_obrigatorio}
-              onChange={(e) => setForm((s) => ({ ...s, carro_passeio_obrigatorio: e.target.checked } as typeof s))}
-              className="mt-0.5"
-            />
-            <span>
-              <strong>Exige carro de passeio</strong>
-              <span className="block text-muted-foreground">
-                Marque quando o paciente não puder ser transportado em van, ambulância ou veículo coletivo.
-                {(form as { veiculo_id?: string | null }).veiculo_id && (form as { carro_passeio_obrigatorio?: boolean }).carro_passeio_obrigatorio && (
-                  <span className="block text-warning font-semibold mt-1">
-                    Atenção: já existe veículo atribuído. A Logística deverá revisar a compatibilidade.
-                  </span>
-                )}
+        <Lbl label="Necessidade de veículo" full>
+          <select
+            className="i"
+            value={getRestricaoVeiculo(form)}
+            onChange={(e) => setForm((s) => ({ ...s, restricao_veiculo: e.target.value } as typeof s))}
+          >
+            <option value="sem_restricao">{RESTRICAO_VEICULO_LABEL.sem_restricao}</option>
+            <option value="carro_passeio">{RESTRICAO_VEICULO_LABEL.carro_passeio}</option>
+            <option value="ambulancia">{RESTRICAO_VEICULO_LABEL.ambulancia}</option>
+            <option value="carro_passeio_ou_ambulancia">{RESTRICAO_VEICULO_LABEL.carro_passeio_ou_ambulancia}</option>
+          </select>
+          <p className="text-[11px] text-muted-foreground mt-1">
+            Informe somente quando houver exigência específica de tipo de veículo para este paciente.
+            {(form as { veiculo_id?: string | null }).veiculo_id && getRestricaoVeiculo(form) !== "sem_restricao" && (
+              <span className="block text-warning font-semibold mt-1">
+                Atenção: já existe veículo atribuído. A Logística deverá revisar a compatibilidade.
               </span>
-            </span>
-          </label>
+            )}
+          </p>
         </Lbl>
       </div>
       <DialogFooter saving={saving} onSave={save} onClose={onClose} />
@@ -925,8 +936,9 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
   }, [veiculo, todos, row.data_viagem, row.id, horarioSaida, horarioRetorno]);
 
   const excede = !!ocupacao && (ocupacao.ocupados + lugaresNecessarios) > ocupacao.capacidade;
-  const exigeCarroPasseio = !!(row as { carro_passeio_obrigatorio?: boolean }).carro_passeio_obrigatorio;
-  const veiculoIncompativel = exigeCarroPasseio && !!veiculo && !isCarroPasseio((veiculo as { tipo?: string }).tipo);
+  const restricao = getRestricaoVeiculo(row);
+  const exigeRestricao = restricao !== "sem_restricao";
+  const veiculoIncompativel = exigeRestricao && !!veiculo && !veiculoCompativelComRestricao((veiculo as { tipo?: string }).tipo, restricao);
 
   // Divergências apenas quando o período coincide (mesma viagem existente)
   const divergencias = useMemo(() => {
@@ -940,7 +952,7 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
 
   async function save() {
     if (veiculoIncompativel) {
-      toast.error("Este agendamento exige carro de passeio. Selecione um veículo compatível.");
+      toast.error(`Necessidade: ${RESTRICAO_VEICULO_LABEL[restricao]}. Selecione um veículo compatível.`);
       return;
     }
     if (veiculoId && excede) {
@@ -1085,10 +1097,13 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
           </div>
         )}
 
-        {exigeCarroPasseio && (
+        {exigeRestricao && (
           <div className="rounded-lg border border-warning/50 bg-warning/10 p-3 text-xs flex items-start gap-2">
             <Car className="h-4 w-4 text-warning mt-0.5 shrink-0" />
-            <span><strong>Este agendamento exige carro de passeio.</strong> Veículos de transporte coletivo, van ou ambulância não podem ser confirmados.</span>
+            <span>
+              <strong>Necessidade específica: {RESTRICAO_VEICULO_LABEL[restricao]}.</strong>{" "}
+              Somente veículos compatíveis podem ser confirmados.
+            </span>
           </div>
         )}
 
@@ -1097,18 +1112,19 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
             <option value="">— Sem veículo —</option>
             {(() => {
               const ativos = veiculos.filter((v) => v.ativo || v.id === veiculoId);
-              const ordenados = exigeCarroPasseio
+              const permitidos = tiposPermitidosPorRestricao(restricao);
+              const ordenados = permitidos
                 ? [...ativos].sort((a, b) => {
-                    const ca = isCarroPasseio((a as { tipo?: string }).tipo) ? 0 : 1;
-                    const cb = isCarroPasseio((b as { tipo?: string }).tipo) ? 0 : 1;
+                    const ca = permitidos.has((a as { tipo?: string }).tipo as TipoVeiculo) ? 0 : 1;
+                    const cb = permitidos.has((b as { tipo?: string }).tipo as TipoVeiculo) ? 0 : 1;
                     return ca - cb;
                   })
                 : ativos;
               return ordenados.map((v) => {
-                const compat = !exigeCarroPasseio || isCarroPasseio((v as { tipo?: string }).tipo);
+                const compat = veiculoCompativelComRestricao((v as { tipo?: string }).tipo, restricao);
                 return (
                   <option key={v.id} value={v.id}>
-                    {compat ? "" : "⚠ "}{v.nome} · {v.placa} · {v.capacidade} lugares{v.ativo ? "" : " (inativo)"}{exigeCarroPasseio && !compat ? " — incompatível" : ""}
+                    {compat ? "" : "⚠ "}{v.nome} · {v.placa} · {v.capacidade} lugares{v.ativo ? "" : " (inativo)"}{!compat ? " — incompatível" : ""}
                   </option>
                 );
               });
@@ -1118,7 +1134,7 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
             <p className="text-[11px] text-warning mt-1">Nenhum veículo cadastrado. Cadastre em <strong>Veículos</strong>.</p>
           )}
           {veiculoIncompativel && (
-            <p className="text-[11px] text-destructive mt-1 font-semibold">Este veículo não é carro de passeio. Escolha um compatível.</p>
+            <p className="text-[11px] text-destructive mt-1 font-semibold">Veículo incompatível com a necessidade ({RESTRICAO_VEICULO_LABEL[restricao]}).</p>
           )}
           {veiculo && (
             <p className="text-[11px] text-muted-foreground mt-1">
