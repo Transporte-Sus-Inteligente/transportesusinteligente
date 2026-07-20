@@ -10,7 +10,7 @@ import {
   buscarPacientes, obterPaciente, upsertPaciente, formatarCPF,
   type Paciente, type PacienteInsert,
 } from "@/lib/pacientes";
-import { listarVeiculos, lugaresDeAgendamento } from "@/lib/veiculos";
+import { listarVeiculos, lugaresDeAgendamento, RESTRICAO_VEICULO_LABEL, type RestricaoVeiculo } from "@/lib/veiculos";
 import { listarMotoristas } from "@/lib/motoristas";
 import { ocupacaoDaViagem, viagemDoVeiculoNoPeriodo, localizarViagemPorHorarioPaciente } from "@/lib/viagens";
 import { detectarProximidade } from "@/lib/proximidade";
@@ -241,7 +241,7 @@ function NovoAgendamento() {
           necessita_acompanhante: l.acompanhantes > 0,
           acompanhantes: acompPlaceholders as never,
           observacoes: l.observacoes || null,
-          carro_passeio_obrigatorio: l.carro_passeio_obrigatorio,
+          restricao_veiculo: l.restricao_veiculo,
           status: anexar || podeVerAcompDetalhes ? "Agendado" : "Aguardando logistica",
           paciente_id: paciente.id,
           ...(anexar ? {
@@ -389,18 +389,20 @@ function NovoAgendamento() {
                     />
                   </div>
                   <input className="inp md:col-span-3" placeholder="Observações desta data (opcional)" value={l.observacoes} onChange={(e) => updateLinha(l.id, { observacoes: e.target.value })} />
-                  <label className="md:col-span-3 inline-flex items-start gap-2 text-xs rounded-md border bg-warning/5 border-warning/30 px-3 py-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={l.carro_passeio_obrigatorio}
-                      onChange={(e) => updateLinha(l.id, { carro_passeio_obrigatorio: e.target.checked })}
-                      className="mt-0.5"
-                    />
-                    <span>
-                      <strong>Exige carro de passeio</strong>
-                      <span className="block text-muted-foreground text-[11px]">
-                        Marque quando o paciente não puder ser transportado em van, ambulância ou veículo coletivo.
-                      </span>
+                  <label className="md:col-span-3 block">
+                    <span className="block text-[11px] font-medium text-muted-foreground mb-1">Necessidade de veículo</span>
+                    <select
+                      className="inp"
+                      value={l.restricao_veiculo}
+                      onChange={(e) => updateLinha(l.id, { restricao_veiculo: e.target.value as RestricaoVeiculo })}
+                    >
+                      <option value="sem_restricao">{RESTRICAO_VEICULO_LABEL.sem_restricao}</option>
+                      <option value="carro_passeio">{RESTRICAO_VEICULO_LABEL.carro_passeio}</option>
+                      <option value="ambulancia">{RESTRICAO_VEICULO_LABEL.ambulancia}</option>
+                      <option value="carro_passeio_ou_ambulancia">{RESTRICAO_VEICULO_LABEL.carro_passeio_ou_ambulancia}</option>
+                    </select>
+                    <span className="block text-[11px] text-muted-foreground mt-1">
+                      Informe somente quando houver exigência específica para o transporte deste paciente.
                     </span>
                   </label>
                 </div>

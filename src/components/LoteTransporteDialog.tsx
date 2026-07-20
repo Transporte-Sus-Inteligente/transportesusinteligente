@@ -7,7 +7,11 @@ import {
   getAcompanhantes,
   type Agendamento,
 } from "@/lib/agendamentos";
-import { listarVeiculos, lugaresDeAgendamento, isCarroPasseio } from "@/lib/veiculos";
+import {
+  listarVeiculos, lugaresDeAgendamento,
+  getRestricaoVeiculo, intersecaoRestricoes, veiculoCompativelComRestricao,
+  RESTRICAO_VEICULO_LABEL,
+} from "@/lib/veiculos";
 import { listarMotoristas } from "@/lib/motoristas";
 import { MunicipioCombobox } from "@/components/UnidadeCombobox";
 
@@ -59,18 +63,27 @@ export function LoteTransporteDialog({ pacientes, onClose, onDone }: Props) {
   const jaComVeiculo = selecionaveis.filter((p) => p.veiculo_id || p.veiculo_placa);
   const excedeCapacidade = !!veiculo && ocupacaoNec > veiculo.capacidade;
   const precisaConfirmarSubstituir = jaComVeiculo.length > 0 && !substituir;
-  const exigemCarroPasseio = selecionaveis.filter(
-    (p) => !!(p as { carro_passeio_obrigatorio?: boolean }).carro_passeio_obrigatorio,
+
+  const restricoesLote = useMemo(
+    () => selecionaveis.map((p) => getRestricaoVeiculo(p)),
+    [selecionaveis],
   );
-  const loteExigeCarroPasseio = exigemCarroPasseio.length > 0;
-  const veiculoIncompativelLote = loteExigeCarroPasseio && !!veiculo && !isCarroPasseio((veiculo as { tipo?: string }).tipo);
+  const intersec = useMemo(() => intersecaoRestricoes(restricoesLote), [restricoesLote]);
+  const loteTemRestricao = restricoesLote.some((r) => r !== "sem_restricao");
+  const veiculoIncompativelLote =
+    !!veiculo && !intersec.incompativel && !veiculoCompativelComRestricao((veiculo as { tipo?: string }).tipo, intersec.restricao);
 
   async function salvar() {
     if (!veiculoId) return toast.error("Selecione um veículo.");
     if (!veiculo) return toast.error("Veículo inválido.");
+    if (intersec.incompativel) {
+      return toast.error(
+        "O lote contém necessidades incompatíveis: há pacientes exclusivos para carro de passeio e pacientes exclusivos para ambulância. Separe a seleção em dois transportes.",
+      );
+    }
     if (veiculoIncompativelLote) {
       return toast.error(
-        `${exigemCarroPasseio.length} paciente(s) do lote exigem carro de passeio. Selecione um veículo compatível.`,
+        `Necessidade do lote: ${RESTRICAO_VEICULO_LABEL[intersec.restricao]}. O veículo escolhido não atende.`,
       );
     }
     if (excedeCapacidade) {
@@ -271,13 +284,24 @@ export function LoteTransporteDialog({ pacientes, onClose, onDone }: Props) {
             </div>
           )}
 
-          {loteExigeCarroPasseio && (
-            <div className={`rounded-lg border p-3 text-xs flex items-start gap-2 ${veiculoIncompativelLote ? "border-destructive/50 bg-destructive/10" : "border-warning/40 bg-warning/10"}`}>
-              <AlertTriangle className={`h-4 w-4 shrink-0 mt-0.5 ${veiculoIncompativelLote ? "text-destructive" : "text-warning"}`} />
-              <div>
-                <strong>{exigemCarroPasseio.length} de {totalPacientes}</strong> paciente(s) selecionados exigem <strong>carro de passeio</strong>.
-                O veículo escolhido para o lote deve ser carro de passeio (van, ambulância ou coletivo não são permitidos).
-                {veiculoIncompativelLote && <div className="mt-1 font-semibold text-destructive">Veículo atual é incompatível — confirmação bloqueada.</div>}
+          {(loteTemRestricao || intersec.incompativel) && (
+            <div className={`rounded-lg border p-3 text-xs flex items-start gap-2 ${intersec.incompativel || veiculoIncompativelLote ? "border-destructive/50 bg-destructive/10" : "border-warning/40 bg-warning/10"}`}>
+              <AlertTriangle className={`h-4 w-4 shrink-0 mt-0.5 ${intersec.incompativel || veiculoIncompativelLote ? "text-destructive" : "text-warning"}`} />
+              <div className="space-y-1">
+                {intersec.incompativel ? (
+                  <div className="font-semibold">
+                    O lote contém necessidades incompatíveis: há pacientes exclusivos para carro de passeio e pacientes exclusivos para ambulância. Separe a seleção em dois transportes.
+                  </div>
+                ) : (
+                  <>
+                    <div>
+                      Necessidade do lote (interseção): <strong>{RESTRICAO_VEICULO_LABEL[intersec.restricao]}</strong>.
+                    </div>
+                    {veiculoIncompativelLote && (
+                      <div className="font-semibold text-destructive">Veículo atual é incompatível — confirmação bloqueada.</div>
+                    )}
+                  </>
+                )}
               </div>
             </div>
           )}
@@ -289,7 +313,7 @@ export function LoteTransporteDialog({ pacientes, onClose, onDone }: Props) {
           </button>
           <button
             onClick={salvar}
-            disabled={saving || excedeCapacidade || !veiculoId || veiculoIncompativelLote}
+            disabled={saving || excedeCapacidade || !veiculoId || veiculoIncompativelLote || intersec.incompativel}
             className="h-9 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-50"
           >
             <Save className="h-4 w-4" />
