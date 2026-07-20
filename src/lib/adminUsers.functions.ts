@@ -49,8 +49,9 @@ export const criarUsuarioAdmin = createServerFn({ method: "POST" })
     }
     const newUserId = created.user.id;
 
-    // 3) Aprovar profile (trigger handle_new_user já criou como pendente)
-    const { error: profErr } = await supabaseAdmin
+    // 3) Aprovar profile — usa context.supabase (auth.uid = admin) para passar
+    //    pelo trigger profiles_prevent_self_privilege_escalation
+    const { error: profErr } = await context.supabase
       .from("profiles")
       .update({
         nome: data.nome,
@@ -61,9 +62,13 @@ export const criarUsuarioAdmin = createServerFn({ method: "POST" })
         aprovado_em: new Date().toISOString(),
       })
       .eq("user_id", newUserId);
-    if (profErr) throw new Error(profErr.message);
+    if (profErr) {
+      // rollback do auth user para não deixar órfão
+      await supabaseAdmin.auth.admin.deleteUser(newUserId).catch(() => {});
+      throw new Error(profErr.message);
+    }
 
-    // 4) Atribuir role (única)
+    // 4) Atribuir role (única) — service role tudo bem aqui (sem trigger de auth.uid)
     await supabaseAdmin.from("user_roles").delete().eq("user_id", newUserId);
     const { error: rErr } = await supabaseAdmin
       .from("user_roles")
@@ -79,3 +84,4 @@ export const criarUsuarioAdmin = createServerFn({ method: "POST" })
 
     return { ok: true as const, user_id: newUserId };
   });
+
