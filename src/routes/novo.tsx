@@ -52,7 +52,7 @@ type LinhaAgenda = {
   unidade_destino: string;
   municipio_destino: string;
   acompanhantes: 0 | 1 | 2 | 3;
-  carro_passeio_obrigatorio: boolean;
+  restricao_veiculo: RestricaoVeiculo;
   observacoes: string;
 };
 
@@ -65,7 +65,7 @@ function novaLinha(): LinhaAgenda {
     unidade_destino: "",
     municipio_destino: "",
     acompanhantes: 0,
-    carro_passeio_obrigatorio: false,
+    restricao_veiculo: "sem_restricao",
     observacoes: "",
   };
 }
