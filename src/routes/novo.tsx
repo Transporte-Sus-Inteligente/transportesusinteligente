@@ -778,23 +778,57 @@ function BlocoForm({
 
   const problemas: string[] = [];
   const linhasInvalidas = new Set<number>();
+  const linhasDupInterno = new Set<number>();
   sessoes.forEach((s, idx) => {
     if (!s.data_viagem || !s.horario_procedimento) { problemas.push(`Linha ${idx + 1}: data/horário vazio.`); linhasInvalidas.add(idx); }
   });
   for (const [k, idxs] of chavesInternas) {
-    if (idxs.length > 1) { problemas.push(`Sessões idênticas: ${k.replace("|", " ")} (linhas ${idxs.map((i) => i + 1).join(", ")}).`); idxs.forEach((i) => linhasInvalidas.add(i)); }
+    if (idxs.length > 1) {
+      problemas.push(`Sessões idênticas dentro do bloco: ${k.replace("|", " ")} (linhas ${idxs.map((i) => i + 1).join(", ")}).`);
+      idxs.forEach((i) => linhasDupInterno.add(i));
+    }
   }
   if (!comuns.procedimento.trim()) problemas.push("Procedimento é obrigatório.");
   if (!comuns.municipio_destino.trim()) problemas.push("Município é obrigatório.");
   if (!comuns.unidade_destino.trim()) problemas.push("Unidade é obrigatória.");
 
-  const podeConfirmar = problemas.length === 0;
-  const totalCriar = sessoes.length - dupBanco.size;
+  // Classificação por linha — usada por prévia, tabela e payload.
+  type Situacao = "nova" | "existente" | "duplicada_bloco" | "invalida";
+  const situacoes: Situacao[] = sessoes.map((_, idx) => {
+    if (linhasInvalidas.has(idx)) return "invalida";
+    if (linhasDupInterno.has(idx)) return "duplicada_bloco";
+    if (dupBanco.has(idx)) return "existente";
+    return "nova";
+  });
+  const totalAnalisadas = sessoes.length;
+  const totalNovas = situacoes.filter((s) => s === "nova").length;
+  const totalExistentes = situacoes.filter((s) => s === "existente").length;
+  const totalDupBloco = situacoes.filter((s) => s === "duplicada_bloco").length;
+  const totalInvalidas = situacoes.filter((s) => s === "invalida").length;
 
-  async function salvarBloco(ignorarDup: boolean) {
+  // Duplicidades internas e linhas inválidas exigem correção antes de confirmar.
+  // Sessões já existentes no banco são apenas ignoradas (Opção B) — não bloqueiam.
+  const podeConfirmar =
+    problemas.length === 0 && totalDupBloco === 0 && totalInvalidas === 0;
+
+  function textoBotaoConfirmar(): string {
+    if (totalNovas === 0) return "Nenhum novo agendamento";
+    if (totalNovas === 1) return "Criar 1 novo agendamento";
+    if (totalExistentes > 0) return `Criar ${totalNovas} novos agendamentos`;
+    return `Criar ${totalNovas} agendamentos`;
+  }
+
+  async function salvarBloco() {
     if (saving) return;
     setSaving(true);
     try {
+      // Envia SOMENTE as sessões classificadas como novas.
+      const sessoesNovas = sessoes.filter((_, idx) => situacoes[idx] === "nova");
+      if (sessoesNovas.length === 0) {
+        toast.info("Nenhum novo agendamento foi identificado neste bloco.");
+        setSaving(false);
+        return;
+      }
       const acompPlaceholders = Array.from({ length: comuns.acompanhantes }, () => ({ nome: "", cpf: "", telefone: "", vinculo: "", observacao: "" }));
       const payloadComuns: ComunsBloco = {
         nome_paciente: paciente.nome,
@@ -824,9 +858,15 @@ function BlocoForm({
         paciente_id: paciente.id,
       } as ComunsBloco;
 
-      const r = await criarAgendamentosEmLote(payloadComuns, sessoes, { ignorarDuplicadasSilenciosamente: ignorarDup });
-      if (r.criados.length > 0) {
-        toast.success(`${r.criados.length} agendamento(s) criado(s)${r.ignoradas_duplicadas.length ? ` — ${r.ignoradas_duplicadas.length} ignorada(s) por duplicidade.` : "."}`);
+      // ignorarDuplicadasSilenciosamente mantido como defesa em profundidade.
+      const r = await criarAgendamentosEmLote(payloadComuns, sessoesNovas, { ignorarDuplicadasSilenciosamente: true });
+      const criados = r.criados.length;
+      const jaExistiam = totalExistentes + r.ignoradas_duplicadas.length;
+      if (criados > 0) {
+        toast.success(
+          `${criados} novo(s) agendamento(s) criado(s) com sucesso.` +
+            (jaExistiam > 0 ? ` ${jaExistiam} sessão(ões) já existia(m) e não foi(ram) recriada(s).` : ""),
+        );
         setPreview(false);
         onDone();
       } else {
@@ -892,9 +932,11 @@ function BlocoForm({
         <legend className="px-2 text-sm font-semibold text-primary">3. Datas e horários das sessões</legend>
         <div className="mt-2 space-y-3">
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="font-mono rounded bg-primary/10 text-primary px-2 py-1">
-              {sessoes.length} sessão(ões) informada(s) · {totalCriar} a criar{dupBanco.size ? ` · ${dupBanco.size} duplicada(s)` : ""}
-            </span>
+            <span className="rounded bg-muted px-2 py-1 font-mono">{totalAnalisadas} linhas analisadas</span>
+            <span className="rounded bg-success/15 text-success px-2 py-1 font-mono">{totalNovas} novas sessões</span>
+            <span className={`rounded px-2 py-1 font-mono ${totalExistentes > 0 ? "bg-warning/15 text-warning" : "bg-muted text-muted-foreground"}`}>{totalExistentes} sessões já existentes</span>
+            {totalDupBloco > 0 && <span className="rounded bg-destructive/15 text-destructive px-2 py-1 font-mono">{totalDupBloco} duplicadas no bloco</span>}
+            {totalInvalidas > 0 && <span className="rounded bg-destructive/15 text-destructive px-2 py-1 font-mono">{totalInvalidas} inválidas</span>}
             <button type="button" onClick={addSessao} className="px-2 h-8 rounded border hover:bg-muted inline-flex items-center gap-1"><Plus className="h-3 w-3" /> Adicionar data</button>
             <button type="button" onClick={duplicarUltima} className="px-2 h-8 rounded border hover:bg-muted">Duplicar última</button>
             <button type="button" onClick={ordenar} className="px-2 h-8 rounded border hover:bg-muted">Ordenar por data</button>
@@ -905,6 +947,13 @@ function BlocoForm({
               <button type="button" onClick={aplicarHorarioTodos} className="text-xs text-primary font-semibold">aplicar a todas</button>
             </div>
           </div>
+
+          {totalExistentes > 0 && (
+            <div className="rounded-md border border-warning/40 bg-warning/10 text-warning-foreground px-3 py-2 text-xs space-y-0.5">
+              <div className="font-semibold text-warning">As sessões já existentes não serão recriadas. Somente as novas serão incluídas.</div>
+              <div className="text-muted-foreground">Nenhum agendamento existente será alterado ou sobrescrito.</div>
+            </div>
+          )}
 
           {seqAberto && (
             <GerarSequencia
@@ -926,17 +975,30 @@ function BlocoForm({
               </thead>
               <tbody>
                 {sessoes.map((s, i) => {
-                  const dup = dupBanco.has(i);
-                  const invalida = linhasInvalidas.has(i);
+                  const sit = situacoes[i];
+                  const rowCls =
+                    sit === "invalida" ? "bg-destructive/10"
+                    : sit === "duplicada_bloco" ? "bg-destructive/5"
+                    : sit === "existente" ? "bg-warning/5 opacity-70"
+                    : "";
                   return (
-                    <tr key={i} className={`border-t ${dup ? "bg-warning/5" : invalida ? "bg-destructive/5" : ""}`}>
+                    <tr key={i} className={`border-t ${rowCls}`}>
                       <td className="px-3 py-2 font-mono text-xs">{i + 1}</td>
                       <td className="px-3 py-2"><input type="date" className="inp h-9" value={s.data_viagem} onChange={(e) => upSessao(i, { data_viagem: e.target.value })} /></td>
                       <td className="px-3 py-2"><input type="time" className="inp h-9" value={s.horario_procedimento} onChange={(e) => upSessao(i, { horario_procedimento: e.target.value })} /></td>
                       <td className="px-3 py-2 text-xs">
-                        {dup ? <span className="text-warning inline-flex items-center gap-1"><AlertTriangle className="h-3 w-3" /> Já existe</span>
-                          : invalida ? <span className="text-destructive">Inválida</span>
-                          : <span className="text-success">OK</span>}
+                        {sit === "invalida" ? (
+                          <span className="inline-flex items-center gap-1 rounded bg-destructive/15 text-destructive px-2 py-0.5 font-semibold"><AlertTriangle className="h-3 w-3" /> Inválida</span>
+                        ) : sit === "duplicada_bloco" ? (
+                          <span className="inline-flex items-center gap-1 rounded bg-destructive/15 text-destructive px-2 py-0.5 font-semibold"><AlertTriangle className="h-3 w-3" /> Duplicada no bloco</span>
+                        ) : sit === "existente" ? (
+                          <span className="inline-flex flex-col gap-0.5">
+                            <span className="inline-flex items-center gap-1 rounded bg-warning/15 text-warning px-2 py-0.5 font-semibold w-fit"><AlertTriangle className="h-3 w-3" /> Já existente</span>
+                            <span className="text-[10px] text-muted-foreground">Não será recriada</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded bg-success/15 text-success px-2 py-0.5 font-semibold">Nova sessão</span>
+                        )}
                       </td>
                       <td className="px-3 py-2 text-right">
                         {sessoes.length > 1 && (
@@ -960,16 +1022,23 @@ function BlocoForm({
         </div>
       </fieldset>
 
-      <div className="flex justify-end gap-3 pt-2">
-        <button type="button" onClick={onDone} className="btn-ghost">Cancelar</button>
-        <button
-          type="button"
-          disabled={!podeConfirmar || totalCriar === 0}
-          onClick={() => setPreview(true)}
-          className="btn-primary"
-        >
-          <Save className="h-4 w-4" /> Revisar e confirmar ({totalCriar})
-        </button>
+      <div className="flex flex-col items-end gap-1 pt-2">
+        <div className="flex gap-3">
+          <button type="button" onClick={onDone} className="btn-ghost">Cancelar</button>
+          <button
+            type="button"
+            disabled={!podeConfirmar || totalNovas === 0}
+            onClick={() => setPreview(true)}
+            className="btn-primary"
+          >
+            <Save className="h-4 w-4" /> Revisar e confirmar ({totalNovas})
+          </button>
+        </div>
+        <div className="text-[11px] text-muted-foreground">
+          {totalNovas === 0
+            ? "Todas as sessões informadas já estão cadastradas."
+            : `${totalNovas} agendamento(s) serão criado(s)${totalExistentes > 0 ? ` · ${totalExistentes} sessão(ões) já existente(s) serão ignorada(s)` : ""}`}
+        </div>
       </div>
 
       {preview && (
@@ -977,7 +1046,12 @@ function BlocoForm({
           <div className="bg-card rounded-xl border shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-auto" onClick={(e) => e.stopPropagation()}>
             <div className="px-6 py-4 border-b">
               <h2 className="font-semibold">Confirmar marcação em bloco</h2>
-              <p className="text-xs text-muted-foreground">Revise os dados antes de criar {totalCriar} agendamento(s).</p>
+              <p className="text-xs text-muted-foreground">
+                {totalNovas === 0
+                  ? "Nenhum novo agendamento foi identificado neste bloco."
+                  : `${totalNovas} novo(s) agendamento(s) serão criado(s).`}
+                {totalExistentes > 0 && ` ${totalExistentes} sessão(ões) já existente(s) será(ão) ignorada(s).`}
+              </p>
             </div>
             <div className="p-6 space-y-4 text-sm">
               <div className="rounded border p-3 bg-muted/30 space-y-1">
@@ -987,24 +1061,50 @@ function BlocoForm({
                 <div><strong>Transporte:</strong> {comuns.tipo_transporte} · Restrição: {RESTRICAO_VEICULO_LABEL[comuns.restricao_veiculo]}</div>
                 <div><strong>Acompanhantes:</strong> {comuns.acompanhantes}</div>
               </div>
+
+              <div className="flex flex-wrap gap-2 text-xs">
+                <span className="rounded bg-muted px-2 py-1 font-mono">{totalAnalisadas} linhas analisadas</span>
+                <span className="rounded bg-success/15 text-success px-2 py-1 font-mono">{totalNovas} novas sessões</span>
+                <span className={`rounded px-2 py-1 font-mono ${totalExistentes > 0 ? "bg-warning/15 text-warning" : "bg-muted text-muted-foreground"}`}>{totalExistentes} sessões já existentes</span>
+              </div>
+
+              {totalExistentes > 0 && (
+                <div className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs space-y-0.5">
+                  <div className="font-semibold text-warning">As sessões já existentes não serão recriadas. Somente as novas serão incluídas.</div>
+                  <div className="text-muted-foreground">Nenhum agendamento existente será alterado ou sobrescrito.</div>
+                </div>
+              )}
+
               <div>
                 <div className="text-xs text-muted-foreground mb-1">
-                  {totalCriar} sessão(ões) · 1ª: {sessoes[0]?.data_viagem.split("-").reverse().join("/")} · última: {sessoes[sessoes.length - 1]?.data_viagem.split("-").reverse().join("/")}
-                  {dupBanco.size > 0 && <span className="text-warning"> · {dupBanco.size} duplicada(s) serão ignoradas</span>}
+                  1ª: {sessoes[0]?.data_viagem.split("-").reverse().join("/")} · última: {sessoes[sessoes.length - 1]?.data_viagem.split("-").reverse().join("/")}
                 </div>
                 <ul className="max-h-48 overflow-auto text-xs font-mono space-y-0.5 border rounded p-2">
-                  {sessoes.map((s, i) => (
-                    <li key={i} className={dupBanco.has(i) ? "text-warning line-through" : ""}>
-                      {i + 1}. {s.data_viagem.split("-").reverse().join("/")} {s.horario_procedimento}
-                    </li>
-                  ))}
+                  {sessoes.map((s, i) => {
+                    const sit = situacoes[i];
+                    return (
+                      <li key={i} className={`flex items-center justify-between gap-2 ${sit === "existente" ? "opacity-60" : ""}`}>
+                        <span>{i + 1}. {s.data_viagem.split("-").reverse().join("/")} {s.horario_procedimento}</span>
+                        <span className={
+                          sit === "nova" ? "text-success"
+                          : sit === "existente" ? "text-warning"
+                          : "text-destructive"
+                        }>
+                          {sit === "nova" ? "Nova"
+                            : sit === "existente" ? "Já existente"
+                            : sit === "duplicada_bloco" ? "Duplicada no bloco"
+                            : "Inválida"}
+                        </span>
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             </div>
             <div className="px-6 py-4 border-t flex justify-end gap-2">
               <button type="button" disabled={saving} onClick={() => setPreview(false)} className="btn-ghost">Voltar</button>
-              <button type="button" disabled={saving || totalCriar === 0} onClick={() => salvarBloco(dupBanco.size > 0)} className="btn-primary">
-                {saving ? "Criando…" : `Confirmar criação de ${totalCriar} agendamentos`}
+              <button type="button" disabled={saving || totalNovas === 0} onClick={() => salvarBloco()} className="btn-primary">
+                {saving ? "Criando…" : textoBotaoConfirmar()}
               </button>
             </div>
           </div>
