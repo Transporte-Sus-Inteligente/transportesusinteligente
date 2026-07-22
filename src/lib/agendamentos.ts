@@ -239,3 +239,129 @@ export async function listarHistorico(agendamentoId: string) {
   if (error) throw error;
   return data;
 }
+
+// ============================================================
+// Marcação em bloco: várias sessões (datas/horários) para o
+// MESMO paciente/unidade/procedimento em uma única operação.
+// ============================================================
+
+export type SessaoBloco = { data_viagem: string; horario_procedimento: string };
+
+export type ComunsBloco = Omit<
+  AgendamentoInsert,
+  "data_viagem" | "horario_procedimento" | "grupo_agendamento_id" | "criado_por" | "atualizado_por" | "criado_por_user_id"
+>;
+
+export type ResultadoBloco = {
+  grupo_agendamento_id: string;
+  criados: Agendamento[];
+  ignoradas_duplicadas: SessaoBloco[];
+};
+
+/**
+ * Cria N agendamentos de uma vez, todos vinculados pelo mesmo
+ * `grupo_agendamento_id`. Detecta duplicidades no banco (mesmo CPF +
+ * unidade + data + horário não cancelados) e as ignora, retornando
+ * a lista dos que foram efetivamente criados e das sessões descartadas.
+ *
+ * A inserção é atômica: em caso de falha do INSERT em lote, nenhum
+ * registro parcial é persistido.
+ */
+export async function criarAgendamentosEmLote(
+  comuns: ComunsBloco,
+  sessoes: SessaoBloco[],
+  opts: { ignorarDuplicadasSilenciosamente?: boolean } = {},
+): Promise<ResultadoBloco> {
+  if (sessoes.length === 0) throw new Error("Informe pelo menos uma data/horário.");
+  if (!comuns.cpf || !comuns.unidade_destino || !comuns.municipio_destino || !comuns.procedimento) {
+    throw new Error("Paciente, município, unidade e procedimento são obrigatórios.");
+  }
+
+  // Duplicidade interna do próprio bloco (defesa em profundidade — UI já valida).
+  const chaves = new Set<string>();
+  for (const s of sessoes) {
+    const k = `${s.data_viagem}|${s.horario_procedimento}`;
+    if (chaves.has(k)) throw new Error("Existem sessões idênticas (mesma data e horário) dentro do bloco.");
+    chaves.add(k);
+  }
+
+  const usuario = await getUsuarioAtual();
+  const { data: userData } = await supabase.auth.getUser();
+  const userId = userData.user?.id ?? null;
+  const idade = calcularIdade(comuns.data_nascimento);
+  const grupo_agendamento_id = (globalThis.crypto ?? crypto).randomUUID();
+
+  // Duplicidades já existentes no banco (mesmo CPF+unidade+datas do bloco).
+  const datas = Array.from(new Set(sessoes.map((s) => s.data_viagem)));
+  const { data: existentes, error: errBusca } = await supabase
+    .from("agendamentos")
+    .select("data_viagem, horario_procedimento")
+    .eq("cpf", comuns.cpf)
+    .eq("unidade_destino", comuns.unidade_destino)
+    .in("data_viagem", datas)
+    .neq("status", "Cancelado");
+  if (errBusca) throw errBusca;
+
+  const norm = (v: string) => (v.length >= 5 ? v.slice(0, 5) : v);
+  const chavesExistentes = new Set((existentes ?? []).map((r) => `${r.data_viagem}|${norm(String(r.horario_procedimento))}`));
+  const duplicadas: SessaoBloco[] = [];
+  const aInserir: SessaoBloco[] = [];
+  for (const s of sessoes) {
+    if (chavesExistentes.has(`${s.data_viagem}|${norm(s.horario_procedimento)}`)) duplicadas.push(s);
+    else aInserir.push(s);
+  }
+
+  if (duplicadas.length > 0 && !opts.ignorarDuplicadasSilenciosamente) {
+    const lista = duplicadas.map((d) => `${d.data_viagem.split("-").reverse().join("/")} ${d.horario_procedimento}`).join(", ");
+    throw new Error(`Existem ${duplicadas.length} sessão(ões) já cadastradas para este paciente/unidade: ${lista}.`);
+  }
+
+  if (aInserir.length === 0) {
+    return { grupo_agendamento_id, criados: [], ignoradas_duplicadas: duplicadas };
+  }
+
+  const payloads: AgendamentoInsert[] = aInserir.map((s) => ({
+    ...comuns,
+    data_viagem: s.data_viagem,
+    horario_procedimento: s.horario_procedimento,
+    idade: idade ?? comuns.idade ?? null,
+    criado_por: usuario,
+    atualizado_por: usuario,
+    criado_por_user_id: userId,
+    grupo_agendamento_id,
+    // Cópia própria do array de acompanhantes por sessão (evita referência compartilhada).
+    acompanhantes: Array.isArray(comuns.acompanhantes)
+      ? (JSON.parse(JSON.stringify(comuns.acompanhantes)) as never)
+      : (comuns.acompanhantes as never),
+  }));
+
+  // INSERT atômico em lote.
+  const { data, error } = await supabase.from("agendamentos").insert(payloads).select();
+  if (error) throw error;
+  const criados = (data ?? []) as Agendamento[];
+
+  if (criados.length > 0) {
+    await supabase.from("historico_alteracoes").insert(
+      criados.map((a) => ({
+        agendamento_id: a.id,
+        usuario_responsavel: usuario,
+        acao: "Criação",
+        dados_novos: a as never,
+      })),
+    );
+  }
+
+  return { grupo_agendamento_id, criados, ignoradas_duplicadas: duplicadas };
+}
+
+/** Lista sessões pertencentes ao mesmo bloco (ordenadas por data/horário). */
+export async function listarAgendamentosDoBloco(grupoId: string) {
+  const { data, error } = await supabase
+    .from("agendamentos")
+    .select("id, data_viagem, horario_procedimento, status")
+    .eq("grupo_agendamento_id", grupoId)
+    .order("data_viagem", { ascending: true })
+    .order("horario_procedimento", { ascending: true });
+  if (error) throw error;
+  return data ?? [];
+}

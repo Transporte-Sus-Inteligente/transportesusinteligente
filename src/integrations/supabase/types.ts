@@ -56,6 +56,7 @@ export type Database = {
           data_nascimento: string | null
           data_viagem: string
           estado: string | null
+          grupo_agendamento_id: string | null
           horario_procedimento: string
           horario_retorno_previsto: string | null
           horario_saida: string | null
@@ -107,6 +108,7 @@ export type Database = {
           data_nascimento?: string | null
           data_viagem: string
           estado?: string | null
+          grupo_agendamento_id?: string | null
           horario_procedimento: string
           horario_retorno_previsto?: string | null
           horario_saida?: string | null
@@ -158,6 +160,7 @@ export type Database = {
           data_nascimento?: string | null
           data_viagem?: string
           estado?: string | null
+          grupo_agendamento_id?: string | null
           horario_procedimento?: string
           horario_retorno_previsto?: string | null
           horario_saida?: string | null
