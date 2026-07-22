@@ -460,13 +460,16 @@ function NovoAgendamento() {
             )}
           </div>
         </Section>
+        )}
 
+        {modoEfetivo === "unico" && (
         <div className="flex justify-end gap-3 pt-2">
           <button type="button" onClick={() => { setPaciente(null); setLinhas([novaLinha()]); }} className="btn-ghost">Limpar</button>
           <button type="submit" disabled={saving || !paciente} className="btn-primary">
             <Save className="h-4 w-4" /> {saving ? "Salvando…" : `Salvar ${linhas.length > 1 ? `${linhas.length} agendamentos` : "agendamento"}`}
           </button>
         </div>
+        )}
 
         <style>{`
           .inp { width:100%; height:2.5rem; padding:0 0.75rem; border:1px solid var(--color-border); border-radius:0.5rem; background:var(--color-card); font-size:0.875rem; outline:none; }
