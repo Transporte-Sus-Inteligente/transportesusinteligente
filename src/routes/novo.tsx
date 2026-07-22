@@ -672,3 +672,384 @@ function ProximidadeAlerta({ data, unidade, municipio, cep, bairro }: {
   );
 }
 
+
+// ============================================================
+// Marcação em bloco
+// ============================================================
+
+type BlocoComuns = {
+  procedimento: string;
+  municipio_destino: string;
+  unidade_destino: string;
+  tipo_transporte: "intermunicipal" | "municipal";
+  restricao_veiculo: RestricaoVeiculo;
+  acompanhantes: 0 | 1 | 2 | 3;
+  observacoes: string;
+};
+
+function comunsVazio(): BlocoComuns {
+  return {
+    procedimento: "",
+    municipio_destino: "",
+    unidade_destino: "",
+    tipo_transporte: "intermunicipal",
+    restricao_veiculo: "sem_restricao",
+    acompanhantes: 0,
+    observacoes: "",
+  };
+}
+
+function BlocoForm({
+  paciente,
+  podeVerAcompDetalhes,
+  agendamentosExistentes,
+  onDone,
+}: {
+  paciente: Paciente;
+  podeVerAcompDetalhes: boolean;
+  agendamentosExistentes: Array<{ cpf: string; data_viagem: string; horario_procedimento: string; unidade_destino: string; status: string }>;
+  onDone: () => void;
+}) {
+  const [comuns, setComuns] = useState<BlocoComuns>(comunsVazio);
+  const [sessoes, setSessoes] = useState<SessaoBloco[]>([{ data_viagem: new Date().toISOString().slice(0, 10), horario_procedimento: "08:00" }]);
+  const [preview, setPreview] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [seqAberto, setSeqAberto] = useState(false);
+  const [horarioTodos, setHorarioTodos] = useState("08:00");
+
+  function up<K extends keyof BlocoComuns>(k: K, v: BlocoComuns[K]) {
+    setComuns((s) => ({ ...s, [k]: v }));
+  }
+  function upSessao(i: number, patch: Partial<SessaoBloco>) {
+    setSessoes((s) => s.map((x, idx) => (idx === i ? { ...x, ...patch } : x)));
+  }
+  function addSessao() {
+    const ultima = sessoes[sessoes.length - 1];
+    setSessoes((s) => [...s, { data_viagem: ultima?.data_viagem ?? "", horario_procedimento: ultima?.horario_procedimento ?? "08:00" }]);
+  }
+  function duplicarUltima() {
+    const u = sessoes[sessoes.length - 1];
+    if (!u) return addSessao();
+    setSessoes((s) => [...s, { ...u }]);
+  }
+  function removerSessao(i: number) {
+    setSessoes((s) => (s.length <= 1 ? s : s.filter((_, idx) => idx !== i)));
+  }
+  function aplicarHorarioTodos() {
+    if (!/^\d{2}:\d{2}/.test(horarioTodos)) return;
+    setSessoes((s) => s.map((x) => ({ ...x, horario_procedimento: horarioTodos })));
+    toast.success(`Horário ${horarioTodos} aplicado a todas as sessões.`);
+  }
+  function ordenar() {
+    setSessoes((s) => [...s].sort((a, b) => (a.data_viagem + a.horario_procedimento).localeCompare(b.data_viagem + b.horario_procedimento)));
+  }
+  function limpar() {
+    setSessoes([{ data_viagem: new Date().toISOString().slice(0, 10), horario_procedimento: "08:00" }]);
+  }
+
+  // Validação por linha e detecção de duplicidades (interno + banco).
+  const chavesInternas = useMemo(() => {
+    const m = new Map<string, number[]>();
+    sessoes.forEach((s, idx) => {
+      const k = `${s.data_viagem}|${s.horario_procedimento}`;
+      const arr = m.get(k) ?? [];
+      arr.push(idx);
+      m.set(k, arr);
+    });
+    return m;
+  }, [sessoes]);
+
+  const dupBanco = useMemo(() => {
+    if (!comuns.unidade_destino || !paciente.cpf) return new Set<number>();
+    const set = new Set<number>();
+    sessoes.forEach((s, idx) => {
+      const hit = agendamentosExistentes.some(
+        (a) =>
+          a.cpf === paciente.cpf &&
+          a.unidade_destino === comuns.unidade_destino &&
+          a.data_viagem === s.data_viagem &&
+          String(a.horario_procedimento).slice(0, 5) === s.horario_procedimento.slice(0, 5) &&
+          a.status !== "Cancelado",
+      );
+      if (hit) set.add(idx);
+    });
+    return set;
+  }, [sessoes, agendamentosExistentes, paciente.cpf, comuns.unidade_destino]);
+
+  const problemas: string[] = [];
+  const linhasInvalidas = new Set<number>();
+  sessoes.forEach((s, idx) => {
+    if (!s.data_viagem || !s.horario_procedimento) { problemas.push(`Linha ${idx + 1}: data/horário vazio.`); linhasInvalidas.add(idx); }
+  });
+  for (const [k, idxs] of chavesInternas) {
+    if (idxs.length > 1) { problemas.push(`Sessões idênticas: ${k.replace("|", " ")} (linhas ${idxs.map((i) => i + 1).join(", ")}).`); idxs.forEach((i) => linhasInvalidas.add(i)); }
+  }
+  if (!comuns.procedimento.trim()) problemas.push("Procedimento é obrigatório.");
+  if (!comuns.municipio_destino.trim()) problemas.push("Município é obrigatório.");
+  if (!comuns.unidade_destino.trim()) problemas.push("Unidade é obrigatória.");
+
+  const podeConfirmar = problemas.length === 0;
+  const totalCriar = sessoes.length - dupBanco.size;
+
+  async function salvarBloco(ignorarDup: boolean) {
+    if (saving) return;
+    setSaving(true);
+    try {
+      const acompPlaceholders = Array.from({ length: comuns.acompanhantes }, () => ({ nome: "", cpf: "", telefone: "", vinculo: "", observacao: "" }));
+      const payloadComuns: ComunsBloco = {
+        nome_paciente: paciente.nome,
+        cpf: paciente.cpf,
+        cns: paciente.cns,
+        telefone: paciente.telefone ?? "",
+        cep: paciente.cep,
+        logradouro: paciente.logradouro,
+        numero: paciente.numero,
+        complemento: paciente.complemento,
+        bairro: paciente.bairro,
+        cidade: paciente.cidade,
+        estado: paciente.estado,
+        data_nascimento: paciente.data_nascimento,
+        idade: null,
+        comorbidades: paciente.comorbidades,
+        municipio_destino: comuns.municipio_destino,
+        unidade_destino: comuns.unidade_destino,
+        procedimento: comuns.procedimento,
+        tipo_transporte: comuns.tipo_transporte,
+        unidade_solicitante: "Não informada",
+        necessita_acompanhante: comuns.acompanhantes > 0,
+        acompanhantes: acompPlaceholders as never,
+        observacoes: comuns.observacoes || null,
+        restricao_veiculo: comuns.restricao_veiculo,
+        status: podeVerAcompDetalhes ? "Agendado" : "Aguardando logistica",
+        paciente_id: paciente.id,
+      } as ComunsBloco;
+
+      const r = await criarAgendamentosEmLote(payloadComuns, sessoes, { ignorarDuplicadasSilenciosamente: ignorarDup });
+      if (r.criados.length > 0) {
+        toast.success(`${r.criados.length} agendamento(s) criado(s)${r.ignoradas_duplicadas.length ? ` — ${r.ignoradas_duplicadas.length} ignorada(s) por duplicidade.` : "."}`);
+        setPreview(false);
+        onDone();
+      } else {
+        toast.info("Nenhum agendamento criado (todas as sessões já existiam).");
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao criar bloco.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <>
+      <fieldset className="rounded-xl border bg-card p-6">
+        <legend className="px-2 text-sm font-semibold text-primary">2. Marcação em bloco — dados comuns</legend>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
+          <label className="md:col-span-2 block">
+            <span className="block text-[11px] font-medium text-muted-foreground mb-1">Procedimento *</span>
+            <input required className="inp" value={comuns.procedimento} onChange={(e) => up("procedimento", e.target.value)} placeholder="Ex.: Radioterapia, Hemodiálise, Consulta oncológica" />
+          </label>
+          <label className="block">
+            <span className="block text-[11px] font-medium text-muted-foreground mb-1">Município *</span>
+            <MunicipioCombobox required value={comuns.municipio_destino} onChange={(m) => { const upd: Partial<BlocoComuns> = { municipio_destino: m }; if (comuns.municipio_destino && m && comuns.municipio_destino !== m) upd.unidade_destino = ""; setComuns((s) => ({ ...s, ...upd })); }} placeholder="Município" />
+          </label>
+          <label className="block">
+            <span className="block text-[11px] font-medium text-muted-foreground mb-1">Unidade *</span>
+            <UnidadeCombobox required value={comuns.unidade_destino} municipio={comuns.municipio_destino} onChange={(nome, u) => setComuns((s) => ({ ...s, unidade_destino: nome, municipio_destino: u?.municipio ?? s.municipio_destino }))} placeholder="Unidade" />
+          </label>
+          <label className="block">
+            <span className="block text-[11px] font-medium text-muted-foreground mb-1">Tipo de transporte</span>
+            <select className="inp" value={comuns.tipo_transporte} onChange={(e) => up("tipo_transporte", e.target.value as BlocoComuns["tipo_transporte"])}>
+              <option value="intermunicipal">Intermunicipal</option>
+              <option value="municipal">Municipal</option>
+            </select>
+          </label>
+          <label className="block">
+            <span className="block text-[11px] font-medium text-muted-foreground mb-1">Acompanhantes</span>
+            <select className="inp" value={comuns.acompanhantes} onChange={(e) => up("acompanhantes", Number(e.target.value) as BlocoComuns["acompanhantes"])}>
+              <option value={0}>0 acompanhante</option>
+              <option value={1}>1 acompanhante</option>
+              <option value={2}>2 acompanhantes</option>
+              <option value={3}>3 acompanhantes</option>
+            </select>
+          </label>
+          <label className="md:col-span-2 block">
+            <span className="block text-[11px] font-medium text-muted-foreground mb-1">Necessidade de veículo</span>
+            <select className="inp" value={comuns.restricao_veiculo} onChange={(e) => up("restricao_veiculo", e.target.value as RestricaoVeiculo)}>
+              <option value="sem_restricao">{RESTRICAO_VEICULO_LABEL.sem_restricao}</option>
+              <option value="carro_passeio">{RESTRICAO_VEICULO_LABEL.carro_passeio}</option>
+              <option value="ambulancia">{RESTRICAO_VEICULO_LABEL.ambulancia}</option>
+              <option value="carro_passeio_ou_ambulancia">{RESTRICAO_VEICULO_LABEL.carro_passeio_ou_ambulancia}</option>
+            </select>
+          </label>
+          <label className="md:col-span-2 block">
+            <span className="block text-[11px] font-medium text-muted-foreground mb-1">Observações comuns</span>
+            <input className="inp" value={comuns.observacoes} onChange={(e) => up("observacoes", e.target.value)} placeholder="Observações aplicadas a todas as sessões (opcional)" />
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset className="rounded-xl border bg-card p-6">
+        <legend className="px-2 text-sm font-semibold text-primary">3. Datas e horários das sessões</legend>
+        <div className="mt-2 space-y-3">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="font-mono rounded bg-primary/10 text-primary px-2 py-1">
+              {sessoes.length} sessão(ões) informada(s) · {totalCriar} a criar{dupBanco.size ? ` · ${dupBanco.size} duplicada(s)` : ""}
+            </span>
+            <button type="button" onClick={addSessao} className="px-2 h-8 rounded border hover:bg-muted inline-flex items-center gap-1"><Plus className="h-3 w-3" /> Adicionar data</button>
+            <button type="button" onClick={duplicarUltima} className="px-2 h-8 rounded border hover:bg-muted">Duplicar última</button>
+            <button type="button" onClick={ordenar} className="px-2 h-8 rounded border hover:bg-muted">Ordenar por data</button>
+            <button type="button" onClick={() => setSeqAberto((v) => !v)} className="px-2 h-8 rounded border hover:bg-muted">Gerar sequência</button>
+            <button type="button" onClick={limpar} className="px-2 h-8 rounded border hover:bg-muted text-destructive">Limpar</button>
+            <div className="inline-flex items-center gap-1 border rounded px-2 h-8">
+              <input type="time" className="bg-transparent outline-none text-xs w-20" value={horarioTodos} onChange={(e) => setHorarioTodos(e.target.value)} />
+              <button type="button" onClick={aplicarHorarioTodos} className="text-xs text-primary font-semibold">aplicar a todas</button>
+            </div>
+          </div>
+
+          {seqAberto && (
+            <GerarSequencia
+              onGerar={(novas) => { setSessoes(novas); setSeqAberto(false); }}
+              onCancelar={() => setSeqAberto(false)}
+            />
+          )}
+
+          <div className="rounded-lg border overflow-hidden">
+            <table className="w-full text-sm">
+              <thead className="bg-muted text-xs">
+                <tr>
+                  <th className="text-left px-3 py-2 w-14">Sessão</th>
+                  <th className="text-left px-3 py-2">Data</th>
+                  <th className="text-left px-3 py-2">Horário</th>
+                  <th className="text-left px-3 py-2">Status</th>
+                  <th className="px-3 py-2 w-16"></th>
+                </tr>
+              </thead>
+              <tbody>
+                {sessoes.map((s, i) => {
+                  const dup = dupBanco.has(i);
+                  const invalida = linhasInvalidas.has(i);
+                  return (
+                    <tr key={i} className={`border-t ${dup ? "bg-warning/5" : invalida ? "bg-destructive/5" : ""}`}>
+                      <td className="px-3 py-2 font-mono text-xs">{i + 1}</td>
+                      <td className="px-3 py-2"><input type="date" className="inp h-9" value={s.data_viagem} onChange={(e) => upSessao(i, { data_viagem: e.target.value })} /></td>
+                      <td className="px-3 py-2"><input type="time" className="inp h-9" value={s.horario_procedimento} onChange={(e) => upSessao(i, { horario_procedimento: e.target.value })} /></td>
+                      <td className="px-3 py-2 text-xs">
+                        {dup ? <span className="text-warning inline-flex items-center gap-1"><AlertTriangle className="h-3 w-3" /> Já existe</span>
+                          : invalida ? <span className="text-destructive">Inválida</span>
+                          : <span className="text-success">OK</span>}
+                      </td>
+                      <td className="px-3 py-2 text-right">
+                        {sessoes.length > 1 && (
+                          <button type="button" onClick={() => removerSessao(i)} className="text-destructive text-xs inline-flex items-center gap-1 hover:underline">
+                            <Trash2 className="h-3 w-3" /> Remover
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {problemas.length > 0 && (
+            <ul className="text-xs text-destructive space-y-0.5">
+              {problemas.map((p, i) => <li key={i}>• {p}</li>)}
+            </ul>
+          )}
+        </div>
+      </fieldset>
+
+      <div className="flex justify-end gap-3 pt-2">
+        <button type="button" onClick={onDone} className="btn-ghost">Cancelar</button>
+        <button
+          type="button"
+          disabled={!podeConfirmar || totalCriar === 0}
+          onClick={() => setPreview(true)}
+          className="btn-primary"
+        >
+          <Save className="h-4 w-4" /> Revisar e confirmar ({totalCriar})
+        </button>
+      </div>
+
+      {preview && (
+        <div className="fixed inset-0 z-50 bg-black/50 grid place-items-center p-4" onClick={() => !saving && setPreview(false)}>
+          <div className="bg-card rounded-xl border shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="px-6 py-4 border-b">
+              <h2 className="font-semibold">Confirmar marcação em bloco</h2>
+              <p className="text-xs text-muted-foreground">Revise os dados antes de criar {totalCriar} agendamento(s).</p>
+            </div>
+            <div className="p-6 space-y-4 text-sm">
+              <div className="rounded border p-3 bg-muted/30 space-y-1">
+                <div><strong>Paciente:</strong> {paciente.nome} · <span className="font-mono">{formatarCPF(paciente.cpf)}</span></div>
+                <div><strong>Município/Unidade:</strong> {comuns.municipio_destino} · {comuns.unidade_destino}</div>
+                <div><strong>Procedimento:</strong> {comuns.procedimento}</div>
+                <div><strong>Transporte:</strong> {comuns.tipo_transporte} · Restrição: {RESTRICAO_VEICULO_LABEL[comuns.restricao_veiculo]}</div>
+                <div><strong>Acompanhantes:</strong> {comuns.acompanhantes}</div>
+              </div>
+              <div>
+                <div className="text-xs text-muted-foreground mb-1">
+                  {totalCriar} sessão(ões) · 1ª: {sessoes[0]?.data_viagem.split("-").reverse().join("/")} · última: {sessoes[sessoes.length - 1]?.data_viagem.split("-").reverse().join("/")}
+                  {dupBanco.size > 0 && <span className="text-warning"> · {dupBanco.size} duplicada(s) serão ignoradas</span>}
+                </div>
+                <ul className="max-h-48 overflow-auto text-xs font-mono space-y-0.5 border rounded p-2">
+                  {sessoes.map((s, i) => (
+                    <li key={i} className={dupBanco.has(i) ? "text-warning line-through" : ""}>
+                      {i + 1}. {s.data_viagem.split("-").reverse().join("/")} {s.horario_procedimento}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+            <div className="px-6 py-4 border-t flex justify-end gap-2">
+              <button type="button" disabled={saving} onClick={() => setPreview(false)} className="btn-ghost">Voltar</button>
+              <button type="button" disabled={saving || totalCriar === 0} onClick={() => salvarBloco(dupBanco.size > 0)} className="btn-primary">
+                {saving ? "Criando…" : `Confirmar criação de ${totalCriar} agendamentos`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function GerarSequencia({ onGerar, onCancelar }: { onGerar: (s: SessaoBloco[]) => void; onCancelar: () => void }) {
+  const [ini, setIni] = useState(new Date().toISOString().slice(0, 10));
+  const [fim, setFim] = useState(new Date().toISOString().slice(0, 10));
+  const [hora, setHora] = useState("08:00");
+  const [dias, setDias] = useState<number[]>([1, 2, 3, 4, 5]); // seg-sex
+  const DIAS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+  function toggleDia(d: number) {
+    setDias((s) => (s.includes(d) ? s.filter((x) => x !== d) : [...s, d].sort()));
+  }
+  function gerar() {
+    const a = new Date(ini + "T00:00:00");
+    const b = new Date(fim + "T00:00:00");
+    if (isNaN(a.getTime()) || isNaN(b.getTime()) || a > b) { toast.error("Intervalo inválido."); return; }
+    const out: SessaoBloco[] = [];
+    for (let d = new Date(a); d <= b; d.setDate(d.getDate() + 1)) {
+      if (dias.includes(d.getDay())) out.push({ data_viagem: d.toISOString().slice(0, 10), horario_procedimento: hora });
+    }
+    if (out.length === 0) { toast.error("Nenhuma data gerada para os dias selecionados."); return; }
+    onGerar(out);
+  }
+  return (
+    <div className="rounded-lg border p-3 bg-muted/40 space-y-2 text-xs">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+        <label>De<input type="date" className="inp h-9" value={ini} onChange={(e) => setIni(e.target.value)} /></label>
+        <label>Até<input type="date" className="inp h-9" value={fim} onChange={(e) => setFim(e.target.value)} /></label>
+        <label>Horário<input type="time" className="inp h-9" value={hora} onChange={(e) => setHora(e.target.value)} /></label>
+      </div>
+      <div className="flex flex-wrap gap-1">
+        {DIAS.map((d, i) => (
+          <button key={i} type="button" onClick={() => toggleDia(i)} className={`px-2 h-7 rounded border text-xs ${dias.includes(i) ? "bg-primary text-primary-foreground" : ""}`}>{d}</button>
+        ))}
+      </div>
+      <div className="flex justify-end gap-2">
+        <button type="button" onClick={onCancelar} className="px-3 h-8 rounded border">Cancelar</button>
+        <button type="button" onClick={gerar} className="px-3 h-8 rounded bg-primary text-primary-foreground font-semibold">Gerar datas</button>
+      </div>
+    </div>
+  );
+}
