@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronsUpDown, Plus, X } from "lucide-react";
 import { toast } from "sonner";
@@ -41,6 +42,10 @@ export function UnidadeCombobox({
   }, [unidades, municipio]);
 
   function abrirCadastro(termo: string) {
+    if (!municipio?.trim()) {
+      toast.error("Selecione primeiro o município da unidade.");
+      return;
+    }
     setNomeInicial(termo.trim());
     setOpen(false);
     setCriando(true);
@@ -176,12 +181,14 @@ function CadastroRapidoUnidadeDialog({
       const { unidade, jaExistia } = await criarOuLocalizarUnidade(v);
       onSaved(unidade, jaExistia);
     } catch (err) {
-      toast.error((err as Error).message);
+      console.error("Erro ao cadastrar unidade", err);
+      toast.error(err instanceof Error ? err.message : "Não foi possível cadastrar a unidade. Tente novamente.");
     } finally {
       setSaving(false);
     }
   }
-  return (
+  if (typeof document === "undefined") return null;
+  return createPortal(
     <div className="fixed inset-0 z-[60] bg-black/50 grid place-items-center p-4" onClick={onClose}>
       <div className="bg-card rounded-xl border shadow-2xl max-w-xl w-full max-h-[90vh] overflow-auto" onClick={(e) => e.stopPropagation()}>
         <header className="px-6 py-4 border-b flex items-center justify-between">
@@ -213,7 +220,8 @@ function CadastroRapidoUnidadeDialog({
           <style>{`.ui{width:100%;height:2.5rem;padding:0 .75rem;border:1px solid var(--color-border);border-radius:.5rem;background:var(--color-background);font-size:.875rem;outline:none;} .ui:focus{border-color:var(--color-primary);}`}</style>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
