@@ -975,17 +975,30 @@ function BlocoForm({
               </thead>
               <tbody>
                 {sessoes.map((s, i) => {
-                  const dup = dupBanco.has(i);
-                  const invalida = linhasInvalidas.has(i);
+                  const sit = situacoes[i];
+                  const rowCls =
+                    sit === "invalida" ? "bg-destructive/10"
+                    : sit === "duplicada_bloco" ? "bg-destructive/5"
+                    : sit === "existente" ? "bg-warning/5 opacity-70"
+                    : "";
                   return (
-                    <tr key={i} className={`border-t ${dup ? "bg-warning/5" : invalida ? "bg-destructive/5" : ""}`}>
+                    <tr key={i} className={`border-t ${rowCls}`}>
                       <td className="px-3 py-2 font-mono text-xs">{i + 1}</td>
                       <td className="px-3 py-2"><input type="date" className="inp h-9" value={s.data_viagem} onChange={(e) => upSessao(i, { data_viagem: e.target.value })} /></td>
                       <td className="px-3 py-2"><input type="time" className="inp h-9" value={s.horario_procedimento} onChange={(e) => upSessao(i, { horario_procedimento: e.target.value })} /></td>
                       <td className="px-3 py-2 text-xs">
-                        {dup ? <span className="text-warning inline-flex items-center gap-1"><AlertTriangle className="h-3 w-3" /> Já existe</span>
-                          : invalida ? <span className="text-destructive">Inválida</span>
-                          : <span className="text-success">OK</span>}
+                        {sit === "invalida" ? (
+                          <span className="inline-flex items-center gap-1 rounded bg-destructive/15 text-destructive px-2 py-0.5 font-semibold"><AlertTriangle className="h-3 w-3" /> Inválida</span>
+                        ) : sit === "duplicada_bloco" ? (
+                          <span className="inline-flex items-center gap-1 rounded bg-destructive/15 text-destructive px-2 py-0.5 font-semibold"><AlertTriangle className="h-3 w-3" /> Duplicada no bloco</span>
+                        ) : sit === "existente" ? (
+                          <span className="inline-flex flex-col gap-0.5">
+                            <span className="inline-flex items-center gap-1 rounded bg-warning/15 text-warning px-2 py-0.5 font-semibold w-fit"><AlertTriangle className="h-3 w-3" /> Já existente</span>
+                            <span className="text-[10px] text-muted-foreground">Não será recriada</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded bg-success/15 text-success px-2 py-0.5 font-semibold">Nova sessão</span>
+                        )}
                       </td>
                       <td className="px-3 py-2 text-right">
                         {sessoes.length > 1 && (
