@@ -249,7 +249,7 @@ export type SessaoBloco = { data_viagem: string; horario_procedimento: string };
 
 export type ComunsBloco = Omit<
   AgendamentoInsert,
-  "data_viagem" | "horario_procedimento" | "grupo_agendamento_id" | "idade" | "criado_por" | "atualizado_por" | "criado_por_user_id"
+  "data_viagem" | "horario_procedimento" | "grupo_agendamento_id" | "criado_por" | "atualizado_por" | "criado_por_user_id"
 >;
 
 export type ResultadoBloco = {
