@@ -346,6 +346,37 @@ function NovoAgendamento() {
           </Section>
         )}
 
+        {paciente && !temContextoViagem && (
+          <div className="rounded-xl border bg-card p-4 flex flex-wrap items-center gap-3 text-sm">
+            <span className="font-semibold text-primary">Tipo de lançamento:</span>
+            <div className="inline-flex rounded-lg border overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setModo("unico")}
+                className={`px-3 h-9 text-xs font-semibold ${modoEfetivo === "unico" ? "bg-primary text-primary-foreground" : "bg-transparent hover:bg-muted"}`}
+              >Agendamento único</button>
+              <button
+                type="button"
+                onClick={() => setModo("bloco")}
+                className={`px-3 h-9 text-xs font-semibold border-l ${modoEfetivo === "bloco" ? "bg-primary text-primary-foreground" : "bg-transparent hover:bg-muted"}`}
+              >Marcação em bloco</button>
+            </div>
+            <span className="text-[11px] text-muted-foreground">
+              {modoEfetivo === "bloco"
+                ? "Preencha unidade/procedimento uma vez e liste todas as datas/horários."
+                : "Fluxo padrão: uma ou mais datas independentes."}
+            </span>
+          </div>
+        )}
+
+        {modoEfetivo === "bloco" && paciente ? (
+          <BlocoForm
+            paciente={paciente}
+            podeVerAcompDetalhes={podeVerAcompDetalhes}
+            agendamentosExistentes={todos}
+            onDone={() => nav({ to: "/agenda" })}
+          />
+        ) : (
         <Section title="2. Datas e horários do agendamento">
           <div className="md:col-span-2 space-y-3">
             {linhas.map((l, idx) => (
