@@ -29,6 +29,7 @@ export function UnidadeCombobox({
   const [open, setOpen] = useState(false);
   const [criando, setCriando] = useState(false);
   const [nomeInicial, setNomeInicial] = useState("");
+  const [busca, setBusca] = useState("");
   const qc = useQueryClient();
   const { data: unidades = [] } = useQuery({ queryKey: ["unidades-todas"], queryFn: () => listarUnidades("") });
 
@@ -40,10 +41,6 @@ export function UnidadeCombobox({
   }, [unidades, municipio]);
 
   function abrirCadastro(termo: string) {
-    if (!municipio || !municipio.trim()) {
-      toast.error("Selecione primeiro o município da unidade.");
-      return;
-    }
     setNomeInicial(termo.trim());
     setOpen(false);
     setCriando(true);
@@ -69,14 +66,14 @@ export function UnidadeCombobox({
         </PopoverTrigger>
         <PopoverContent className="p-0 w-(--radix-popover-trigger-width) min-w-[280px]" align="start">
           <Command shouldFilter>
-            <CommandInput placeholder="Buscar unidade…" />
+            <CommandInput placeholder="Buscar unidade…" value={busca} onValueChange={setBusca} />
             <CommandList>
               <CommandEmpty>
                 <div className="p-2 text-xs space-y-2">
                   <p className="text-muted-foreground">Nenhuma unidade encontrada.</p>
                   <button
                     type="button"
-                    onClick={() => abrirCadastro("")}
+                    onClick={() => abrirCadastro(busca)}
                     className="w-full inline-flex items-center gap-1.5 justify-center h-8 rounded bg-primary text-primary-foreground text-xs font-semibold"
                   >
                     <Plus className="h-3.5 w-3.5" /> Cadastrar nova unidade
@@ -106,7 +103,7 @@ export function UnidadeCombobox({
               <div className="border-t p-2">
                 <button
                   type="button"
-                  onClick={() => abrirCadastro("")}
+                  onClick={() => abrirCadastro(busca)}
                   className="w-full inline-flex items-center gap-1.5 justify-center h-8 rounded border text-xs font-semibold hover:bg-muted"
                 >
                   <Plus className="h-3.5 w-3.5" /> Cadastrar nova unidade
