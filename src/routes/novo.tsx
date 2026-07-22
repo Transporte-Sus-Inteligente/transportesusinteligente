@@ -80,6 +80,7 @@ function NovoAgendamento() {
   const temContextoViagem = !!(search.viagem_data && search.viagem_veiculo && search.viagem_saida && search.viagem_retorno);
 
   const [paciente, setPaciente] = useState<Paciente | null>(null);
+  const [modo, setModo] = useState<"unico" | "bloco">("unico");
   const [linhas, setLinhas] = useState<LinhaAgenda[]>(() => {
     const base = novaLinha();
     if (temContextoViagem) {
@@ -95,6 +96,8 @@ function NovoAgendamento() {
   });
   const [saving, setSaving] = useState(false);
   const [novoPaciente, setNovoPaciente] = useState<PacienteInsert | null>(null);
+  // No modo "anexar a viagem existente" o bloco não faz sentido — forçar único.
+  const modoEfetivo: "unico" | "bloco" = temContextoViagem ? "unico" : modo;
 
   // Pré-carrega paciente vindo via query param
   useEffect(() => {
