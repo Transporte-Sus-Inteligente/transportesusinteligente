@@ -4,7 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   criarAgendamento, listarAgendamentos, calcularIdade,
-  type AgendamentoInsert,
+  criarAgendamentosEmLote,
+  type AgendamentoInsert, type ComunsBloco, type SessaoBloco,
 } from "@/lib/agendamentos";
 import {
   buscarPacientes, obterPaciente, upsertPaciente, formatarCPF,
