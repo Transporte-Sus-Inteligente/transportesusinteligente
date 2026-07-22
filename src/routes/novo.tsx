@@ -1022,16 +1022,23 @@ function BlocoForm({
         </div>
       </fieldset>
 
-      <div className="flex justify-end gap-3 pt-2">
-        <button type="button" onClick={onDone} className="btn-ghost">Cancelar</button>
-        <button
-          type="button"
-          disabled={!podeConfirmar || totalCriar === 0}
-          onClick={() => setPreview(true)}
-          className="btn-primary"
-        >
-          <Save className="h-4 w-4" /> Revisar e confirmar ({totalCriar})
-        </button>
+      <div className="flex flex-col items-end gap-1 pt-2">
+        <div className="flex gap-3">
+          <button type="button" onClick={onDone} className="btn-ghost">Cancelar</button>
+          <button
+            type="button"
+            disabled={!podeConfirmar || totalNovas === 0}
+            onClick={() => setPreview(true)}
+            className="btn-primary"
+          >
+            <Save className="h-4 w-4" /> Revisar e confirmar ({totalNovas})
+          </button>
+        </div>
+        <div className="text-[11px] text-muted-foreground">
+          {totalNovas === 0
+            ? "Todas as sessões informadas já estão cadastradas."
+            : `${totalNovas} agendamento(s) serão criado(s)${totalExistentes > 0 ? ` · ${totalExistentes} sessão(ões) já existente(s) serão ignorada(s)` : ""}`}
+        </div>
       </div>
 
       {preview && (
@@ -1039,7 +1046,12 @@ function BlocoForm({
           <div className="bg-card rounded-xl border shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-auto" onClick={(e) => e.stopPropagation()}>
             <div className="px-6 py-4 border-b">
               <h2 className="font-semibold">Confirmar marcação em bloco</h2>
-              <p className="text-xs text-muted-foreground">Revise os dados antes de criar {totalCriar} agendamento(s).</p>
+              <p className="text-xs text-muted-foreground">
+                {totalNovas === 0
+                  ? "Nenhum novo agendamento foi identificado neste bloco."
+                  : `${totalNovas} novo(s) agendamento(s) serão criado(s).`}
+                {totalExistentes > 0 && ` ${totalExistentes} sessão(ões) já existente(s) será(ão) ignorada(s).`}
+              </p>
             </div>
             <div className="p-6 space-y-4 text-sm">
               <div className="rounded border p-3 bg-muted/30 space-y-1">
@@ -1049,24 +1061,50 @@ function BlocoForm({
                 <div><strong>Transporte:</strong> {comuns.tipo_transporte} · Restrição: {RESTRICAO_VEICULO_LABEL[comuns.restricao_veiculo]}</div>
                 <div><strong>Acompanhantes:</strong> {comuns.acompanhantes}</div>
               </div>
+
+              <div className="flex flex-wrap gap-2 text-xs">
+                <span className="rounded bg-muted px-2 py-1 font-mono">{totalAnalisadas} linhas analisadas</span>
+                <span className="rounded bg-success/15 text-success px-2 py-1 font-mono">{totalNovas} novas sessões</span>
+                <span className={`rounded px-2 py-1 font-mono ${totalExistentes > 0 ? "bg-warning/15 text-warning" : "bg-muted text-muted-foreground"}`}>{totalExistentes} sessões já existentes</span>
+              </div>
+
+              {totalExistentes > 0 && (
+                <div className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs space-y-0.5">
+                  <div className="font-semibold text-warning">As sessões já existentes não serão recriadas. Somente as novas serão incluídas.</div>
+                  <div className="text-muted-foreground">Nenhum agendamento existente será alterado ou sobrescrito.</div>
+                </div>
+              )}
+
               <div>
                 <div className="text-xs text-muted-foreground mb-1">
-                  {totalCriar} sessão(ões) · 1ª: {sessoes[0]?.data_viagem.split("-").reverse().join("/")} · última: {sessoes[sessoes.length - 1]?.data_viagem.split("-").reverse().join("/")}
-                  {dupBanco.size > 0 && <span className="text-warning"> · {dupBanco.size} duplicada(s) serão ignoradas</span>}
+                  1ª: {sessoes[0]?.data_viagem.split("-").reverse().join("/")} · última: {sessoes[sessoes.length - 1]?.data_viagem.split("-").reverse().join("/")}
                 </div>
                 <ul className="max-h-48 overflow-auto text-xs font-mono space-y-0.5 border rounded p-2">
-                  {sessoes.map((s, i) => (
-                    <li key={i} className={dupBanco.has(i) ? "text-warning line-through" : ""}>
-                      {i + 1}. {s.data_viagem.split("-").reverse().join("/")} {s.horario_procedimento}
-                    </li>
-                  ))}
+                  {sessoes.map((s, i) => {
+                    const sit = situacoes[i];
+                    return (
+                      <li key={i} className={`flex items-center justify-between gap-2 ${sit === "existente" ? "opacity-60" : ""}`}>
+                        <span>{i + 1}. {s.data_viagem.split("-").reverse().join("/")} {s.horario_procedimento}</span>
+                        <span className={
+                          sit === "nova" ? "text-success"
+                          : sit === "existente" ? "text-warning"
+                          : "text-destructive"
+                        }>
+                          {sit === "nova" ? "Nova"
+                            : sit === "existente" ? "Já existente"
+                            : sit === "duplicada_bloco" ? "Duplicada no bloco"
+                            : "Inválida"}
+                        </span>
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             </div>
             <div className="px-6 py-4 border-t flex justify-end gap-2">
               <button type="button" disabled={saving} onClick={() => setPreview(false)} className="btn-ghost">Voltar</button>
-              <button type="button" disabled={saving || totalCriar === 0} onClick={() => salvarBloco(dupBanco.size > 0)} className="btn-primary">
-                {saving ? "Criando…" : `Confirmar criação de ${totalCriar} agendamentos`}
+              <button type="button" disabled={saving || totalNovas === 0} onClick={() => salvarBloco()} className="btn-primary">
+                {saving ? "Criando…" : textoBotaoConfirmar()}
               </button>
             </div>
           </div>
