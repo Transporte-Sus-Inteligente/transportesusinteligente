@@ -778,23 +778,57 @@ function BlocoForm({
 
   const problemas: string[] = [];
   const linhasInvalidas = new Set<number>();
+  const linhasDupInterno = new Set<number>();
   sessoes.forEach((s, idx) => {
     if (!s.data_viagem || !s.horario_procedimento) { problemas.push(`Linha ${idx + 1}: data/horário vazio.`); linhasInvalidas.add(idx); }
   });
   for (const [k, idxs] of chavesInternas) {
-    if (idxs.length > 1) { problemas.push(`Sessões idênticas: ${k.replace("|", " ")} (linhas ${idxs.map((i) => i + 1).join(", ")}).`); idxs.forEach((i) => linhasInvalidas.add(i)); }
+    if (idxs.length > 1) {
+      problemas.push(`Sessões idênticas dentro do bloco: ${k.replace("|", " ")} (linhas ${idxs.map((i) => i + 1).join(", ")}).`);
+      idxs.forEach((i) => linhasDupInterno.add(i));
+    }
   }
   if (!comuns.procedimento.trim()) problemas.push("Procedimento é obrigatório.");
   if (!comuns.municipio_destino.trim()) problemas.push("Município é obrigatório.");
   if (!comuns.unidade_destino.trim()) problemas.push("Unidade é obrigatória.");
 
-  const podeConfirmar = problemas.length === 0;
-  const totalCriar = sessoes.length - dupBanco.size;
+  // Classificação por linha — usada por prévia, tabela e payload.
+  type Situacao = "nova" | "existente" | "duplicada_bloco" | "invalida";
+  const situacoes: Situacao[] = sessoes.map((_, idx) => {
+    if (linhasInvalidas.has(idx)) return "invalida";
+    if (linhasDupInterno.has(idx)) return "duplicada_bloco";
+    if (dupBanco.has(idx)) return "existente";
+    return "nova";
+  });
+  const totalAnalisadas = sessoes.length;
+  const totalNovas = situacoes.filter((s) => s === "nova").length;
+  const totalExistentes = situacoes.filter((s) => s === "existente").length;
+  const totalDupBloco = situacoes.filter((s) => s === "duplicada_bloco").length;
+  const totalInvalidas = situacoes.filter((s) => s === "invalida").length;
 
-  async function salvarBloco(ignorarDup: boolean) {
+  // Duplicidades internas e linhas inválidas exigem correção antes de confirmar.
+  // Sessões já existentes no banco são apenas ignoradas (Opção B) — não bloqueiam.
+  const podeConfirmar =
+    problemas.length === 0 && totalDupBloco === 0 && totalInvalidas === 0;
+
+  function textoBotaoConfirmar(): string {
+    if (totalNovas === 0) return "Nenhum novo agendamento";
+    if (totalNovas === 1) return "Criar 1 novo agendamento";
+    if (totalExistentes > 0) return `Criar ${totalNovas} novos agendamentos`;
+    return `Criar ${totalNovas} agendamentos`;
+  }
+
+  async function salvarBloco() {
     if (saving) return;
     setSaving(true);
     try {
+      // Envia SOMENTE as sessões classificadas como novas.
+      const sessoesNovas = sessoes.filter((_, idx) => situacoes[idx] === "nova");
+      if (sessoesNovas.length === 0) {
+        toast.info("Nenhum novo agendamento foi identificado neste bloco.");
+        setSaving(false);
+        return;
+      }
       const acompPlaceholders = Array.from({ length: comuns.acompanhantes }, () => ({ nome: "", cpf: "", telefone: "", vinculo: "", observacao: "" }));
       const payloadComuns: ComunsBloco = {
         nome_paciente: paciente.nome,
@@ -824,9 +858,15 @@ function BlocoForm({
         paciente_id: paciente.id,
       } as ComunsBloco;
 
-      const r = await criarAgendamentosEmLote(payloadComuns, sessoes, { ignorarDuplicadasSilenciosamente: ignorarDup });
-      if (r.criados.length > 0) {
-        toast.success(`${r.criados.length} agendamento(s) criado(s)${r.ignoradas_duplicadas.length ? ` — ${r.ignoradas_duplicadas.length} ignorada(s) por duplicidade.` : "."}`);
+      // ignorarDuplicadasSilenciosamente mantido como defesa em profundidade.
+      const r = await criarAgendamentosEmLote(payloadComuns, sessoesNovas, { ignorarDuplicadasSilenciosamente: true });
+      const criados = r.criados.length;
+      const jaExistiam = totalExistentes + r.ignoradas_duplicadas.length;
+      if (criados > 0) {
+        toast.success(
+          `${criados} novo(s) agendamento(s) criado(s) com sucesso.` +
+            (jaExistiam > 0 ? ` ${jaExistiam} sessão(ões) já existia(m) e não foi(ram) recriada(s).` : ""),
+        );
         setPreview(false);
         onDone();
       } else {
