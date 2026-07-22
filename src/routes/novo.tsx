@@ -932,9 +932,11 @@ function BlocoForm({
         <legend className="px-2 text-sm font-semibold text-primary">3. Datas e horários das sessões</legend>
         <div className="mt-2 space-y-3">
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="font-mono rounded bg-primary/10 text-primary px-2 py-1">
-              {sessoes.length} sessão(ões) informada(s) · {totalCriar} a criar{dupBanco.size ? ` · ${dupBanco.size} duplicada(s)` : ""}
-            </span>
+            <span className="rounded bg-muted px-2 py-1 font-mono">{totalAnalisadas} linhas analisadas</span>
+            <span className="rounded bg-success/15 text-success px-2 py-1 font-mono">{totalNovas} novas sessões</span>
+            <span className={`rounded px-2 py-1 font-mono ${totalExistentes > 0 ? "bg-warning/15 text-warning" : "bg-muted text-muted-foreground"}`}>{totalExistentes} sessões já existentes</span>
+            {totalDupBloco > 0 && <span className="rounded bg-destructive/15 text-destructive px-2 py-1 font-mono">{totalDupBloco} duplicadas no bloco</span>}
+            {totalInvalidas > 0 && <span className="rounded bg-destructive/15 text-destructive px-2 py-1 font-mono">{totalInvalidas} inválidas</span>}
             <button type="button" onClick={addSessao} className="px-2 h-8 rounded border hover:bg-muted inline-flex items-center gap-1"><Plus className="h-3 w-3" /> Adicionar data</button>
             <button type="button" onClick={duplicarUltima} className="px-2 h-8 rounded border hover:bg-muted">Duplicar última</button>
             <button type="button" onClick={ordenar} className="px-2 h-8 rounded border hover:bg-muted">Ordenar por data</button>
@@ -945,6 +947,13 @@ function BlocoForm({
               <button type="button" onClick={aplicarHorarioTodos} className="text-xs text-primary font-semibold">aplicar a todas</button>
             </div>
           </div>
+
+          {totalExistentes > 0 && (
+            <div className="rounded-md border border-warning/40 bg-warning/10 text-warning-foreground px-3 py-2 text-xs space-y-0.5">
+              <div className="font-semibold text-warning">As sessões já existentes não serão recriadas. Somente as novas serão incluídas.</div>
+              <div className="text-muted-foreground">Nenhum agendamento existente será alterado ou sobrescrito.</div>
+            </div>
+          )}
 
           {seqAberto && (
             <GerarSequencia
