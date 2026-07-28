@@ -266,7 +266,7 @@ function NovoAgendamento() {
             local_saida: localSaidaEfetivo,
             observacao_viagem: obsViagemEfetiva,
           } : {}),
-        } as AgendamentoInsert & { paciente_id: string };
+        } as AgendamentoInsert & { paciente_id: string; observacoes_comorbidades_transporte?: string | null };
         await criarAgendamento(payload);
       }
       toast.success(`${linhas.length} agendamento(s) salvo(s) para ${paciente.nome}.`);
