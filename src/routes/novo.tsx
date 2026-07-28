@@ -867,6 +867,7 @@ function BlocoForm({
         acompanhantes: acompPlaceholders as never,
         observacoes: comuns.observacoes || null,
         restricao_veiculo: comuns.restricao_veiculo,
+        necessita_maqueiro: comuns.necessita_maqueiro,
         status: podeVerAcompDetalhes ? "Agendado" : "Aguardando logistica",
         paciente_id: paciente.id,
       } as ComunsBloco;
