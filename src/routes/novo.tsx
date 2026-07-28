@@ -54,6 +54,7 @@ type LinhaAgenda = {
   municipio_destino: string;
   acompanhantes: 0 | 1 | 2 | 3;
   restricao_veiculo: RestricaoVeiculo;
+  necessita_maqueiro: boolean;
   observacoes: string;
 };
 
@@ -67,6 +68,7 @@ function novaLinha(): LinhaAgenda {
     municipio_destino: "",
     acompanhantes: 0,
     restricao_veiculo: "sem_restricao",
+    necessita_maqueiro: false,
     observacoes: "",
   };
 }
