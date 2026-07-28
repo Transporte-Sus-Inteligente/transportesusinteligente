@@ -44,6 +44,7 @@ export function ProgramacaoHemodialiseForm({
   const [dataInicio, setDataInicio] = useState<string>(inicial?.data_inicio ?? new Date().toISOString().slice(0, 10));
   const [dataFim, setDataFim] = useState<string>(inicial?.data_fim ?? "");
   const [observacoes, setObservacoes] = useState<string>(inicial?.observacoes ?? "");
+  const [necessitaMaqueiro, setNecessitaMaqueiro] = useState<boolean>(Boolean((inicial as { necessita_maqueiro?: boolean } | undefined)?.necessita_maqueiro));
   const [ativo, setAtivo] = useState<boolean>(inicial?.ativo ?? true);
   const [saving, setSaving] = useState(false);
 
