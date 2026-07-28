@@ -454,6 +454,24 @@ function NovoAgendamento() {
                     />
                     <span>Necessita <strong>maqueiro</strong> para embarque/desembarque</span>
                   </label>
+                  <label className="md:col-span-3 block">
+                    <span className="block text-[11px] font-medium text-muted-foreground mb-1">
+                      Comorbidades ou cuidados relevantes para o transporte
+                    </span>
+                    <textarea
+                      className="inp min-h-16"
+                      style={{ height: "auto", padding: "0.5rem 0.75rem" }}
+                      maxLength={1000}
+                      value={l.observacoes_transporte}
+                      onChange={(e) => updateLinha(l.id, { observacoes_transporte: e.target.value })}
+                      placeholder="Ex.: dificuldade para caminhar, oxigenoterapia, risco de queda, mobilidade reduzida…"
+                    />
+                    <span className="block text-[11px] text-muted-foreground mt-1">
+                      Informe somente situações que possam influenciar o veículo, o embarque, o tempo de permanência ou a associação com outros pacientes. Não substitui prontuário.
+                      {" "}
+                      <span className="font-mono">{l.observacoes_transporte.length}/1000</span>
+                    </span>
+                  </label>
                 </div>
                 <ProximidadeAlerta
                   data={l.data_viagem}
