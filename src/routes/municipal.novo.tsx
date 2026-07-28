@@ -269,6 +269,12 @@ function MunicipalNovo() {
             <L label="Observações" full>
               <textarea className="inp min-h-16" value={observacoes} onChange={(e) => setObservacoes(e.target.value)} />
             </L>
+            <L label="Maqueiro" full>
+              <label className="inline-flex items-center gap-2 rounded-md border bg-muted/30 px-3 py-2 text-sm">
+                <input type="checkbox" checked={necessitaMaqueiro} onChange={(e) => setNecessitaMaqueiro(e.target.checked)} />
+                <span>Necessita <strong>maqueiro</strong> para embarque/desembarque</span>
+              </label>
+            </L>
           </div>
 
           <ProximidadeAlerta
