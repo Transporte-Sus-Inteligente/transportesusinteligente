@@ -70,6 +70,7 @@ export type Database = {
           municipio_destino: string
           necessidade_especial: boolean
           necessita_acompanhante: boolean
+          necessita_maqueiro: boolean
           nome_acompanhante: string | null
           nome_paciente: string
           numero: string | null
@@ -122,6 +123,7 @@ export type Database = {
           municipio_destino: string
           necessidade_especial?: boolean
           necessita_acompanhante?: boolean
+          necessita_maqueiro?: boolean
           nome_acompanhante?: string | null
           nome_paciente: string
           numero?: string | null
@@ -174,6 +176,7 @@ export type Database = {
           municipio_destino?: string
           necessidade_especial?: boolean
           necessita_acompanhante?: boolean
+          necessita_maqueiro?: boolean
           nome_acompanhante?: string | null
           nome_paciente?: string
           numero?: string | null
@@ -607,6 +610,7 @@ export type Database = {
           id: string
           motorista_id: string | null
           municipio_clinica: string
+          necessita_maqueiro: boolean
           observacoes: string | null
           paciente_id: string
           unidade_clinica: string | null
@@ -629,6 +633,7 @@ export type Database = {
           id?: string
           motorista_id?: string | null
           municipio_clinica: string
+          necessita_maqueiro?: boolean
           observacoes?: string | null
           paciente_id: string
           unidade_clinica?: string | null
@@ -651,6 +656,7 @@ export type Database = {
           id?: string
           motorista_id?: string | null
           municipio_clinica?: string
+          necessita_maqueiro?: boolean
           observacoes?: string | null
           paciente_id?: string
           unidade_clinica?: string | null
