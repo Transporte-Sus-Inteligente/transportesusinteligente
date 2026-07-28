@@ -66,6 +66,7 @@ function MunicipalNovo() {
   const [acompanhantes, setAcompanhantes] = useState<0 | 1 | 2 | 3>(0);
   const [necessitaMaqueiro, setNecessitaMaqueiro] = useState(false);
   const [observacoes, setObservacoes] = useState("");
+  const [observacoesTransporte, setObservacoesTransporte] = useState("");
 
   // Opcional: anexar a uma viagem municipal já existente (mesmo veículo/horário)
   const [veiculoId, setVeiculoId] = useState("");
