@@ -830,6 +830,18 @@ function EditDialog({ row, onClose }: { row: Agendamento; onClose: () => void })
             <span>Necessita <strong>maqueiro</strong> para embarque/desembarque</span>
           </label>
         </Lbl>
+        <Lbl label="Comorbidades ou cuidados relevantes para o transporte" full>
+          <textarea
+            className="i min-h-20"
+            maxLength={1000}
+            value={(form as { observacoes_comorbidades_transporte?: string | null }).observacoes_comorbidades_transporte ?? ""}
+            onChange={(e) => setForm((s) => ({ ...s, observacoes_comorbidades_transporte: e.target.value } as typeof s))}
+            placeholder="Ex.: dificuldade para caminhar, oxigenoterapia, mobilidade reduzida…"
+          />
+          <p className="text-[11px] text-muted-foreground mt-1">
+            Informe somente cuidados relevantes ao transporte. Não substitui prontuário.
+          </p>
+        </Lbl>
       </div>
       <DialogFooter saving={saving} onSave={save} onClose={onClose} />
     </Modal>

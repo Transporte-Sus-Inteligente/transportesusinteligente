@@ -76,6 +76,7 @@ export type Database = {
           numero: string | null
           observacao_viagem: string | null
           observacoes: string | null
+          observacoes_comorbidades_transporte: string | null
           paciente_id: string | null
           procedimento: string
           programacao_hemodialise_id: string | null
@@ -129,6 +130,7 @@ export type Database = {
           numero?: string | null
           observacao_viagem?: string | null
           observacoes?: string | null
+          observacoes_comorbidades_transporte?: string | null
           paciente_id?: string | null
           procedimento: string
           programacao_hemodialise_id?: string | null
@@ -182,6 +184,7 @@ export type Database = {
           numero?: string | null
           observacao_viagem?: string | null
           observacoes?: string | null
+          observacoes_comorbidades_transporte?: string | null
           paciente_id?: string | null
           procedimento?: string
           programacao_hemodialise_id?: string | null

@@ -66,6 +66,7 @@ function MunicipalNovo() {
   const [acompanhantes, setAcompanhantes] = useState<0 | 1 | 2 | 3>(0);
   const [necessitaMaqueiro, setNecessitaMaqueiro] = useState(false);
   const [observacoes, setObservacoes] = useState("");
+  const [observacoesTransporte, setObservacoesTransporte] = useState("");
 
   // Opcional: anexar a uma viagem municipal já existente (mesmo veículo/horário)
   const [veiculoId, setVeiculoId] = useState("");
@@ -141,7 +142,7 @@ function MunicipalNovo() {
       const idade = calcularIdade(paciente.data_nascimento);
       const acompPlaceholders = Array.from({ length: acompanhantes }, () => ({ nome: "", cpf: "", telefone: "", vinculo: "", observacao: "" }));
       const anexar = !!veiculoId;
-      const payload: AgendamentoInsert = {
+      const payload = {
         nome_paciente: paciente.nome,
         cpf: paciente.cpf,
         cns: paciente.cns,
@@ -166,6 +167,7 @@ function MunicipalNovo() {
         acompanhantes: acompPlaceholders as never,
         observacoes: observacoes || null,
         necessita_maqueiro: necessitaMaqueiro,
+        observacoes_comorbidades_transporte: observacoesTransporte.trim() || null,
         status: anexar || podeVerDetalhes ? "Agendado" : "Aguardando logistica",
         paciente_id: paciente.id,
         tipo_transporte: "municipal",
@@ -180,7 +182,7 @@ function MunicipalNovo() {
           horario_saida: saidaEfetiva,
           horario_retorno_previsto: retornoEfetivo,
         } : {}),
-      } as AgendamentoInsert & { paciente_id: string };
+      } as AgendamentoInsert & { paciente_id: string; observacoes_comorbidades_transporte?: string | null };
       await criarAgendamento(payload);
       toast.success(`Marcação municipal salva para ${paciente.nome}.`);
       nav({ to: "/municipal/viagens" });
@@ -274,6 +276,18 @@ function MunicipalNovo() {
                 <input type="checkbox" checked={necessitaMaqueiro} onChange={(e) => setNecessitaMaqueiro(e.target.checked)} />
                 <span>Necessita <strong>maqueiro</strong> para embarque/desembarque</span>
               </label>
+            </L>
+            <L label="Comorbidades ou cuidados relevantes para o transporte" full>
+              <textarea
+                className="inp min-h-16"
+                maxLength={1000}
+                value={observacoesTransporte}
+                onChange={(e) => setObservacoesTransporte(e.target.value)}
+                placeholder="Ex.: dificuldade para caminhar, oxigenoterapia, risco de queda…"
+              />
+              <span className="block text-[11px] text-muted-foreground mt-1">
+                Informe somente cuidados que impactam veículo, embarque, tempo de permanência ou associação com outros pacientes. <span className="font-mono">{observacoesTransporte.length}/1000</span>
+              </span>
             </L>
           </div>
 

@@ -56,6 +56,7 @@ type LinhaAgenda = {
   restricao_veiculo: RestricaoVeiculo;
   necessita_maqueiro: boolean;
   observacoes: string;
+  observacoes_transporte: string;
 };
 
 function novaLinha(): LinhaAgenda {
@@ -70,6 +71,7 @@ function novaLinha(): LinhaAgenda {
     restricao_veiculo: "sem_restricao",
     necessita_maqueiro: false,
     observacoes: "",
+    observacoes_transporte: "",
   };
 }
 
@@ -223,7 +225,7 @@ function NovoAgendamento() {
         const l = linhas[i];
         const acompPlaceholders = Array.from({ length: l.acompanhantes }, () => ({ nome: "", cpf: "", telefone: "", vinculo: "", observacao: "" }));
         const anexar = temContextoViagem && i === 0;
-        const payload: AgendamentoInsert = {
+        const payload = {
           nome_paciente: paciente.nome,
           cpf: paciente.cpf,
           cns: paciente.cns,
@@ -249,6 +251,7 @@ function NovoAgendamento() {
           observacoes: l.observacoes || null,
           restricao_veiculo: l.restricao_veiculo,
           necessita_maqueiro: l.necessita_maqueiro,
+          observacoes_comorbidades_transporte: l.observacoes_transporte.trim() || null,
           status: anexar || podeVerAcompDetalhes ? "Agendado" : "Aguardando logistica",
           paciente_id: paciente.id,
           ...(anexar ? {
@@ -263,7 +266,7 @@ function NovoAgendamento() {
             local_saida: localSaidaEfetivo,
             observacao_viagem: obsViagemEfetiva,
           } : {}),
-        } as AgendamentoInsert & { paciente_id: string };
+        } as AgendamentoInsert & { paciente_id: string; observacoes_comorbidades_transporte?: string | null };
         await criarAgendamento(payload);
       }
       toast.success(`${linhas.length} agendamento(s) salvo(s) para ${paciente.nome}.`);
@@ -450,6 +453,24 @@ function NovoAgendamento() {
                       onChange={(e) => updateLinha(l.id, { necessita_maqueiro: e.target.checked })}
                     />
                     <span>Necessita <strong>maqueiro</strong> para embarque/desembarque</span>
+                  </label>
+                  <label className="md:col-span-3 block">
+                    <span className="block text-[11px] font-medium text-muted-foreground mb-1">
+                      Comorbidades ou cuidados relevantes para o transporte
+                    </span>
+                    <textarea
+                      className="inp min-h-16"
+                      style={{ height: "auto", padding: "0.5rem 0.75rem" }}
+                      maxLength={1000}
+                      value={l.observacoes_transporte}
+                      onChange={(e) => updateLinha(l.id, { observacoes_transporte: e.target.value })}
+                      placeholder="Ex.: dificuldade para caminhar, oxigenoterapia, risco de queda, mobilidade reduzida…"
+                    />
+                    <span className="block text-[11px] text-muted-foreground mt-1">
+                      Informe somente situações que possam influenciar o veículo, o embarque, o tempo de permanência ou a associação com outros pacientes. Não substitui prontuário.
+                      {" "}
+                      <span className="font-mono">{l.observacoes_transporte.length}/1000</span>
+                    </span>
                   </label>
                 </div>
                 <ProximidadeAlerta
@@ -697,6 +718,7 @@ type BlocoComuns = {
   necessita_maqueiro: boolean;
   acompanhantes: 0 | 1 | 2 | 3;
   observacoes: string;
+  observacoes_transporte: string;
 };
 
 function comunsVazio(): BlocoComuns {
@@ -709,6 +731,7 @@ function comunsVazio(): BlocoComuns {
     necessita_maqueiro: false,
     acompanhantes: 0,
     observacoes: "",
+    observacoes_transporte: "",
   };
 }
 
@@ -843,7 +866,7 @@ function BlocoForm({
         return;
       }
       const acompPlaceholders = Array.from({ length: comuns.acompanhantes }, () => ({ nome: "", cpf: "", telefone: "", vinculo: "", observacao: "" }));
-      const payloadComuns: ComunsBloco = {
+      const payloadComuns = {
         nome_paciente: paciente.nome,
         cpf: paciente.cpf,
         cns: paciente.cns,
@@ -868,9 +891,10 @@ function BlocoForm({
         observacoes: comuns.observacoes || null,
         restricao_veiculo: comuns.restricao_veiculo,
         necessita_maqueiro: comuns.necessita_maqueiro,
+        observacoes_comorbidades_transporte: comuns.observacoes_transporte.trim() || null,
         status: podeVerAcompDetalhes ? "Agendado" : "Aguardando logistica",
         paciente_id: paciente.id,
-      } as ComunsBloco;
+      } as ComunsBloco & { observacoes_comorbidades_transporte?: string | null };
 
       // ignorarDuplicadasSilenciosamente mantido como defesa em profundidade.
       const r = await criarAgendamentosEmLote(payloadComuns, sessoesNovas, { ignorarDuplicadasSilenciosamente: true });
@@ -942,6 +966,21 @@ function BlocoForm({
           <label className="md:col-span-2 block">
             <span className="block text-[11px] font-medium text-muted-foreground mb-1">Observações comuns</span>
             <input className="inp" value={comuns.observacoes} onChange={(e) => up("observacoes", e.target.value)} placeholder="Observações aplicadas a todas as sessões (opcional)" />
+          </label>
+          <label className="md:col-span-2 block">
+            <span className="block text-[11px] font-medium text-muted-foreground mb-1">Comorbidades ou cuidados relevantes para o transporte</span>
+            <textarea
+              className="inp"
+              style={{ height: "auto", minHeight: "4rem", padding: "0.5rem 0.75rem" }}
+              maxLength={1000}
+              value={comuns.observacoes_transporte}
+              onChange={(e) => up("observacoes_transporte", e.target.value)}
+              placeholder="Ex.: dificuldade para caminhar, oxigenoterapia, risco de queda…"
+            />
+            <span className="block text-[11px] text-muted-foreground mt-1">
+              Aplicado a todas as sessões do bloco. Cada sessão poderá ser editada individualmente depois.
+              {" "}<span className="font-mono">{comuns.observacoes_transporte.length}/1000</span>
+            </span>
           </label>
         </div>
       </fieldset>
