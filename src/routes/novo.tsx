@@ -56,6 +56,7 @@ type LinhaAgenda = {
   restricao_veiculo: RestricaoVeiculo;
   necessita_maqueiro: boolean;
   observacoes: string;
+  observacoes_transporte: string;
 };
 
 function novaLinha(): LinhaAgenda {
@@ -70,6 +71,7 @@ function novaLinha(): LinhaAgenda {
     restricao_veiculo: "sem_restricao",
     necessita_maqueiro: false,
     observacoes: "",
+    observacoes_transporte: "",
   };
 }
 
