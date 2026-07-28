@@ -165,6 +165,7 @@ function MunicipalNovo() {
         necessita_acompanhante: acompanhantes > 0,
         acompanhantes: acompPlaceholders as never,
         observacoes: observacoes || null,
+        necessita_maqueiro: necessitaMaqueiro,
         status: anexar || podeVerDetalhes ? "Agendado" : "Aguardando logistica",
         paciente_id: paciente.id,
         tipo_transporte: "municipal",
