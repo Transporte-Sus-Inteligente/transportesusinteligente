@@ -866,7 +866,7 @@ function BlocoForm({
         return;
       }
       const acompPlaceholders = Array.from({ length: comuns.acompanhantes }, () => ({ nome: "", cpf: "", telefone: "", vinculo: "", observacao: "" }));
-      const payloadComuns: ComunsBloco = {
+      const payloadComuns = {
         nome_paciente: paciente.nome,
         cpf: paciente.cpf,
         cns: paciente.cns,
@@ -891,9 +891,10 @@ function BlocoForm({
         observacoes: comuns.observacoes || null,
         restricao_veiculo: comuns.restricao_veiculo,
         necessita_maqueiro: comuns.necessita_maqueiro,
+        observacoes_comorbidades_transporte: comuns.observacoes_transporte.trim() || null,
         status: podeVerAcompDetalhes ? "Agendado" : "Aguardando logistica",
         paciente_id: paciente.id,
-      } as ComunsBloco;
+      } as ComunsBloco & { observacoes_comorbidades_transporte?: string | null };
 
       // ignorarDuplicadasSilenciosamente mantido como defesa em profundidade.
       const r = await criarAgendamentosEmLote(payloadComuns, sessoesNovas, { ignorarDuplicadasSilenciosamente: true });
