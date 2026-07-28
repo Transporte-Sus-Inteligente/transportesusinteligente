@@ -142,7 +142,7 @@ function MunicipalNovo() {
       const idade = calcularIdade(paciente.data_nascimento);
       const acompPlaceholders = Array.from({ length: acompanhantes }, () => ({ nome: "", cpf: "", telefone: "", vinculo: "", observacao: "" }));
       const anexar = !!veiculoId;
-      const payload: AgendamentoInsert = {
+      const payload = {
         nome_paciente: paciente.nome,
         cpf: paciente.cpf,
         cns: paciente.cns,
