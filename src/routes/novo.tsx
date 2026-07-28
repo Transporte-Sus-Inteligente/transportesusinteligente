@@ -694,6 +694,7 @@ type BlocoComuns = {
   unidade_destino: string;
   tipo_transporte: "intermunicipal" | "municipal";
   restricao_veiculo: RestricaoVeiculo;
+  necessita_maqueiro: boolean;
   acompanhantes: 0 | 1 | 2 | 3;
   observacoes: string;
 };
@@ -705,6 +706,7 @@ function comunsVazio(): BlocoComuns {
     unidade_destino: "",
     tipo_transporte: "intermunicipal",
     restricao_veiculo: "sem_restricao",
+    necessita_maqueiro: false,
     acompanhantes: 0,
     observacoes: "",
   };
