@@ -718,6 +718,7 @@ type BlocoComuns = {
   necessita_maqueiro: boolean;
   acompanhantes: 0 | 1 | 2 | 3;
   observacoes: string;
+  observacoes_transporte: string;
 };
 
 function comunsVazio(): BlocoComuns {
@@ -730,6 +731,7 @@ function comunsVazio(): BlocoComuns {
     necessita_maqueiro: false,
     acompanhantes: 0,
     observacoes: "",
+    observacoes_transporte: "",
   };
 }
 
