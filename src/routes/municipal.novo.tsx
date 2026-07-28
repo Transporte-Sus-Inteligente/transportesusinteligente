@@ -182,7 +182,7 @@ function MunicipalNovo() {
           horario_saida: saidaEfetiva,
           horario_retorno_previsto: retornoEfetivo,
         } : {}),
-      } as AgendamentoInsert & { paciente_id: string };
+      } as AgendamentoInsert & { paciente_id: string; observacoes_comorbidades_transporte?: string | null };
       await criarAgendamento(payload);
       toast.success(`Marcação municipal salva para ${paciente.nome}.`);
       nav({ to: "/municipal/viagens" });
