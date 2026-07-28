@@ -277,6 +277,18 @@ function MunicipalNovo() {
                 <span>Necessita <strong>maqueiro</strong> para embarque/desembarque</span>
               </label>
             </L>
+            <L label="Comorbidades ou cuidados relevantes para o transporte" full>
+              <textarea
+                className="inp min-h-16"
+                maxLength={1000}
+                value={observacoesTransporte}
+                onChange={(e) => setObservacoesTransporte(e.target.value)}
+                placeholder="Ex.: dificuldade para caminhar, oxigenoterapia, risco de queda…"
+              />
+              <span className="block text-[11px] text-muted-foreground mt-1">
+                Informe somente cuidados que impactam veículo, embarque, tempo de permanência ou associação com outros pacientes. <span className="font-mono">{observacoesTransporte.length}/1000</span>
+              </span>
+            </L>
           </div>
 
           <ProximidadeAlerta
