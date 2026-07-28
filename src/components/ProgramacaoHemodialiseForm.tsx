@@ -87,7 +87,8 @@ export function ProgramacaoHemodialiseForm({
         data_fim: dataFim || null,
         observacoes: observacoes || null,
         ativo,
-      });
+        necessita_maqueiro: necessitaMaqueiro,
+      } as ProgramacaoFormValues);
     } finally {
       setSaving(false);
     }
@@ -207,6 +208,12 @@ export function ProgramacaoHemodialiseForm({
             <label className="inp inline-flex items-center gap-2">
               <input type="checkbox" checked={ativo} onChange={(e) => setAtivo(e.target.checked)} />
               <span className="text-sm">{ativo ? "Ativa" : "Inativa"}</span>
+            </label>
+          </L>
+          <L label="Maqueiro" full>
+            <label className="inp inline-flex items-center gap-2">
+              <input type="checkbox" checked={necessitaMaqueiro} onChange={(e) => setNecessitaMaqueiro(e.target.checked)} />
+              <span className="text-sm">Necessita <strong>maqueiro</strong> para embarque/desembarque</span>
             </label>
           </L>
           <L label="Observações" full>
