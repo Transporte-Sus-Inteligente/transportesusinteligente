@@ -935,6 +935,10 @@ function BlocoForm({
               <option value="carro_passeio_ou_ambulancia">{RESTRICAO_VEICULO_LABEL.carro_passeio_ou_ambulancia}</option>
             </select>
           </label>
+          <label className="md:col-span-2 inline-flex items-center gap-2 rounded-md border bg-muted/30 px-3 py-2 text-sm">
+            <input type="checkbox" checked={comuns.necessita_maqueiro} onChange={(e) => up("necessita_maqueiro", e.target.checked)} />
+            <span>Necessita <strong>maqueiro</strong> para embarque/desembarque</span>
+          </label>
           <label className="md:col-span-2 block">
             <span className="block text-[11px] font-medium text-muted-foreground mb-1">Observações comuns</span>
             <input className="inp" value={comuns.observacoes} onChange={(e) => up("observacoes", e.target.value)} placeholder="Observações aplicadas a todas as sessões (opcional)" />
