@@ -251,6 +251,7 @@ function NovoAgendamento() {
           observacoes: l.observacoes || null,
           restricao_veiculo: l.restricao_veiculo,
           necessita_maqueiro: l.necessita_maqueiro,
+          observacoes_comorbidades_transporte: l.observacoes_transporte.trim() || null,
           status: anexar || podeVerAcompDetalhes ? "Agendado" : "Aguardando logistica",
           paciente_id: paciente.id,
           ...(anexar ? {
