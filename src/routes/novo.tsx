@@ -443,6 +443,14 @@ function NovoAgendamento() {
                       Informe somente quando houver exigência específica para o transporte deste paciente.
                     </span>
                   </label>
+                  <label className="md:col-span-3 inline-flex items-center gap-2 rounded-md border bg-muted/30 px-3 py-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={l.necessita_maqueiro}
+                      onChange={(e) => updateLinha(l.id, { necessita_maqueiro: e.target.checked })}
+                    />
+                    <span>Necessita <strong>maqueiro</strong> para embarque/desembarque</span>
+                  </label>
                 </div>
                 <ProximidadeAlerta
                   data={l.data_viagem}
