@@ -820,6 +820,16 @@ function EditDialog({ row, onClose }: { row: Agendamento; onClose: () => void })
             )}
           </p>
         </Lbl>
+        <Lbl label="Maqueiro" full>
+          <label className="inline-flex items-center gap-2 rounded-md border bg-muted/30 px-3 py-2 text-sm">
+            <input
+              type="checkbox"
+              checked={!!(form as { necessita_maqueiro?: boolean }).necessita_maqueiro}
+              onChange={(e) => setForm((s) => ({ ...s, necessita_maqueiro: e.target.checked } as typeof s))}
+            />
+            <span>Necessita <strong>maqueiro</strong> para embarque/desembarque</span>
+          </label>
+        </Lbl>
       </div>
       <DialogFooter saving={saving} onSave={save} onClose={onClose} />
     </Modal>
