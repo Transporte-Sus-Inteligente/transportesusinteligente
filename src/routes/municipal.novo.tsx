@@ -64,6 +64,7 @@ function MunicipalNovo() {
   const [municipio, setMunicipio] = useState(MUNICIPIO_PADRAO);
   const [unidade, setUnidade] = useState("");
   const [acompanhantes, setAcompanhantes] = useState<0 | 1 | 2 | 3>(0);
+  const [necessitaMaqueiro, setNecessitaMaqueiro] = useState(false);
   const [observacoes, setObservacoes] = useState("");
 
   // Opcional: anexar a uma viagem municipal já existente (mesmo veículo/horário)
@@ -164,6 +165,7 @@ function MunicipalNovo() {
         necessita_acompanhante: acompanhantes > 0,
         acompanhantes: acompPlaceholders as never,
         observacoes: observacoes || null,
+        necessita_maqueiro: necessitaMaqueiro,
         status: anexar || podeVerDetalhes ? "Agendado" : "Aguardando logistica",
         paciente_id: paciente.id,
         tipo_transporte: "municipal",
@@ -266,6 +268,12 @@ function MunicipalNovo() {
             </L>
             <L label="Observações" full>
               <textarea className="inp min-h-16" value={observacoes} onChange={(e) => setObservacoes(e.target.value)} />
+            </L>
+            <L label="Maqueiro" full>
+              <label className="inline-flex items-center gap-2 rounded-md border bg-muted/30 px-3 py-2 text-sm">
+                <input type="checkbox" checked={necessitaMaqueiro} onChange={(e) => setNecessitaMaqueiro(e.target.checked)} />
+                <span>Necessita <strong>maqueiro</strong> para embarque/desembarque</span>
+              </label>
             </L>
           </div>
 

@@ -54,6 +54,7 @@ type LinhaAgenda = {
   municipio_destino: string;
   acompanhantes: 0 | 1 | 2 | 3;
   restricao_veiculo: RestricaoVeiculo;
+  necessita_maqueiro: boolean;
   observacoes: string;
 };
 
@@ -67,6 +68,7 @@ function novaLinha(): LinhaAgenda {
     municipio_destino: "",
     acompanhantes: 0,
     restricao_veiculo: "sem_restricao",
+    necessita_maqueiro: false,
     observacoes: "",
   };
 }
@@ -246,6 +248,7 @@ function NovoAgendamento() {
           acompanhantes: acompPlaceholders as never,
           observacoes: l.observacoes || null,
           restricao_veiculo: l.restricao_veiculo,
+          necessita_maqueiro: l.necessita_maqueiro,
           status: anexar || podeVerAcompDetalhes ? "Agendado" : "Aguardando logistica",
           paciente_id: paciente.id,
           ...(anexar ? {
@@ -439,6 +442,14 @@ function NovoAgendamento() {
                     <span className="block text-[11px] text-muted-foreground mt-1">
                       Informe somente quando houver exigência específica para o transporte deste paciente.
                     </span>
+                  </label>
+                  <label className="md:col-span-3 inline-flex items-center gap-2 rounded-md border bg-muted/30 px-3 py-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={l.necessita_maqueiro}
+                      onChange={(e) => updateLinha(l.id, { necessita_maqueiro: e.target.checked })}
+                    />
+                    <span>Necessita <strong>maqueiro</strong> para embarque/desembarque</span>
                   </label>
                 </div>
                 <ProximidadeAlerta
@@ -683,6 +694,7 @@ type BlocoComuns = {
   unidade_destino: string;
   tipo_transporte: "intermunicipal" | "municipal";
   restricao_veiculo: RestricaoVeiculo;
+  necessita_maqueiro: boolean;
   acompanhantes: 0 | 1 | 2 | 3;
   observacoes: string;
 };
@@ -694,6 +706,7 @@ function comunsVazio(): BlocoComuns {
     unidade_destino: "",
     tipo_transporte: "intermunicipal",
     restricao_veiculo: "sem_restricao",
+    necessita_maqueiro: false,
     acompanhantes: 0,
     observacoes: "",
   };
@@ -854,6 +867,7 @@ function BlocoForm({
         acompanhantes: acompPlaceholders as never,
         observacoes: comuns.observacoes || null,
         restricao_veiculo: comuns.restricao_veiculo,
+        necessita_maqueiro: comuns.necessita_maqueiro,
         status: podeVerAcompDetalhes ? "Agendado" : "Aguardando logistica",
         paciente_id: paciente.id,
       } as ComunsBloco;
@@ -920,6 +934,10 @@ function BlocoForm({
               <option value="ambulancia">{RESTRICAO_VEICULO_LABEL.ambulancia}</option>
               <option value="carro_passeio_ou_ambulancia">{RESTRICAO_VEICULO_LABEL.carro_passeio_ou_ambulancia}</option>
             </select>
+          </label>
+          <label className="md:col-span-2 inline-flex items-center gap-2 rounded-md border bg-muted/30 px-3 py-2 text-sm">
+            <input type="checkbox" checked={comuns.necessita_maqueiro} onChange={(e) => up("necessita_maqueiro", e.target.checked)} />
+            <span>Necessita <strong>maqueiro</strong> para embarque/desembarque</span>
           </label>
           <label className="md:col-span-2 block">
             <span className="block text-[11px] font-medium text-muted-foreground mb-1">Observações comuns</span>

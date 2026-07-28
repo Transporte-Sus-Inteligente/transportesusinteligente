@@ -1,0 +1,2 @@
+ALTER TABLE public.agendamentos ADD COLUMN IF NOT EXISTS necessita_maqueiro boolean NOT NULL DEFAULT false;
+ALTER TABLE public.programacoes_hemodialise ADD COLUMN IF NOT EXISTS necessita_maqueiro boolean NOT NULL DEFAULT false;

@@ -44,6 +44,7 @@ export function ProgramacaoHemodialiseForm({
   const [dataInicio, setDataInicio] = useState<string>(inicial?.data_inicio ?? new Date().toISOString().slice(0, 10));
   const [dataFim, setDataFim] = useState<string>(inicial?.data_fim ?? "");
   const [observacoes, setObservacoes] = useState<string>(inicial?.observacoes ?? "");
+  const [necessitaMaqueiro, setNecessitaMaqueiro] = useState<boolean>(Boolean((inicial as { necessita_maqueiro?: boolean } | undefined)?.necessita_maqueiro));
   const [ativo, setAtivo] = useState<boolean>(inicial?.ativo ?? true);
   const [saving, setSaving] = useState(false);
 
@@ -86,7 +87,8 @@ export function ProgramacaoHemodialiseForm({
         data_fim: dataFim || null,
         observacoes: observacoes || null,
         ativo,
-      });
+        necessita_maqueiro: necessitaMaqueiro,
+      } as ProgramacaoFormValues);
     } finally {
       setSaving(false);
     }
@@ -206,6 +208,12 @@ export function ProgramacaoHemodialiseForm({
             <label className="inp inline-flex items-center gap-2">
               <input type="checkbox" checked={ativo} onChange={(e) => setAtivo(e.target.checked)} />
               <span className="text-sm">{ativo ? "Ativa" : "Inativa"}</span>
+            </label>
+          </L>
+          <L label="Maqueiro" full>
+            <label className="inp inline-flex items-center gap-2">
+              <input type="checkbox" checked={necessitaMaqueiro} onChange={(e) => setNecessitaMaqueiro(e.target.checked)} />
+              <span className="text-sm">Necessita <strong>maqueiro</strong> para embarque/desembarque</span>
             </label>
           </L>
           <L label="Observações" full>
