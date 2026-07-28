@@ -967,6 +967,21 @@ function BlocoForm({
             <span className="block text-[11px] font-medium text-muted-foreground mb-1">Observações comuns</span>
             <input className="inp" value={comuns.observacoes} onChange={(e) => up("observacoes", e.target.value)} placeholder="Observações aplicadas a todas as sessões (opcional)" />
           </label>
+          <label className="md:col-span-2 block">
+            <span className="block text-[11px] font-medium text-muted-foreground mb-1">Comorbidades ou cuidados relevantes para o transporte</span>
+            <textarea
+              className="inp"
+              style={{ height: "auto", minHeight: "4rem", padding: "0.5rem 0.75rem" }}
+              maxLength={1000}
+              value={comuns.observacoes_transporte}
+              onChange={(e) => up("observacoes_transporte", e.target.value)}
+              placeholder="Ex.: dificuldade para caminhar, oxigenoterapia, risco de queda…"
+            />
+            <span className="block text-[11px] text-muted-foreground mt-1">
+              Aplicado a todas as sessões do bloco. Cada sessão poderá ser editada individualmente depois.
+              {" "}<span className="font-mono">{comuns.observacoes_transporte.length}/1000</span>
+            </span>
+          </label>
         </div>
       </fieldset>
 
