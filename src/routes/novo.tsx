@@ -225,7 +225,7 @@ function NovoAgendamento() {
         const l = linhas[i];
         const acompPlaceholders = Array.from({ length: l.acompanhantes }, () => ({ nome: "", cpf: "", telefone: "", vinculo: "", observacao: "" }));
         const anexar = temContextoViagem && i === 0;
-        const payload: AgendamentoInsert = {
+        const payload = {
           nome_paciente: paciente.nome,
           cpf: paciente.cpf,
           cns: paciente.cns,
