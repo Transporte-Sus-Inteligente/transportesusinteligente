@@ -14,6 +14,8 @@ import {
 } from "@/lib/veiculos";
 import { listarMotoristas } from "@/lib/motoristas";
 import { MunicipioCombobox } from "@/components/UnidadeCombobox";
+import { resumirAlertasDoLote, temAtencaoOperacional, obterAlertasOperacionais, ALERTA_LABEL, getObservacaoTransporte } from "@/lib/alertasOperacionais";
+import { HeartPulse, Stethoscope } from "lucide-react";
 
 type Props = {
   pacientes: Agendamento[];
@@ -39,6 +41,7 @@ export function LoteTransporteDialog({ pacientes, onClose, onDone }: Props) {
   const [municipioDestino, setMunicipioDestino] = useState("");
   const [obs, setObs] = useState("");
   const [substituir, setSubstituir] = useState(false);
+  const [revisaoConfirmada, setRevisaoConfirmada] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const veiculo = veiculos.find((v) => v.id === veiculoId) ?? null;
@@ -73,6 +76,13 @@ export function LoteTransporteDialog({ pacientes, onClose, onDone }: Props) {
   const veiculoIncompativelLote =
     !!veiculo && !intersec.incompativel && !veiculoCompativelComRestricao((veiculo as { tipo?: string }).tipo, intersec.restricao);
 
+  const resumoAlertas = useMemo(() => resumirAlertasDoLote(selecionaveis), [selecionaveis]);
+  const pacientesComAlerta = useMemo(
+    () => selecionaveis.filter(temAtencaoOperacional),
+    [selecionaveis],
+  );
+  const exigeRevisaoAlertas = resumoAlertas.comAtencao > 0;
+
   async function salvar() {
     if (!veiculoId) return toast.error("Selecione um veículo.");
     if (!veiculo) return toast.error("Veículo inválido.");
@@ -97,6 +107,9 @@ export function LoteTransporteDialog({ pacientes, onClose, onDone }: Props) {
       );
     }
     if (selecionaveis.length === 0) return toast.error("Nenhum paciente elegível.");
+    if (exigeRevisaoAlertas && !revisaoConfirmada) {
+      return toast.error("Confirme que revisou as atenções operacionais do lote antes de aplicar.");
+    }
 
     setSaving(true);
     let ok = 0;
@@ -178,6 +191,57 @@ export function LoteTransporteDialog({ pacientes, onClose, onDone }: Props) {
               )}
             </div>
           </div>
+
+          {exigeRevisaoAlertas && (
+            <div className="rounded-lg border border-warning/50 bg-warning/10 p-3 text-xs space-y-2">
+              <div className="font-semibold text-warning inline-flex items-center gap-1.5">
+                <AlertTriangle className="h-3.5 w-3.5" /> Atenções do lote
+              </div>
+              <div className="flex flex-wrap gap-x-4 gap-y-1">
+                <span><strong>{resumoAlertas.comAtencao}</strong> paciente(s) com atenção</span>
+                {resumoAlertas.comMaqueiro > 0 && (
+                  <span className="inline-flex items-center gap-1"><HeartPulse className="h-3 w-3" /> {resumoAlertas.comMaqueiro} maqueiro</span>
+                )}
+                {resumoAlertas.comCuidados > 0 && (
+                  <span className="inline-flex items-center gap-1"><Stethoscope className="h-3 w-3" /> {resumoAlertas.comCuidados} cuidados</span>
+                )}
+                {resumoAlertas.comRestricao > 0 && (
+                  <span>{resumoAlertas.comRestricao} restrição de veículo</span>
+                )}
+                {resumoAlertas.comAcompPendente > 0 && (
+                  <span>{resumoAlertas.comAcompPendente} acomp. pendente</span>
+                )}
+              </div>
+              <ul className="max-h-40 overflow-y-auto space-y-1 pr-1">
+                {pacientesComAlerta.map((p) => {
+                  const tags = obterAlertasOperacionais(p);
+                  const obs = getObservacaoTransporte(p);
+                  return (
+                    <li key={p.id} className="rounded bg-background/60 border p-1.5">
+                      <div className="font-semibold">{p.nome_paciente}</div>
+                      <div className="text-[10px] text-muted-foreground flex flex-wrap gap-1 mt-0.5">
+                        {tags.map((t) => (
+                          <span key={t} className="px-1.5 py-0.5 rounded bg-warning/20 text-warning border border-warning/30">
+                            {ALERTA_LABEL[t]}
+                          </span>
+                        ))}
+                      </div>
+                      {obs && <div className="text-[10px] mt-1 whitespace-pre-wrap">{obs}</div>}
+                    </li>
+                  );
+                })}
+              </ul>
+              <label className="inline-flex items-center gap-2 font-semibold">
+                <input
+                  type="checkbox"
+                  checked={revisaoConfirmada}
+                  onChange={(e) => setRevisaoConfirmada(e.target.checked)}
+                />
+                Revisei todas as atenções acima e confirmo o veículo/motorista escolhidos.
+              </label>
+            </div>
+          )}
+
 
           <label className="block">
             <span className="block text-xs font-medium text-muted-foreground mb-1">Veículo *</span>

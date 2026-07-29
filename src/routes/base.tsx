@@ -25,7 +25,11 @@ import { detectarProximidade, MOTIVO_LABEL, type AgendamentoProximo } from "@/li
 import { useAuth } from "@/lib/auth";
 import { LoteTransporteDialog } from "@/components/LoteTransporteDialog";
 import { ImportarAgendamentosDialog } from "@/components/ImportarAgendamentosDialog";
-import { Upload } from "lucide-react";
+import { Upload, Stethoscope, HeartPulse } from "lucide-react";
+import {
+  temMaqueiro, temCuidadosEspeciais, temRestricaoVeiculo,
+  temAcompanhantePendente, temAtencaoOperacional, getObservacaoTransporte,
+} from "@/lib/alertasOperacionais";
 
 function horaHHMM(valor: string | null | undefined): string {
   const match = String(valor ?? "").trim().match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
@@ -73,6 +77,10 @@ function BaseDados() {
   const [situacao, setSituacao] = useState<SituacaoTransporte>("");
   const [faixaPax, setFaixaPax] = useState<FaixaPassageiros>("");
   const [restricao, setRestricao] = useState<"" | RestricaoVeiculo>("");
+  const [maqueiroFiltro, setMaqueiroFiltro] = useState<"" | "sim" | "nao">("");
+  const [cuidadosFiltro, setCuidadosFiltro] = useState<"" | "sim" | "nao">("");
+  const [atencaoFiltro, setAtencaoFiltro] = useState<"" | "sim" | "nao">("");
+  const [atencoesPrimeiro, setAtencoesPrimeiro] = useState(false);
   const [modoCompacto, setModoCompacto] = useState(true);
   const [maisFiltros, setMaisFiltros] = useState(false);
   const [editing, setEditing] = useState<Agendamento | null>(null);
@@ -115,12 +123,30 @@ function BaseDados() {
       if (faixaPax === "3+" && pax < 3) return false;
       const rest = getRestricaoVeiculo(r);
       if (restricao && rest !== restricao) return false;
+      if (maqueiroFiltro === "sim" && !temMaqueiro(r)) return false;
+      if (maqueiroFiltro === "nao" && temMaqueiro(r)) return false;
+      if (cuidadosFiltro === "sim" && !temCuidadosEspeciais(r)) return false;
+      if (cuidadosFiltro === "nao" && temCuidadosEspeciais(r)) return false;
+      if (atencaoFiltro === "sim" && !temAtencaoOperacional(r)) return false;
+      if (atencaoFiltro === "nao" && temAtencaoOperacional(r)) return false;
       return true;
     });
+    function prioridadeAtencao(r: Agendamento): number {
+      if (temRestricaoVeiculo(r)) return 0;
+      if (temMaqueiro(r)) return 1;
+      if (temCuidadosEspeciais(r)) return 2;
+      if (temAcompanhantePendente(r)) return 3;
+      return 9;
+    }
     return [...arr].sort((a, b) => {
       const pa = prioridadeMunicipio(a.municipio_destino ?? "");
       const pb = prioridadeMunicipio(b.municipio_destino ?? "");
       if (pa !== pb) return pa - pb;
+      if (atencoesPrimeiro) {
+        const aa = prioridadeAtencao(a);
+        const ab = prioridadeAtencao(b);
+        if (aa !== ab) return aa - ab;
+      }
       return (
         (a.municipio_destino ?? "").localeCompare(b.municipio_destino ?? "", "pt-BR") ||
         (a.horario_procedimento ?? "").localeCompare(b.horario_procedimento ?? "") ||
@@ -128,7 +154,7 @@ function BaseDados() {
         (a.nome_paciente ?? "").localeCompare(b.nome_paciente ?? "", "pt-BR")
       );
     });
-  }, [rows, data, paciente, municipio, unidade, procedimento, horarioFiltro, tipoFiltro, status, situacao, faixaPax, restricao]);
+  }, [rows, data, paciente, municipio, unidade, procedimento, horarioFiltro, tipoFiltro, status, situacao, faixaPax, restricao, maqueiroFiltro, cuidadosFiltro, atencaoFiltro, atencoesPrimeiro]);
 
   const kpis = useMemo(() => {
     const ativos = filtered.filter((r) => r.status !== "Cancelado");
@@ -138,7 +164,11 @@ function BaseDados() {
     const semV = ativos.length - comV;
     const veiculos = new Set(ativos.filter((r) => r.veiculo_placa).map((r) => r.veiculo_placa)).size;
     const municipios = new Set(ativos.map((r) => r.municipio_destino)).size;
-    return { agendamentos: ativos.length, pacientes: ativos.length, acomp, passageiros, comV, semV, veiculos, municipios };
+    const comMaqueiro = ativos.filter(temMaqueiro).length;
+    const comCuidados = ativos.filter(temCuidadosEspeciais).length;
+    const comRestricao = ativos.filter(temRestricaoVeiculo).length;
+    const comAtencao = ativos.filter(temAtencaoOperacional).length;
+    return { agendamentos: ativos.length, pacientes: ativos.length, acomp, passageiros, comV, semV, veiculos, municipios, comMaqueiro, comCuidados, comRestricao, comAtencao };
   }, [filtered]);
 
   // Prune: remove da seleção pacientes que saíram do resultado dos filtros
@@ -200,6 +230,26 @@ function BaseDados() {
           <span className="text-success">{kpis.comV} com veículo</span>
           <span className="text-muted-foreground">{kpis.veiculos} veículo(s) utilizado(s)</span>
           <span className="text-muted-foreground">{kpis.municipios} município(s)</span>
+          {kpis.comMaqueiro > 0 && (
+            <span className="inline-flex items-center gap-1 text-warning font-semibold" title="Necessitam de maqueiro">
+              <HeartPulse className="h-3.5 w-3.5" /> {kpis.comMaqueiro} maqueiro
+            </span>
+          )}
+          {kpis.comCuidados > 0 && (
+            <span className="inline-flex items-center gap-1 text-warning font-semibold" title="Com cuidados especiais informados">
+              <Stethoscope className="h-3.5 w-3.5" /> {kpis.comCuidados} cuidados especiais
+            </span>
+          )}
+          {kpis.comRestricao > 0 && (
+            <span className="inline-flex items-center gap-1 text-warning font-semibold" title="Com restrição específica de veículo">
+              <Car className="h-3.5 w-3.5" /> {kpis.comRestricao} restrição de veículo
+            </span>
+          )}
+          {kpis.comAtencao > 0 && (
+            <span className="inline-flex items-center gap-1 text-destructive font-semibold" title="Total com atenção operacional (sem duplicidade)">
+              <AlertTriangle className="h-3.5 w-3.5" /> {kpis.comAtencao} atenção operacional
+            </span>
+          )}
           <div className="ml-auto inline-flex rounded-md border overflow-hidden">
             <button
               onClick={() => setModoCompacto(true)}
@@ -225,13 +275,13 @@ function BaseDados() {
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
               Mais filtros{(() => {
-                const n = [horarioFiltro, procedimento, tipoFiltro, status, situacao, faixaPax, restricao].filter(Boolean).length;
+                const n = [horarioFiltro, procedimento, tipoFiltro, status, situacao, faixaPax, restricao, maqueiroFiltro, cuidadosFiltro, atencaoFiltro].filter(Boolean).length;
                 return n > 0 ? ` (${n})` : "";
               })()}
               {maisFiltros ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
             </button>
             <button
-              onClick={() => { setData(""); setMunicipio(""); setUnidade(""); setPaciente(""); setHorarioFiltro(""); setProcedimento(""); setTipoFiltro(""); setStatus(""); setSituacao(""); setFaixaPax(""); setRestricao(""); }}
+              onClick={() => { setData(""); setMunicipio(""); setUnidade(""); setPaciente(""); setHorarioFiltro(""); setProcedimento(""); setTipoFiltro(""); setStatus(""); setSituacao(""); setFaixaPax(""); setRestricao(""); setMaqueiroFiltro(""); setCuidadosFiltro(""); setAtencaoFiltro(""); setAtencoesPrimeiro(false); }}
               className="h-9 px-3 rounded-md border text-xs hover:bg-muted"
             >Limpar filtros</button>
           </div>
@@ -271,12 +321,32 @@ function BaseDados() {
                 <option value="ambulancia">Ambulância</option>
                 <option value="carro_passeio_ou_ambulancia">Carro de passeio ou ambulância</option>
               </select>
+              <select value={maqueiroFiltro} onChange={(e) => setMaqueiroFiltro(e.target.value as "" | "sim" | "nao")} className="filter">
+                <option value="">Maqueiro: todos</option>
+                <option value="sim">Necessita de maqueiro</option>
+                <option value="nao">Não necessita</option>
+              </select>
+              <select value={cuidadosFiltro} onChange={(e) => setCuidadosFiltro(e.target.value as "" | "sim" | "nao")} className="filter">
+                <option value="">Cuidados especiais: todos</option>
+                <option value="sim">Com cuidados informados</option>
+                <option value="nao">Sem cuidados informados</option>
+              </select>
+              <select value={atencaoFiltro} onChange={(e) => setAtencaoFiltro(e.target.value as "" | "sim" | "nao")} className="filter">
+                <option value="">Atenção operacional: todos</option>
+                <option value="sim">Com alguma atenção</option>
+                <option value="nao">Sem atenção</option>
+              </select>
+              <label className="filter inline-flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" checked={atencoesPrimeiro} onChange={(e) => setAtencoesPrimeiro(e.target.checked)} />
+                <span>Atenções primeiro</span>
+              </label>
             </div>
           )}
         </div>
 
 
         <GruposLogistica rows={filtered} compacto={modoCompacto} onDefinirTransporte={setTransp} onEditar={setEditing} onCancelar={onCancel} selecionados={selecionados} onToggleSel={toggleSel} setSelecionados={setSelecionados} />
+
 
       </div>
 
@@ -452,6 +522,10 @@ function GruposLogistica({ rows, compacto, onDefinirTransporte, onEditar, onCanc
         const acompMun = mun.pacientes.reduce((s, p) => s + getAcompanhantes(p).length, 0);
         const comVeicMun = mun.pacientes.filter((p) => p.veiculo_id || p.veiculo_placa).length;
         const semVeicMun = mun.pacientes.length - comVeicMun;
+        const maqueiroMun = mun.pacientes.filter(temMaqueiro).length;
+        const cuidadosMun = mun.pacientes.filter(temCuidadosEspeciais).length;
+        const restricaoMun = mun.pacientes.filter(temRestricaoVeiculo).length;
+        const atencaoMun = mun.pacientes.filter(temAtencaoOperacional).length;
         const recolhido = recolhidos.has(mun.municipio);
 
         return (
@@ -472,6 +546,11 @@ function GruposLogistica({ rows, compacto, onDefinirTransporte, onEditar, onCanc
                 <span className="text-primary font-semibold">{paxMun} passageiro{paxMun === 1 ? "" : "s"}</span>
                 {semVeicMun > 0 && <> · <span className="text-warning font-semibold">{semVeicMun} sem veículo</span></>}
                 {comVeicMun > 0 && <> · <span className="text-success">{comVeicMun} com veículo</span></>}
+                {atencaoMun > 0 && (
+                  <> · <span className="text-destructive font-semibold" title={`Maqueiro: ${maqueiroMun} · Cuidados: ${cuidadosMun} · Restrição: ${restricaoMun}`}>
+                    {atencaoMun} c/ atenção
+                  </span></>
+                )}
               </span>
               <div className="ml-auto flex items-center gap-1">
                 {idsSemV.length > 0 && (
@@ -592,6 +671,22 @@ function GruposLogistica({ rows, compacto, onDefinirTransporte, onEditar, onCanc
                                   </div>
                                 );
                               })()}
+                              {temMaqueiro(p) && (
+                                <div
+                                  className="inline-flex items-center gap-1 text-[9px] font-semibold mt-0.5 px-1.5 py-0.5 rounded bg-warning/15 text-warning border border-warning/30"
+                                  title="Necessita de maqueiro"
+                                >
+                                  <HeartPulse className="h-2.5 w-2.5" /> Maqueiro
+                                </div>
+                              )}
+                              {temCuidadosEspeciais(p) && (
+                                <div
+                                  className="inline-flex items-center gap-1 text-[9px] font-semibold mt-0.5 px-1.5 py-0.5 rounded bg-warning/15 text-warning border border-warning/30"
+                                  title="Cuidados especiais informados (ver detalhes)"
+                                >
+                                  <Stethoscope className="h-2.5 w-2.5" /> Cuidados
+                                </div>
+                              )}
                             </td>
                             <td className="px-2 py-2 align-middle">
                               {semVeic ? (
@@ -663,6 +758,20 @@ function GruposLogistica({ rows, compacto, onDefinirTransporte, onEditar, onCanc
                                       return <span className="text-warning font-semibold">{RESTRICAO_VEICULO_LABEL[rest]}</span>;
                                     })()}
                                   </div>
+                                  <div className="col-span-2">
+                                    <span className="text-muted-foreground">Maqueiro:</span>{" "}
+                                    {temMaqueiro(p)
+                                      ? <span className="text-warning font-semibold">Necessário</span>
+                                      : "Não necessário"}
+                                  </div>
+                                  {temCuidadosEspeciais(p) && (
+                                    <div className="col-span-full rounded-md border border-warning/30 bg-warning/10 p-2">
+                                      <div className="text-warning font-semibold text-[10px] uppercase tracking-wide mb-0.5 inline-flex items-center gap-1">
+                                        <Stethoscope className="h-3 w-3" /> Cuidados para o transporte
+                                      </div>
+                                      <div className="text-[11px] whitespace-pre-wrap">{getObservacaoTransporte(p)}</div>
+                                    </div>
+                                  )}
                                   {p.observacoes && (
                                     <div className="col-span-full">
                                       <span className="text-muted-foreground">Observações:</span> {p.observacoes}
@@ -1047,6 +1156,28 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
         <p className="text-xs text-muted-foreground">
           Paciente: <strong>{row.nome_paciente}</strong> · {formatBR(row.data_viagem)} · Procedimento {row.horario_procedimento.slice(0, 5)} · {row.municipio_destino} · Ocupa <strong>{lugaresNecessarios} lugar(es)</strong>
         </p>
+
+        {(temMaqueiro(row) || temCuidadosEspeciais(row) || temRestricaoVeiculo(row) || temAcompanhantePendente(row)) && (
+          <div className="rounded-lg border border-warning/50 bg-warning/10 p-3 text-xs space-y-1.5">
+            <div className="font-semibold text-warning inline-flex items-center gap-1.5">
+              <AlertTriangle className="h-3.5 w-3.5" /> Atenções para este transporte
+            </div>
+            <ul className="list-disc ml-5 space-y-0.5">
+              {temMaqueiro(row) && <li><strong>Necessita de maqueiro</strong> — planejar embarque/desembarque.</li>}
+              {temRestricaoVeiculo(row) && (
+                <li>Restrição de veículo: <strong>{RESTRICAO_VEICULO_LABEL[getRestricaoVeiculo(row)]}</strong>.</li>
+              )}
+              {temAcompanhantePendente(row) && <li>Há acompanhante(s) sem identificação completa.</li>}
+              {temCuidadosEspeciais(row) && (
+                <li>
+                  Cuidados especiais informados:
+                  <div className="mt-1 rounded border bg-background/60 p-2 whitespace-pre-wrap">{getObservacaoTransporte(row)}</div>
+                </li>
+              )}
+            </ul>
+          </div>
+        )}
+
 
         {viagemExistente && (
           <div className="rounded-lg border border-info/40 bg-info/5 p-3 space-y-2">
