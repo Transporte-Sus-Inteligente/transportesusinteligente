@@ -377,7 +377,7 @@ export function LoteTransporteDialog({ pacientes, onClose, onDone }: Props) {
           </button>
           <button
             onClick={salvar}
-            disabled={saving || excedeCapacidade || !veiculoId || veiculoIncompativelLote || intersec.incompativel}
+            disabled={saving || excedeCapacidade || !veiculoId || veiculoIncompativelLote || intersec.incompativel || (exigeRevisaoAlertas && !revisaoConfirmada)}
             className="h-9 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-50"
           >
             <Save className="h-4 w-4" />
