@@ -9,12 +9,15 @@ import {
 } from "@/lib/agendamentos";
 import {
   listarVeiculos, lugaresDeAgendamento,
-  getRestricaoVeiculo, intersecaoRestricoes, veiculoCompativelComRestricao,
+  getRestricaoVeiculo, intersecaoRestricoesObrigatorias, veiculoCompativelComRestricao,
+  restricaoEhPrioridade, isCarroPasseio,
   RESTRICAO_VEICULO_LABEL,
 } from "@/lib/veiculos";
+import { aplicarRegraEmbarque, LOCAL_EMBARQUE_RESIDENCIA, saidaExigeResidencia } from "@/lib/embarque";
+import { AlertasBadges } from "@/components/AlertasBadges";
 import { listarMotoristas } from "@/lib/motoristas";
 import { MunicipioCombobox } from "@/components/UnidadeCombobox";
-import { resumirAlertasDoLote, temAtencaoOperacional, obterAlertasOperacionais, ALERTA_LABEL, getObservacaoTransporte } from "@/lib/alertasOperacionais";
+import { resumirAlertasDoLote, temAtencaoOperacional, getObservacaoTransporte, getComorbidades } from "@/lib/alertasOperacionais";
 import { HeartPulse, Stethoscope } from "lucide-react";
 
 type Props = {
@@ -40,8 +43,10 @@ export function LoteTransporteDialog({ pacientes, onClose, onDone }: Props) {
   const [localSaida, setLocalSaida] = useState("");
   const [municipioDestino, setMunicipioDestino] = useState("");
   const [obs, setObs] = useState("");
+  const [embarqueAuto, setEmbarqueAuto] = useState(false);
   const [substituir, setSubstituir] = useState(false);
   const [revisaoConfirmada, setRevisaoConfirmada] = useState(false);
+  const [prioridadeCiente, setPrioridadeCiente] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const veiculo = veiculos.find((v) => v.id === veiculoId) ?? null;
@@ -71,10 +76,35 @@ export function LoteTransporteDialog({ pacientes, onClose, onDone }: Props) {
     () => selecionaveis.map((p) => getRestricaoVeiculo(p)),
     [selecionaveis],
   );
-  const intersec = useMemo(() => intersecaoRestricoes(restricoesLote), [restricoesLote]);
+  // Somente restrições OBRIGATÓRIAS entram na interseção. A prioridade de carro
+  // de passeio nunca torna o lote incompatível — apenas exige ciência.
+  const intersec = useMemo(() => intersecaoRestricoesObrigatorias(restricoesLote), [restricoesLote]);
   const loteTemRestricao = restricoesLote.some((r) => r !== "sem_restricao");
   const veiculoIncompativelLote =
     !!veiculo && !intersec.incompativel && !veiculoCompativelComRestricao((veiculo as { tipo?: string }).tipo, intersec.restricao);
+
+  const comPrioridadePasseio = useMemo(
+    () => selecionaveis.filter((p) => restricaoEhPrioridade(getRestricaoVeiculo(p))),
+    [selecionaveis],
+  );
+  const prioridadeNaoAtendidaLote =
+    comPrioridadePasseio.length > 0 && !!veiculo && !isCarroPasseio((veiculo as { tipo?: string }).tipo);
+
+  function mudarSaida(valor: string) {
+    setHorarioSaida(valor);
+    const r = aplicarRegraEmbarque(valor, localSaida, embarqueAuto);
+    if (r.precisaConfirmar) {
+      const ok = window.confirm(
+        `Saída às ${valor} usa embarque na ${LOCAL_EMBARQUE_RESIDENCIA}. Substituir o local informado ("${localSaida}")?`,
+      );
+      if (!ok) return;
+      setLocalSaida(LOCAL_EMBARQUE_RESIDENCIA);
+      setEmbarqueAuto(true);
+      return;
+    }
+    setLocalSaida(r.local);
+    setEmbarqueAuto(r.automatico);
+  }
 
   const resumoAlertas = useMemo(() => resumirAlertasDoLote(selecionaveis), [selecionaveis]);
   const pacientesComAlerta = useMemo(
@@ -109,6 +139,9 @@ export function LoteTransporteDialog({ pacientes, onClose, onDone }: Props) {
     if (selecionaveis.length === 0) return toast.error("Nenhum paciente elegível.");
     if (exigeRevisaoAlertas && !revisaoConfirmada) {
       return toast.error("Confirme que revisou as atenções operacionais do lote antes de aplicar.");
+    }
+    if (prioridadeNaoAtendidaLote && !prioridadeCiente) {
+      return toast.error("Confirme a ciência de que a prioridade por carro de passeio não será atendida.");
     }
 
     setSaving(true);
@@ -202,6 +235,9 @@ export function LoteTransporteDialog({ pacientes, onClose, onDone }: Props) {
                 {resumoAlertas.comMaqueiro > 0 && (
                   <span className="inline-flex items-center gap-1"><HeartPulse className="h-3 w-3" /> {resumoAlertas.comMaqueiro} maqueiro</span>
                 )}
+                {resumoAlertas.comComorbidade > 0 && (
+                  <span>{resumoAlertas.comComorbidade} comorbidade(s)</span>
+                )}
                 {resumoAlertas.comCuidados > 0 && (
                   <span className="inline-flex items-center gap-1"><Stethoscope className="h-3 w-3" /> {resumoAlertas.comCuidados} cuidados</span>
                 )}
@@ -214,19 +250,24 @@ export function LoteTransporteDialog({ pacientes, onClose, onDone }: Props) {
               </div>
               <ul className="max-h-40 overflow-y-auto space-y-1 pr-1">
                 {pacientesComAlerta.map((p) => {
-                  const tags = obterAlertasOperacionais(p);
                   const obs = getObservacaoTransporte(p);
+                  const comorb = getComorbidades(p);
                   return (
                     <li key={p.id} className="rounded bg-background/60 border p-1.5">
                       <div className="font-semibold">{p.nome_paciente}</div>
-                      <div className="text-[10px] text-muted-foreground flex flex-wrap gap-1 mt-0.5">
-                        {tags.map((t) => (
-                          <span key={t} className="px-1.5 py-0.5 rounded bg-warning/20 text-warning border border-warning/30">
-                            {ALERTA_LABEL[t]}
-                          </span>
-                        ))}
-                      </div>
-                      {obs && <div className="text-[10px] mt-1 whitespace-pre-wrap">{obs}</div>}
+                      <AlertasBadges row={p} className="mt-1" />
+                      {comorb && (
+                        <div className="text-[10px] mt-1">
+                          <span className="font-semibold">Comorbidades informadas:</span>
+                          <div className="whitespace-pre-wrap">{comorb}</div>
+                        </div>
+                      )}
+                      {obs && (
+                        <div className="text-[10px] mt-1">
+                          <span className="font-semibold">Cuidados relevantes para o transporte:</span>
+                          <div className="whitespace-pre-wrap">{obs}</div>
+                        </div>
+                      )}
                     </li>
                   );
                 })}
@@ -287,7 +328,7 @@ export function LoteTransporteDialog({ pacientes, onClose, onDone }: Props) {
                 type="time"
                 className="lote-i"
                 value={horarioSaida}
-                onChange={(e) => setHorarioSaida(e.target.value)}
+                onChange={(e) => mudarSaida(e.target.value)}
               />
             </label>
             <label className="block">
@@ -315,9 +356,14 @@ export function LoteTransporteDialog({ pacientes, onClose, onDone }: Props) {
             <input
               className="lote-i"
               value={localSaida}
-              onChange={(e) => setLocalSaida(e.target.value)}
+              onChange={(e) => { setLocalSaida(e.target.value); setEmbarqueAuto(false); }}
               placeholder="Ex.: Garagem da Secretaria de Saúde"
             />
+            {saidaExigeResidencia(horarioSaida) && localSaida === LOCAL_EMBARQUE_RESIDENCIA && (
+              <span className="block text-[11px] text-muted-foreground mt-1">
+                Preenchido automaticamente pela regra de saída às {horarioSaida}.
+              </span>
+            )}
           </label>
 
           <label className="block">
@@ -371,13 +417,37 @@ export function LoteTransporteDialog({ pacientes, onClose, onDone }: Props) {
           )}
         </div>
 
+          {comPrioridadePasseio.length > 0 && (
+            <div className={`rounded-lg border p-3 text-xs space-y-2 ${prioridadeNaoAtendidaLote ? "border-alerta-prioridade bg-alerta-prioridade/15" : "border-border bg-muted/30"}`}>
+              <div className="font-semibold">
+                {comPrioridadePasseio.length} paciente(s) deste lote possuem prioridade para carro de passeio.
+              </div>
+              {prioridadeNaoAtendidaLote && (
+                <>
+                  <div>
+                    O veículo selecionado é de outro tipo — situação: <strong>Prioridade não atendida</strong>.
+                    Isso não impede a atribuição.
+                  </div>
+                  <label className="inline-flex items-start gap-2 font-semibold">
+                    <input
+                      type="checkbox"
+                      checked={prioridadeCiente}
+                      onChange={(e) => setPrioridadeCiente(e.target.checked)}
+                    />
+                    Estou ciente de que a prioridade por carro de passeio não será atendida neste transporte.
+                  </label>
+                </>
+              )}
+            </div>
+          )}
+
         <footer className="px-6 py-4 border-t flex justify-end gap-2">
           <button onClick={onClose} className="h-9 px-4 rounded-lg border text-sm">
             Cancelar
           </button>
           <button
             onClick={salvar}
-            disabled={saving || excedeCapacidade || !veiculoId || veiculoIncompativelLote || intersec.incompativel || (exigeRevisaoAlertas && !revisaoConfirmada)}
+            disabled={saving || excedeCapacidade || !veiculoId || veiculoIncompativelLote || intersec.incompativel || (exigeRevisaoAlertas && !revisaoConfirmada) || (prioridadeNaoAtendidaLote && !prioridadeCiente)}
             className="h-9 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-50"
           >
             <Save className="h-4 w-4" />
