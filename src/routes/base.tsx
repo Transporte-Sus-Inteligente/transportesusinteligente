@@ -11,6 +11,7 @@ import {
 import {
   listarVeiculos, calcularOcupacao, lugaresDeAgendamento, detectarConflitoHorario,
   getRestricaoVeiculo, veiculoCompativelComRestricao, tiposPermitidosPorRestricao,
+  veiculoBloqueadoPorRestricao, prioridadeNaoAtendida, restricaoEhObrigatoria,
   RESTRICAO_VEICULO_LABEL, RESTRICAO_VEICULO_BADGE,
   type TipoVeiculo, type RestricaoVeiculo,
 } from "@/lib/veiculos";
@@ -27,9 +28,13 @@ import { LoteTransporteDialog } from "@/components/LoteTransporteDialog";
 import { ImportarAgendamentosDialog } from "@/components/ImportarAgendamentosDialog";
 import { Upload, Stethoscope, HeartPulse } from "lucide-react";
 import {
-  temMaqueiro, temCuidadosEspeciais, temRestricaoVeiculo,
+  temMaqueiro, temCuidadosEspeciais, temRestricaoVeiculo, temComorbidade,
   temAcompanhantePendente, temAtencaoOperacional, getObservacaoTransporte,
+  getComorbidades, temPrioridadeCarroPasseio,
 } from "@/lib/alertasOperacionais";
+import { AlertasBadges, AlertaBadge, BadgePrioridadeNaoAtendida } from "@/components/AlertasBadges";
+import { PlanejarPorVeiculoDialog } from "@/components/PlanejarPorVeiculoDialog";
+import { aplicarRegraEmbarque, LOCAL_EMBARQUE_RESIDENCIA, saidaExigeResidencia } from "@/lib/embarque";
 
 function horaHHMM(valor: string | null | undefined): string {
   const match = String(valor ?? "").trim().match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
@@ -656,37 +661,7 @@ function GruposLogistica({ rows, compacto, onDefinirTransporte, onEditar, onCanc
                                 <Users className="h-3 w-3" />
                                 {pax}
                               </span>
-                              {acompCount > 0 && sit.pendentes > 0 && (
-                                <div className="text-[9px] text-warning font-semibold mt-0.5">acomp. pendente</div>
-                              )}
-                              {(() => {
-                                const rest = getRestricaoVeiculo(p);
-                                if (rest === "sem_restricao") return null;
-                                return (
-                                  <div
-                                    className="inline-flex items-center gap-1 text-[9px] font-semibold mt-0.5 px-1.5 py-0.5 rounded bg-warning/15 text-warning border border-warning/30"
-                                    title={`Necessidade: ${RESTRICAO_VEICULO_LABEL[rest]}`}
-                                  >
-                                    <Car className="h-2.5 w-2.5" /> {RESTRICAO_VEICULO_BADGE[rest]}
-                                  </div>
-                                );
-                              })()}
-                              {temMaqueiro(p) && (
-                                <div
-                                  className="inline-flex items-center gap-1 text-[9px] font-semibold mt-0.5 px-1.5 py-0.5 rounded bg-warning/15 text-warning border border-warning/30"
-                                  title="Necessita de maqueiro"
-                                >
-                                  <HeartPulse className="h-2.5 w-2.5" /> Maqueiro
-                                </div>
-                              )}
-                              {temCuidadosEspeciais(p) && (
-                                <div
-                                  className="inline-flex items-center gap-1 text-[9px] font-semibold mt-0.5 px-1.5 py-0.5 rounded bg-warning/15 text-warning border border-warning/30"
-                                  title="Cuidados especiais informados (ver detalhes)"
-                                >
-                                  <Stethoscope className="h-2.5 w-2.5" /> Cuidados
-                                </div>
-                              )}
+                              <AlertasBadges row={p} className="mt-1 justify-center" />
                             </td>
                             <td className="px-2 py-2 align-middle">
                               {semVeic ? (
