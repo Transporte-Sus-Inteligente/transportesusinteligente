@@ -440,6 +440,9 @@ export function LoteTransporteDialog({ pacientes, onClose, onDone }: Props) {
               )}
             </div>
           )}
+        </div>
+
+
 
         <footer className="px-6 py-4 border-t flex justify-end gap-2">
           <button onClick={onClose} className="h-9 px-4 rounded-lg border text-sm">
