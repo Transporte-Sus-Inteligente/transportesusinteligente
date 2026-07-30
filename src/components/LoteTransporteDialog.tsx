@@ -415,10 +415,10 @@ export function LoteTransporteDialog({ pacientes, onClose, onDone }: Props) {
               </div>
             </div>
           )}
-        </div>
 
           {comPrioridadePasseio.length > 0 && (
             <div className={`rounded-lg border p-3 text-xs space-y-2 ${prioridadeNaoAtendidaLote ? "border-alerta-prioridade bg-alerta-prioridade/15" : "border-border bg-muted/30"}`}>
+
               <div className="font-semibold">
                 {comPrioridadePasseio.length} paciente(s) deste lote possuem prioridade para carro de passeio.
               </div>
