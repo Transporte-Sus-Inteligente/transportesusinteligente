@@ -65,8 +65,8 @@ export const RESTRICAO_VEICULO_LABEL: Record<RestricaoVeiculo, string> = {
 
 export const RESTRICAO_VEICULO_BADGE: Record<RestricaoVeiculo, string> = {
   sem_restricao: "",
-  carro_passeio: "Carro de passeio",
-  ambulancia: "Ambulância",
+  carro_passeio: "Prioridade: carro de passeio",
+  ambulancia: "Ambulância obrigatória",
   carro_passeio_ou_ambulancia: "Passeio ou ambulância",
 };
 
