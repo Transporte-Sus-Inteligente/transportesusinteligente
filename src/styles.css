@@ -32,6 +32,14 @@
   --color-warning-foreground: var(--warning-foreground);
   --color-info: var(--info);
   --color-info-foreground: var(--info-foreground);
+  --color-alerta-prioridade: var(--alerta-prioridade);
+  --color-alerta-prioridade-foreground: var(--alerta-prioridade-foreground);
+  --color-alerta-comorbidade: var(--alerta-comorbidade);
+  --color-alerta-comorbidade-foreground: var(--alerta-comorbidade-foreground);
+  --color-alerta-cuidado: var(--alerta-cuidado);
+  --color-alerta-cuidado-foreground: var(--alerta-cuidado-foreground);
+  --color-alerta-maqueiro: var(--alerta-maqueiro);
+  --color-alerta-maqueiro-foreground: var(--alerta-maqueiro-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -74,6 +82,15 @@
 
   --info: oklch(0.65 0.13 235);
   --info-foreground: oklch(0.99 0 0);
+  /* Alertas operacionais de transporte — alto contraste em ambos os temas */
+  --alerta-prioridade: oklch(0.72 0.18 62);
+  --alerta-prioridade-foreground: oklch(0.16 0.04 62);
+  --alerta-comorbidade: oklch(0.55 0.23 18);
+  --alerta-comorbidade-foreground: oklch(0.99 0 0);
+  --alerta-cuidado: oklch(0.52 0.23 315);
+  --alerta-cuidado-foreground: oklch(0.99 0 0);
+  --alerta-maqueiro: oklch(0.5 0.18 265);
+  --alerta-maqueiro-foreground: oklch(0.99 0 0);
 
   --border: oklch(0.9 0.015 220);
   --input: oklch(0.92 0.012 220);
@@ -108,6 +125,15 @@
   --warning-foreground: oklch(0.2 0.05 80);
   --info: oklch(0.65 0.13 235);
   --info-foreground: oklch(0.99 0 0);
+  /* Alertas operacionais de transporte — alto contraste em ambos os temas */
+  --alerta-prioridade: oklch(0.72 0.17 65);
+  --alerta-prioridade-foreground: oklch(0.16 0.04 65);
+  --alerta-comorbidade: oklch(0.62 0.23 18);
+  --alerta-comorbidade-foreground: oklch(0.99 0 0);
+  --alerta-cuidado: oklch(0.62 0.22 315);
+  --alerta-cuidado-foreground: oklch(0.99 0 0);
+  --alerta-maqueiro: oklch(0.62 0.17 265);
+  --alerta-maqueiro-foreground: oklch(0.99 0 0);
   --border: oklch(1 0 0 / 12%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.55 0.13 220);

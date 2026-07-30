@@ -58,15 +58,15 @@ export type RestricaoVeiculo =
 
 export const RESTRICAO_VEICULO_LABEL: Record<RestricaoVeiculo, string> = {
   sem_restricao: "Sem restrição",
-  carro_passeio: "Carro de passeio",
+  carro_passeio: "Prioridade: carro de passeio",
   ambulancia: "Ambulância",
   carro_passeio_ou_ambulancia: "Carro de passeio ou ambulância",
 };
 
 export const RESTRICAO_VEICULO_BADGE: Record<RestricaoVeiculo, string> = {
   sem_restricao: "",
-  carro_passeio: "Carro de passeio",
-  ambulancia: "Ambulância",
+  carro_passeio: "Prioridade: carro de passeio",
+  ambulancia: "Ambulância obrigatória",
   carro_passeio_ou_ambulancia: "Passeio ou ambulância",
 };
 
@@ -91,6 +91,40 @@ export function veiculoCompativelComRestricao(
   const permitidos = tiposPermitidosPorRestricao(r);
   if (!permitidos) return true;
   return permitidos.has(String(tipo ?? "") as TipoVeiculo);
+}
+
+/** `carro_passeio` é PRIORIDADE operacional, não obrigação: nunca bloqueia a atribuição. */
+export function restricaoEhPrioridade(r: RestricaoVeiculo): boolean {
+  return r === "carro_passeio";
+}
+
+/** Restrições que continuam bloqueando veículos incompatíveis. */
+export function restricaoEhObrigatoria(r: RestricaoVeiculo): boolean {
+  return r === "ambulancia" || r === "carro_passeio_ou_ambulancia";
+}
+
+/** Regra objetiva de bloqueio (ignora a prioridade de carro de passeio). */
+export function veiculoBloqueadoPorRestricao(
+  tipo: string | null | undefined,
+  r: RestricaoVeiculo,
+): boolean {
+  if (!restricaoEhObrigatoria(r)) return false;
+  return !veiculoCompativelComRestricao(tipo, r);
+}
+
+/** Prioridade de carro de passeio existente e NÃO atendida pelo veículo escolhido. */
+export function prioridadeNaoAtendida(
+  tipo: string | null | undefined,
+  r: RestricaoVeiculo,
+): boolean {
+  if (!restricaoEhPrioridade(r)) return false;
+  if (!tipo) return false;
+  return !isCarroPasseio(tipo);
+}
+
+/** Interseção considerando SOMENTE as restrições obrigatórias (prioridade não gera incompatibilidade). */
+export function intersecaoRestricoesObrigatorias(lista: RestricaoVeiculo[]) {
+  return intersecaoRestricoes(lista.filter(restricaoEhObrigatoria));
 }
 
 /** Interseção das restrições de vários agendamentos. Retorna `null` quando incompatíveis. */
