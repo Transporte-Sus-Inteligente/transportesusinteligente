@@ -710,48 +710,77 @@ function GruposLogistica({ rows, compacto, onDefinirTransporte, onEditar, onCanc
                             <tr key={`${p.id}-detalhes`} className="bg-muted/20 border-t">
                               <td></td>
                               <td colSpan={7} className="px-4 py-3">
-                                <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-1 text-[11px]">
-                                  <div><span className="text-muted-foreground">CPF:</span> <span className="font-mono">{p.cpf}</span></div>
-                                  {p.cns && <div><span className="text-muted-foreground">CNS:</span> <span className="font-mono">{p.cns}</span></div>}
-                                  {p.telefone && <div><span className="text-muted-foreground">Telefone:</span> {p.telefone}</div>}
-                                  {p.cep && <div><span className="text-muted-foreground">CEP:</span> {p.cep}</div>}
-                                  {(p.logradouro || p.bairro || p.cidade) && (
-                                    <div className="col-span-2">
-                                      <span className="text-muted-foreground">Endereço:</span>{" "}
-                                      {[p.logradouro, p.numero, p.bairro, p.cidade, p.estado].filter(Boolean).join(", ")}
+                                <div className="space-y-3 text-[11px]">
+                                  {/* 1. Atenções para o transporte */}
+                                  <section className="rounded-lg border bg-card p-3">
+                                    <div className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground mb-2">
+                                      Atenções para o transporte
                                     </div>
+                                    {temAtencaoOperacional(p) ? (
+                                      <AlertasBadges row={p} size="md" />
+                                    ) : (
+                                      <span className="text-muted-foreground">Nenhuma atenção operacional registrada.</span>
+                                    )}
+                                  </section>
+
+                                  {/* 2. Comorbidades e cuidados — sempre separados */}
+                                  <section className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                    <div className="rounded-lg border border-alerta-comorbidade/40 bg-alerta-comorbidade/10 p-3">
+                                      <div className="text-[10px] font-bold uppercase tracking-wide mb-1">Comorbidades informadas</div>
+                                      {temComorbidade(p)
+                                        ? <div className="whitespace-pre-wrap break-words">{getComorbidades(p)}</div>
+                                        : <div className="text-muted-foreground">Nenhuma comorbidade informada.</div>}
+                                    </div>
+                                    <div className="rounded-lg border border-alerta-cuidado/40 bg-alerta-cuidado/10 p-3">
+                                      <div className="text-[10px] font-bold uppercase tracking-wide mb-1">Cuidados relevantes para o transporte</div>
+                                      {temCuidadosEspeciais(p)
+                                        ? <div className="whitespace-pre-wrap break-words">{getObservacaoTransporte(p)}</div>
+                                        : <div className="text-muted-foreground">Nenhum cuidado especial informado.</div>}
+                                    </div>
+                                  </section>
+                                  {!temComorbidade(p) && !temCuidadosEspeciais(p) && (
+                                    <div className="text-muted-foreground">Nenhuma comorbidade ou cuidado especial informado.</div>
                                   )}
-                                  <div><span className="text-muted-foreground">Procedimento:</span> {p.procedimento}</div>
-                                  <div className="col-span-2">
-                                    <span className="text-muted-foreground">Acompanhantes:</span> {sit.label}
-                                  </div>
-                                  <div className="col-span-2">
-                                    <span className="text-muted-foreground">Restrição de veículo:</span>{" "}
-                                    {(() => {
-                                      const rest = getRestricaoVeiculo(p);
-                                      if (rest === "sem_restricao") return "Sem restrição";
-                                      return <span className="text-warning font-semibold">{RESTRICAO_VEICULO_LABEL[rest]}</span>;
-                                    })()}
-                                  </div>
-                                  <div className="col-span-2">
-                                    <span className="text-muted-foreground">Maqueiro:</span>{" "}
-                                    {temMaqueiro(p)
-                                      ? <span className="text-warning font-semibold">Necessário</span>
-                                      : "Não necessário"}
-                                  </div>
-                                  {temCuidadosEspeciais(p) && (
-                                    <div className="col-span-full rounded-md border border-warning/30 bg-warning/10 p-2">
-                                      <div className="text-warning font-semibold text-[10px] uppercase tracking-wide mb-0.5 inline-flex items-center gap-1">
-                                        <Stethoscope className="h-3 w-3" /> Cuidados para o transporte
+
+                                  {/* 3. Observações gerais do agendamento */}
+                                  <section className="rounded-lg border bg-card p-3">
+                                    <div className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground mb-1">Observações do agendamento</div>
+                                    <div className="whitespace-pre-wrap break-words">
+                                      {p.observacoes?.trim() || <span className="text-muted-foreground">Sem observações.</span>}
+                                    </div>
+                                  </section>
+
+                                  {/* 4. Necessidades operacionais */}
+                                  <section className="rounded-lg border bg-card p-3">
+                                    <div className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground mb-2">Necessidades operacionais</div>
+                                    <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-1">
+                                      <div><span className="text-muted-foreground">Maqueiro:</span> <strong>{temMaqueiro(p) ? "Sim" : "Não"}</strong></div>
+                                      <div><span className="text-muted-foreground">Necessidade de veículo:</span> <strong>{RESTRICAO_VEICULO_LABEL[getRestricaoVeiculo(p)]}</strong></div>
+                                      <div><span className="text-muted-foreground">Passageiros:</span> <strong>{pax}</strong></div>
+                                      <div><span className="text-muted-foreground">Acompanhantes:</span> <strong>{acompCount}</strong></div>
+                                      <div className="col-span-2"><span className="text-muted-foreground">Identificação dos acompanhantes:</span> {sit.label}</div>
+                                      <div><span className="text-muted-foreground">Local de embarque:</span> {p.local_saida || "—"}</div>
+                                      <div><span className="text-muted-foreground">Saída:</span> {p.horario_saida?.slice(0, 5) || "—"}</div>
+                                      <div><span className="text-muted-foreground">Retorno:</span> {p.horario_retorno_previsto?.slice(0, 5) || "—"}</div>
+                                      <div><span className="text-muted-foreground">Veículo atual:</span> {(p.veiculo || p.veiculo_placa) ?? "—"}</div>
+                                      <div><span className="text-muted-foreground">Motorista atual:</span> {p.motorista_nome || "—"}</div>
+                                    </div>
+                                  </section>
+
+                                  {/* Dados cadastrais */}
+                                  <section className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-1">
+                                    <div><span className="text-muted-foreground">CPF:</span> <span className="font-mono">{p.cpf}</span></div>
+                                    {p.cns && <div><span className="text-muted-foreground">CNS:</span> <span className="font-mono">{p.cns}</span></div>}
+                                    {p.telefone && <div><span className="text-muted-foreground">Telefone:</span> {p.telefone}</div>}
+                                    {p.cep && <div><span className="text-muted-foreground">CEP:</span> {p.cep}</div>}
+                                    <div className="col-span-2"><span className="text-muted-foreground">Procedimento:</span> {p.procedimento}</div>
+                                    {(p.logradouro || p.bairro || p.cidade) && (
+                                      <div className="col-span-full">
+                                        <span className="text-muted-foreground">Endereço:</span>{" "}
+                                        {[p.logradouro, p.numero, p.bairro, p.cidade, p.estado].filter(Boolean).join(", ")}
                                       </div>
-                                      <div className="text-[11px] whitespace-pre-wrap">{getObservacaoTransporte(p)}</div>
-                                    </div>
-                                  )}
-                                  {p.observacoes && (
-                                    <div className="col-span-full">
-                                      <span className="text-muted-foreground">Observações:</span> {p.observacoes}
-                                    </div>
-                                  )}
+                                    )}
+                                  </section>
                                 </div>
                               </td>
                             </tr>
