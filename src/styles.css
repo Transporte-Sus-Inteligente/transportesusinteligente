@@ -32,6 +32,14 @@
   --color-warning-foreground: var(--warning-foreground);
   --color-info: var(--info);
   --color-info-foreground: var(--info-foreground);
+  --color-alerta-prioridade: var(--alerta-prioridade);
+  --color-alerta-prioridade-foreground: var(--alerta-prioridade-foreground);
+  --color-alerta-comorbidade: var(--alerta-comorbidade);
+  --color-alerta-comorbidade-foreground: var(--alerta-comorbidade-foreground);
+  --color-alerta-cuidado: var(--alerta-cuidado);
+  --color-alerta-cuidado-foreground: var(--alerta-cuidado-foreground);
+  --color-alerta-maqueiro: var(--alerta-maqueiro);
+  --color-alerta-maqueiro-foreground: var(--alerta-maqueiro-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
