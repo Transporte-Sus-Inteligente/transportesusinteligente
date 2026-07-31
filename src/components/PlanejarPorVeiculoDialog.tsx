@@ -20,7 +20,20 @@ import {
 import { AlertasBadges } from "@/components/AlertasBadges";
 import { aplicarRegraEmbarque, LOCAL_EMBARQUE_RESIDENCIA, saidaExigeResidencia, horaHHMM } from "@/lib/embarque";
 
-type Props = { dataInicial?: string; onClose: () => void; onDone?: () => void };
+type Props = {
+  dataInicial?: string;
+  /** Veículo pré-selecionado (ex.: vindo do Relatório de apoio logístico). */
+  veiculoInicialId?: string;
+  /** Motorista pré-selecionado. */
+  motoristaInicialId?: string;
+  /** IDs de agendamentos pré-marcados — nada é gravado sem confirmação. */
+  preSelecionados?: string[];
+  /** Abre o Relatório de apoio logístico com a data já preenchida. */
+  onAbrirRelatorio?: () => void;
+  onClose: () => void;
+  onDone?: () => void;
+};
+
 
 type FiltroVeiculo = "todos" | "sem_veiculo" | "com_veiculo";
 
