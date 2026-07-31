@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   X, FileDown, Download, Printer, Truck, Users, MapPin, Clock, ChevronDown, ChevronRight,
@@ -446,8 +446,8 @@ export function RelatorioApoioLogisticoDialog({ dataInicial, selecionados = [], 
                     {atencoes.map((a) => {
                       const aberto = atencaoAberta.has(a.row.id);
                       return (
-                        <>
-                          <tr key={a.row.id} className="cursor-pointer hover:bg-muted/30" onClick={() => toggleAtencao(a.row.id)}>
+                        <Fragment key={a.row.id}>
+                          <tr className="cursor-pointer hover:bg-muted/30" onClick={() => toggleAtencao(a.row.id)}>
                             <td className="p-2 font-medium flex items-center gap-1">
                               {aberto ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
                               {a.paciente}
@@ -463,7 +463,7 @@ export function RelatorioApoioLogisticoDialog({ dataInicial, selecionados = [], 
                             </td>
                           </tr>
                           {aberto && (
-                            <tr key={`${a.row.id}-det`} className="bg-muted/20">
+                            <tr className="bg-muted/20">
                               <td colSpan={6} className="p-2 text-muted-foreground">
                                 <div className="flex flex-wrap items-center gap-2">
                                   <AlertasBadges row={a.row} />
@@ -479,7 +479,7 @@ export function RelatorioApoioLogisticoDialog({ dataInicial, selecionados = [], 
                               </td>
                             </tr>
                           )}
-                        </>
+                        </Fragment>
                       );
                     })}
                   </tbody>
