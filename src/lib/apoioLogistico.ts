@@ -1,14 +1,13 @@
 /**
- * Relatório de Apoio Logístico — motor de cálculo (SOMENTE LEITURA).
+ * Relatório de Apoio Logístico — visão informativa da demanda (SOMENTE LEITURA).
  *
- * Este módulo NÃO grava, não altera e não sugere gravação de nenhum
- * agendamento. Ele apenas organiza, agrupa e estima, reaproveitando os
- * helpers oficiais já usados na operação:
- *  - `lugaresDeAgendamento` (capacidade/passageiros)
+ * Este módulo NÃO grava e NÃO decide nada: não sugere viagens, não agrupa
+ * pacientes em veículos, não estima frota, não sugere motoristas nem horários.
+ * Ele apenas conta, organiza e apresenta o que já está registrado nos
+ * agendamentos, reaproveitando os helpers oficiais da operação:
+ *  - `lugaresDeAgendamento` (passageiros)
  *  - `getRestricaoVeiculo`, `veiculoBloqueadoPorRestricao`, `isCarroPasseio`
  *  - helpers de alertas operacionais (`temMaqueiro`, `temComorbidade`, ...)
- *
- * Nenhum cálculo paralelo de capacidade ou restrição é criado aqui.
  */
 import {
   getAcompanhantes,
@@ -22,7 +21,6 @@ import {
   restricaoEhObrigatoria,
   restricaoEhPrioridade,
   isCarroPasseio,
-  veiculoCompativelComRestricao,
   RESTRICAO_VEICULO_LABEL,
   type RestricaoVeiculo,
   type Veiculo,
@@ -60,8 +58,15 @@ function fmtMin(min: number): string {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
+export const NAO_DEFINIDO = "Não definido";
+
+/** Horário registrado ou "Não definido" — nunca estimado. */
+export function horarioOuNaoDefinido(valor: string | null | undefined): string {
+  return hhmm(valor) || NAO_DEFINIDO;
+}
+
 // ------------------------------------------------------------------
-// Prioridade de municípios (mesma regra da /base)
+// Ordenação de municípios (mesma regra de exibição da /base)
 // ------------------------------------------------------------------
 
 const MUNICIPIOS_PRIORITARIOS = ["VOLTA REDONDA", "BARRA MANSA", "RIO DE JANEIRO"];
@@ -87,6 +92,8 @@ export type FiltrosApoio = {
   data: string;
   municipio: string;
   unidade: string;
+  paciente: string;
+  procedimento: string;
   horaInicio: string;
   horaFim: string;
   tipoTransporte: "" | "intermunicipal" | "municipal" | "hemodialise";
@@ -104,6 +111,8 @@ export const FILTROS_APOIO_PADRAO: FiltrosApoio = {
   data: "",
   municipio: "",
   unidade: "",
+  paciente: "",
+  procedimento: "",
   horaInicio: "",
   horaFim: "",
   tipoTransporte: "",
@@ -129,6 +138,8 @@ export function aplicarFiltrosApoio(rows: Agendamento[], f: FiltrosApoio): Agend
     if (f.data && r.data_viagem !== f.data) return false;
     if (!contem(r.municipio_destino, f.municipio)) return false;
     if (!contem(r.unidade_destino, f.unidade)) return false;
+    if (!contem(r.nome_paciente, f.paciente)) return false;
+    if (!contem(r.procedimento, f.procedimento)) return false;
     if (f.tipoTransporte && (r as { tipo_transporte?: string }).tipo_transporte !== f.tipoTransporte) return false;
     if (f.status && r.status !== f.status) return false;
 
@@ -166,7 +177,7 @@ export function aplicarFiltrosApoio(rows: Agendamento[], f: FiltrosApoio): Agend
 }
 
 // ------------------------------------------------------------------
-// Indicadores
+// 1. Resumo geral da data
 // ------------------------------------------------------------------
 
 export type IndicadoresApoio = {
@@ -176,31 +187,26 @@ export type IndicadoresApoio = {
   passageiros: number;
   municipios: number;
   unidades: number;
+  comVeiculo: number;
   semVeiculo: number;
+  comMotorista: number;
   semMotorista: number;
+  ambulanciaObrigatoria: number;
+  passeioOuAmbulancia: number;
+  prioridadePasseio: number;
   comMaqueiro: number;
   comCuidados: number;
   comComorbidade: number;
-  ambulanciaObrigatoria: number;
-  prioridadePasseio: number;
-  veiculosUtilizados: number;
-  motoristasUtilizados: number;
-  veiculosAdicionaisEstimados: number;
-  motoristasSimultaneos: number;
 };
 
-export function calcularIndicadores(
-  rows: Agendamento[],
-  propostas: PropostaTransporte[],
-  motoristas: ResumoMotoristas,
-): IndicadoresApoio {
+export function calcularIndicadores(rows: Agendamento[]): IndicadoresApoio {
   const municipios = new Set<string>();
   const unidades = new Set<string>();
-  const veiculos = new Set<string>();
-  const mots = new Set<string>();
-  let acompanhantes = 0, passageiros = 0, semVeiculo = 0, semMotorista = 0;
-  let comMaqueiro = 0, comCuidados = 0, comComorbidade = 0, amb = 0, prio = 0;
   const pacientes = new Set<string>();
+  let acompanhantes = 0, passageiros = 0;
+  let comVeiculo = 0, semVeiculo = 0, comMotorista = 0, semMotorista = 0;
+  let comMaqueiro = 0, comCuidados = 0, comComorbidade = 0;
+  let amb = 0, passeioOuAmb = 0, prio = 0;
 
   for (const r of rows) {
     municipios.add(normalizar(r.municipio_destino));
@@ -208,19 +214,16 @@ export function calcularIndicadores(
     pacientes.add(`${r.cpf ?? r.id}`);
     acompanhantes += getAcompanhantes(r).length;
     passageiros += lugaresDeAgendamento(r);
-    const v = r.veiculo_id || r.veiculo_placa;
-    const m = r.motorista_id || r.motorista_nome;
-    if (v) veiculos.add(String(v)); else semVeiculo++;
-    if (m) mots.add(String(m)); else semMotorista++;
+    if (r.veiculo_id || r.veiculo_placa) comVeiculo++; else semVeiculo++;
+    if (r.motorista_id || r.motorista_nome) comMotorista++; else semMotorista++;
     if (temMaqueiro(r)) comMaqueiro++;
     if (temCuidadosEspeciais(r)) comCuidados++;
     if (temComorbidade(r)) comComorbidade++;
     const rest = getRestricaoVeiculo(r);
     if (rest === "ambulancia") amb++;
+    if (rest === "carro_passeio_ou_ambulancia") passeioOuAmb++;
     if (restricaoEhPrioridade(rest)) prio++;
   }
-
-  const adicionais = propostas.filter((p) => !p.veiculoDefinido).length;
 
   return {
     agendamentos: rows.length,
@@ -229,22 +232,21 @@ export function calcularIndicadores(
     passageiros,
     municipios: municipios.size,
     unidades: unidades.size,
+    comVeiculo,
     semVeiculo,
+    comMotorista,
     semMotorista,
+    ambulanciaObrigatoria: amb,
+    passeioOuAmbulancia: passeioOuAmb,
+    prioridadePasseio: prio,
     comMaqueiro,
     comCuidados,
     comComorbidade,
-    ambulanciaObrigatoria: amb,
-    prioridadePasseio: prio,
-    veiculosUtilizados: veiculos.size,
-    motoristasUtilizados: mots.size,
-    veiculosAdicionaisEstimados: adicionais,
-    motoristasSimultaneos: motoristas.picoSimultaneo,
   };
 }
 
 // ------------------------------------------------------------------
-// Hierarquia Município → Horário → Unidade → Pacientes
+// 2 e 3. Demanda por município → horário → unidade
 // ------------------------------------------------------------------
 
 export function chaveJanela(horario: string | null | undefined, modo: ModoJanela): string {
@@ -268,7 +270,13 @@ export type GrupoUnidade = {
   municipio: string;
   pacientes: Agendamento[];
   passageiros: number;
-  veiculos: string[];
+  acompanhantes: number;
+  acompanhantesPendentes: number;
+  ambulancia: number;
+  passeioOuAmbulancia: number;
+  prioridade: number;
+  maqueiro: number;
+  cuidados: number;
   horarios: string[];
 };
 
@@ -278,11 +286,13 @@ export type GrupoHorario = {
   unidades: GrupoUnidade[];
   pacientes: number;
   passageiros: number;
+  acompanhantes: number;
+  acompanhantesPendentes: number;
   ambulancia: number;
+  passeioOuAmbulancia: number;
   prioridade: number;
   maqueiro: number;
   cuidados: number;
-  veiculos: string[];
 };
 
 export type GrupoMunicipio = {
@@ -296,24 +306,30 @@ export type GrupoMunicipio = {
   maiorHorario: string;
   comVeiculo: number;
   semVeiculo: number;
+  comMotorista: number;
+  semMotorista: number;
   ambulancia: number;
+  passeioOuAmbulancia: number;
   prioridade: number;
   maqueiro: number;
   cuidados: number;
-  veiculosEstimados: number;
-  motoristasEstimados: number;
 };
 
-function nomeVeiculo(r: Agendamento): string | null {
-  if (r.veiculo_placa || r.veiculo) return `${r.veiculo ?? "Veículo"}${r.veiculo_placa ? ` · ${r.veiculo_placa}` : ""}`;
-  return null;
+/** Rótulos curtos das condições especiais do grupo (para a coluna "Condições"). */
+export function condicoesDoGrupo(g: {
+  ambulancia: number; passeioOuAmbulancia: number; prioridade: number;
+  maqueiro: number; cuidados: number;
+}): string[] {
+  const out: string[] = [];
+  if (g.ambulancia > 0) out.push(`${g.ambulancia} ambulância obrigatória`);
+  if (g.passeioOuAmbulancia > 0) out.push(`${g.passeioOuAmbulancia} carro de passeio ou ambulância`);
+  if (g.prioridade > 0) out.push(`${g.prioridade} prioridade de passeio`);
+  if (g.maqueiro > 0) out.push(`${g.maqueiro} maqueiro`);
+  if (g.cuidados > 0) out.push(`${g.cuidados} cuidado especial`);
+  return out;
 }
 
-export function agruparHierarquia(
-  rows: Agendamento[],
-  modo: ModoJanela,
-  propostas: PropostaTransporte[],
-): GrupoMunicipio[] {
+export function agruparHierarquia(rows: Agendamento[], modo: ModoJanela): GrupoMunicipio[] {
   const porMunicipio = new Map<string, Agendamento[]>();
   for (const r of rows) {
     const k = r.municipio_destino || "—";
@@ -321,6 +337,15 @@ export function agruparHierarquia(
     arr.push(r);
     porMunicipio.set(k, arr);
   }
+
+  const contarAmb = (l: Agendamento[]) => l.filter((r) => getRestricaoVeiculo(r) === "ambulancia").length;
+  const contarPassAmb = (l: Agendamento[]) =>
+    l.filter((r) => getRestricaoVeiculo(r) === "carro_passeio_ou_ambulancia").length;
+  const contarPrio = (l: Agendamento[]) => l.filter((r) => restricaoEhPrioridade(getRestricaoVeiculo(r))).length;
+  const somaPax = (l: Agendamento[]) => l.reduce((s, r) => s + lugaresDeAgendamento(r), 0);
+  const somaAcomp = (l: Agendamento[]) => l.reduce((s, r) => s + getAcompanhantes(r).length, 0);
+  const somaAcompPend = (l: Agendamento[]) =>
+    l.reduce((s, r) => s + getStatusIdentificacaoAcompanhantes(r).pendentes, 0);
 
   const saida: GrupoMunicipio[] = [];
   for (const [municipio, lista] of porMunicipio) {
@@ -349,8 +374,14 @@ export function agruparHierarquia(
             municipio,
             pacientes: [...pacientes].sort((a, b) =>
               (a.nome_paciente ?? "").localeCompare(b.nome_paciente ?? "", "pt-BR")),
-            passageiros: pacientes.reduce((s, r) => s + lugaresDeAgendamento(r), 0),
-            veiculos: Array.from(new Set(pacientes.map(nomeVeiculo).filter(Boolean) as string[])),
+            passageiros: somaPax(pacientes),
+            acompanhantes: somaAcomp(pacientes),
+            acompanhantesPendentes: somaAcompPend(pacientes),
+            ambulancia: contarAmb(pacientes),
+            passeioOuAmbulancia: contarPassAmb(pacientes),
+            prioridade: contarPrio(pacientes),
+            maqueiro: pacientes.filter(temMaqueiro).length,
+            cuidados: pacientes.filter(temCuidadosEspeciais).length,
             horarios: Array.from(new Set(pacientes.map((r) => hhmm(r.horario_procedimento) || "—"))).sort(),
           }));
         return {
@@ -358,35 +389,37 @@ export function agruparHierarquia(
           rotulo: rotuloJanela(chave, modo),
           unidades,
           pacientes: itens.length,
-          passageiros: itens.reduce((s, r) => s + lugaresDeAgendamento(r), 0),
-          ambulancia: itens.filter((r) => getRestricaoVeiculo(r) === "ambulancia").length,
-          prioridade: itens.filter((r) => restricaoEhPrioridade(getRestricaoVeiculo(r))).length,
+          passageiros: somaPax(itens),
+          acompanhantes: somaAcomp(itens),
+          acompanhantesPendentes: somaAcompPend(itens),
+          ambulancia: contarAmb(itens),
+          passeioOuAmbulancia: contarPassAmb(itens),
+          prioridade: contarPrio(itens),
           maqueiro: itens.filter(temMaqueiro).length,
           cuidados: itens.filter(temCuidadosEspeciais).length,
-          veiculos: Array.from(new Set(itens.map(nomeVeiculo).filter(Boolean) as string[])),
         };
       });
 
     const minutos = lista.map((r) => minutosDe(r.horario_procedimento)).filter((v): v is number => v !== null);
-    const propostasMun = propostas.filter((p) => normalizar(p.municipio) === normalizar(municipio));
 
     saida.push({
       municipio,
       horarios,
       pacientes: lista.length,
-      acompanhantes: lista.reduce((s, r) => s + getAcompanhantes(r).length, 0),
-      passageiros: lista.reduce((s, r) => s + lugaresDeAgendamento(r), 0),
+      acompanhantes: somaAcomp(lista),
+      passageiros: somaPax(lista),
       unidades: new Set(lista.map((r) => normalizar(r.unidade_destino))).size,
       menorHorario: minutos.length ? fmtMin(Math.min(...minutos)) : "—",
       maiorHorario: minutos.length ? fmtMin(Math.max(...minutos)) : "—",
       comVeiculo: lista.filter((r) => r.veiculo_id || r.veiculo_placa).length,
       semVeiculo: lista.filter((r) => !(r.veiculo_id || r.veiculo_placa)).length,
-      ambulancia: lista.filter((r) => getRestricaoVeiculo(r) === "ambulancia").length,
-      prioridade: lista.filter((r) => restricaoEhPrioridade(getRestricaoVeiculo(r))).length,
+      comMotorista: lista.filter((r) => r.motorista_id || r.motorista_nome).length,
+      semMotorista: lista.filter((r) => !(r.motorista_id || r.motorista_nome)).length,
+      ambulancia: contarAmb(lista),
+      passeioOuAmbulancia: contarPassAmb(lista),
+      prioridade: contarPrio(lista),
       maqueiro: lista.filter(temMaqueiro).length,
       cuidados: lista.filter(temCuidadosEspeciais).length,
-      veiculosEstimados: propostasMun.length,
-      motoristasEstimados: propostasMun.length,
     });
   }
 
@@ -400,456 +433,39 @@ export function agruparHierarquia(
 }
 
 // ------------------------------------------------------------------
-// Estimativa de veículos — estratégia determinística
+// Necessidades de veículo registradas (contagem, sem recomendação)
 // ------------------------------------------------------------------
 
-export type ClasseNecessidade = "ambulancia" | "passeio_ou_ambulancia" | "prioridade_passeio" | "livre";
-
-export const CLASSE_LABEL: Record<ClasseNecessidade, string> = {
-  ambulancia: "Ambulância (obrigatória)",
-  passeio_ou_ambulancia: "Carro de passeio ou ambulância (obrigatória)",
-  prioridade_passeio: "Carro de passeio prioritário (recomendado)",
-  livre: "Veículo sem restrição específica",
-};
-
-function classeDe(r: Agendamento): ClasseNecessidade {
-  const rest = getRestricaoVeiculo(r);
-  if (rest === "ambulancia") return "ambulancia";
-  if (rest === "carro_passeio_ou_ambulancia") return "passeio_ou_ambulancia";
-  if (restricaoEhPrioridade(rest)) return "prioridade_passeio";
-  return "livre";
-}
-
-function restricaoDaClasse(c: ClasseNecessidade): RestricaoVeiculo {
-  if (c === "ambulancia") return "ambulancia";
-  if (c === "passeio_ou_ambulancia") return "carro_passeio_ou_ambulancia";
-  return "sem_restricao";
-}
-
-export type PropostaTransporte = {
-  id: string;
-  codigo: string;
-  municipio: string;
-  classe: ClasseNecessidade;
-  janela: string;
-  janelaRotulo: string;
-  unidades: { unidade: string; horarios: string[]; pacientes: number; passageiros: number }[];
-  pacientes: Agendamento[];
-  qtdPacientes: number;
-  acompanhantes: number;
-  passageiros: number;
-  atendimentoInicio: string;
-  atendimentoFim: string;
-  saidaSugerida: string | null;
-  retornoInformado: string | null;
-  veiculoDefinido: { id: string | null; nome: string; placa: string | null; capacidade: number | null } | null;
-  veiculoRecomendado: Veiculo | null;
-  capacidadeNecessaria: number;
-  motoristaDefinido: { id: string | null; nome: string } | null;
-  maqueiro: number;
-  cuidados: number;
-  prioridade: number;
-  prioridadeAtendida: boolean | null;
-  pendencias: string[];
-  janelaOperacionalPendente: boolean;
-  inicioOperacional: number | null;
-  fimOperacional: number | null;
-};
-
-type Janela = { inicio: number; fim: number };
-
-function janelaDeProposta(pacientes: Agendamento[]): { j: Janela | null; pendente: boolean } {
-  const saidas = pacientes.map((r) => minutosDe(r.horario_saida)).filter((v): v is number => v !== null);
-  const retornos = pacientes.map((r) => minutosDe(r.horario_retorno_previsto)).filter((v): v is number => v !== null);
-  if (saidas.length > 0 && retornos.length > 0) {
-    return { j: { inicio: Math.min(...saidas), fim: Math.max(...retornos) }, pendente: false };
-  }
-  return { j: null, pendente: true };
-}
-
-function sobrepoem(a: Janela, b: Janela): boolean {
-  return a.inicio < b.fim && b.inicio < a.fim;
-}
-
-/**
- * Gera a proposta preliminar de transportes.
- *
- * Ordem determinística:
- *  1. ambulância obrigatória;
- *  2. carro de passeio ou ambulância;
- *  3. prioridade de carro de passeio;
- *  4. demais passageiros.
- * Dentro de cada classe: município → janela de horário. Escolhe entre os
- * veículos ativos compatíveis o de MENOR capacidade suficiente, sem
- * ultrapassar capacidade e sem reutilizar veículo em períodos sobrepostos.
- */
-export function estimarTransportes(
-  rows: Agendamento[],
-  veiculos: Veiculo[],
-  modo: ModoJanela,
-): { propostas: PropostaTransporte[]; naoAlocados: { row: Agendamento; motivo: string }[] } {
-  const ativos = veiculos.filter((v) => v.ativo);
-  const ordemClasses: ClasseNecessidade[] = ["ambulancia", "passeio_ou_ambulancia", "prioridade_passeio", "livre"];
-  const propostas: PropostaTransporte[] = [];
-  const naoAlocados: { row: Agendamento; motivo: string }[] = [];
-  const ocupacaoVeiculo = new Map<string, Janela[]>();
-
-  function veiculoLivre(v: Veiculo, j: Janela | null): boolean {
-    if (!j) return true;
-    const usos = ocupacaoVeiculo.get(v.id) ?? [];
-    return !usos.some((u) => sobrepoem(u, j));
-  }
-  function reservar(v: Veiculo, j: Janela | null) {
-    if (!j) return;
-    const usos = ocupacaoVeiculo.get(v.id) ?? [];
-    usos.push(j);
-    ocupacaoVeiculo.set(v.id, usos);
-  }
-
-  let seq = 0;
-
-  function montar(
-    municipio: string,
-    classe: ClasseNecessidade,
-    janelaChave: string,
-    pacientes: Agendamento[],
-    veiculoRow: Agendamento | null,
-  ): PropostaTransporte {
-    seq++;
-    const passageiros = pacientes.reduce((s, r) => s + lugaresDeAgendamento(r), 0);
-    const acompanhantes = pacientes.reduce((s, r) => s + getAcompanhantes(r).length, 0);
-    const minutos = pacientes.map((r) => minutosDe(r.horario_procedimento)).filter((v): v is number => v !== null);
-    const { j, pendente } = janelaDeProposta(pacientes);
-
-    const porUnidade = new Map<string, Agendamento[]>();
-    for (const r of pacientes) {
-      const u = r.unidade_destino || "—";
-      const arr = porUnidade.get(u) ?? [];
-      arr.push(r);
-      porUnidade.set(u, arr);
-    }
-    // Sequência das paradas ordenada pelos horários dos pacientes.
-    const unidades = [...porUnidade.entries()]
-      .map(([unidade, itens]) => ({
-        unidade,
-        horarios: Array.from(new Set(itens.map((r) => hhmm(r.horario_procedimento) || "—"))).sort(),
-        pacientes: itens.length,
-        passageiros: itens.reduce((s, r) => s + lugaresDeAgendamento(r), 0),
-        ord: Math.min(...itens.map((r) => minutosDe(r.horario_procedimento) ?? 9999)),
-      }))
-      .sort((a, b) => a.ord - b.ord || a.unidade.localeCompare(b.unidade, "pt-BR"))
-      .map(({ unidade, horarios, pacientes: p, passageiros: px }) => ({ unidade, horarios, pacientes: p, passageiros: px }));
-
-    const definido = veiculoRow
-      ? {
-          id: veiculoRow.veiculo_id ?? null,
-          nome: veiculoRow.veiculo ?? "Veículo atribuído",
-          placa: veiculoRow.veiculo_placa ?? null,
-          capacidade: ativos.find((v) => v.id === veiculoRow.veiculo_id)?.capacidade ?? null,
-        }
-      : null;
-
-    const motoristaRow = pacientes.find((r) => r.motorista_id || r.motorista_nome);
-    const motoristaDefinido = motoristaRow
-      ? { id: motoristaRow.motorista_id ?? null, nome: motoristaRow.motorista_nome ?? "Motorista atribuído" }
-      : null;
-
-    const tipoDefinido = definido?.id ? ativos.find((v) => v.id === definido.id)?.tipo : undefined;
-    const prioridade = pacientes.filter((r) => restricaoEhPrioridade(getRestricaoVeiculo(r))).length;
-
-    const saidas = pacientes.map((r) => hhmm(r.horario_saida)).filter(Boolean);
-    const retornos = pacientes.map((r) => hhmm(r.horario_retorno_previsto)).filter(Boolean);
-
-    const pendencias: string[] = [];
-    if (!definido) pendencias.push("Veículo não definido");
-    if (!motoristaDefinido) pendencias.push("Motorista não definido");
-    if (saidas.length === 0) pendencias.push("Saída ainda não definida");
-    if (retornos.length === 0) pendencias.push("Retorno ainda não definido");
-    if (pacientes.some((r) => !(r.local_saida ?? "").trim())) pendencias.push("Local de embarque não informado");
-    if (pacientes.some(temAcompanhantePendente)) pendencias.push("Acompanhante pendente de identificação");
-    if (definido?.capacidade != null && passageiros > definido.capacidade) {
-      pendencias.push(`Capacidade excedida em ${passageiros - definido.capacidade} lugar(es)`);
-    }
-
-    return {
-      id: `p-${seq}`,
-      codigo: `TRANSPORTE ${String(seq).padStart(2, "0")}`,
-      municipio,
-      classe,
-      janela: janelaChave,
-      janelaRotulo: rotuloJanela(janelaChave, modo),
-      unidades,
-      pacientes,
-      qtdPacientes: pacientes.length,
-      acompanhantes,
-      passageiros,
-      atendimentoInicio: minutos.length ? fmtMin(Math.min(...minutos)) : "—",
-      atendimentoFim: minutos.length ? fmtMin(Math.max(...minutos)) : "—",
-      saidaSugerida: saidas.length ? saidas.sort()[0] : null,
-      retornoInformado: retornos.length ? retornos.sort().slice(-1)[0] : null,
-      veiculoDefinido: definido,
-      veiculoRecomendado: null,
-      capacidadeNecessaria: passageiros,
-      motoristaDefinido,
-      maqueiro: pacientes.filter(temMaqueiro).length,
-      cuidados: pacientes.filter(temCuidadosEspeciais).length,
-      prioridade,
-      prioridadeAtendida: prioridade === 0 ? null : tipoDefinido ? isCarroPasseio(tipoDefinido) : null,
-      pendencias,
-      janelaOperacionalPendente: pendente,
-      inicioOperacional: j?.inicio ?? null,
-      fimOperacional: j?.fim ?? null,
-    };
-  }
-
-  for (const classe of ordemClasses) {
-    const daClasse = rows.filter((r) => classeDe(r) === classe);
-    if (daClasse.length === 0) continue;
-
-    const porMunicipio = new Map<string, Agendamento[]>();
-    for (const r of daClasse) {
-      const k = r.municipio_destino || "—";
-      const arr = porMunicipio.get(k) ?? [];
-      arr.push(r);
-      porMunicipio.set(k, arr);
-    }
-
-    const municipiosOrdenados = [...porMunicipio.keys()].sort((a, b) =>
-      prioridadeMunicipio(a) - prioridadeMunicipio(b) || a.localeCompare(b, "pt-BR"));
-
-    for (const municipio of municipiosOrdenados) {
-      const lista = porMunicipio.get(municipio)!;
-      const porJanela = new Map<string, Agendamento[]>();
-      for (const r of lista) {
-        const k = chaveJanela(r.horario_procedimento, modo);
-        const arr = porJanela.get(k) ?? [];
-        arr.push(r);
-        porJanela.set(k, arr);
-      }
-
-      for (const janelaChave of [...porJanela.keys()].sort()) {
-        const itens = porJanela.get(janelaChave)!;
-
-        // 1) Agendamentos que JÁ possuem veículo formam propostas próprias.
-        const comVeiculo = new Map<string, Agendamento[]>();
-        const semVeiculo: Agendamento[] = [];
-        for (const r of itens) {
-          const chave = r.veiculo_id ?? (r.veiculo_placa ? `placa:${r.veiculo_placa}` : null);
-          if (chave) {
-            const arr = comVeiculo.get(chave) ?? [];
-            arr.push(r);
-            comVeiculo.set(chave, arr);
-          } else semVeiculo.push(r);
-        }
-        for (const [, grupo] of comVeiculo) {
-          const p = montar(municipio, classe, janelaChave, grupo, grupo[0]);
-          const vAtivo = ativos.find((v) => v.id === grupo[0].veiculo_id);
-          if (vAtivo) {
-            const j = p.inicioOperacional !== null && p.fimOperacional !== null
-              ? { inicio: p.inicioOperacional, fim: p.fimOperacional } : null;
-            reservar(vAtivo, j);
-          }
-          propostas.push(p);
-        }
-
-        // 2) Restantes: empacotar em veículos compatíveis.
-        const restricaoClasse = restricaoDaClasse(classe);
-        const compativeis = ativos.filter((v) => {
-          if (classe === "prioridade_passeio") return true; // preferência, não obrigação
-          return veiculoCompativelComRestricao(v.tipo, restricaoClasse);
-        });
-        if (compativeis.length === 0 && semVeiculo.length > 0) {
-          for (const r of semVeiculo) {
-            naoAlocados.push({
-              row: r,
-              motivo: classe === "ambulancia"
-                ? "Ambulância indisponível na frota ativa"
-                : "Nenhum veículo ativo compatível com a necessidade",
-            });
-          }
-          continue;
-        }
-
-        const fila = [...semVeiculo].sort((a, b) => lugaresDeAgendamento(b) - lugaresDeAgendamento(a));
-        while (fila.length > 0) {
-          const grupo: Agendamento[] = [];
-          let pax = 0;
-          // Janela preliminar do grupo (só para reserva de veículo).
-          const tentativa = [fila[0]];
-          const { j: jTent } = janelaDeProposta(tentativa);
-
-          const ordenados = [...compativeis].sort((a, b) => a.capacidade - b.capacidade);
-          const preferenciaPasseio = classe === "prioridade_passeio"
-            ? ordenados.filter((v) => isCarroPasseio(v.tipo))
-            : [];
-          const candidatos = [...preferenciaPasseio, ...ordenados.filter((v) => !preferenciaPasseio.includes(v))];
-
-          const paxTotal = fila.reduce((s, r) => s + lugaresDeAgendamento(r), 0);
-          let escolhido =
-            candidatos.find((v) => veiculoLivre(v, jTent) && v.capacidade >= paxTotal) ??
-            candidatos.find((v) => veiculoLivre(v, jTent) && v.capacidade >= lugaresDeAgendamento(fila[0])) ??
-            null;
-
-          if (!escolhido) {
-            const r = fila.shift()!;
-            naoAlocados.push({
-              row: r,
-              motivo: "Capacidade indisponível entre os veículos compatíveis no período",
-            });
-            continue;
-          }
-
-          for (let i = 0; i < fila.length; ) {
-            const cand = fila[i];
-            const custo = lugaresDeAgendamento(cand);
-            if (pax + custo <= escolhido.capacidade) {
-              grupo.push(cand);
-              pax += custo;
-              fila.splice(i, 1);
-            } else i++;
-          }
-          if (grupo.length === 0) {
-            const r = fila.shift()!;
-            naoAlocados.push({ row: r, motivo: "Passageiros excedem a capacidade de qualquer veículo compatível" });
-            continue;
-          }
-
-          const p = montar(municipio, classe, janelaChave, grupo, null);
-          p.veiculoRecomendado = escolhido;
-          if (classe === "prioridade_passeio") {
-            p.prioridadeAtendida = isCarroPasseio(escolhido.tipo);
-          }
-          const j = p.inicioOperacional !== null && p.fimOperacional !== null
-            ? { inicio: p.inicioOperacional, fim: p.fimOperacional } : null;
-          reservar(escolhido, j);
-          propostas.push(p);
-        }
-      }
-    }
-  }
-
-  // Renumera na ordem final (município prioritário → janela).
-  propostas.sort((a, b) =>
-    prioridadeMunicipio(a.municipio) - prioridadeMunicipio(b.municipio) ||
-    a.municipio.localeCompare(b.municipio, "pt-BR") ||
-    a.janela.localeCompare(b.janela));
-  propostas.forEach((p, i) => { p.codigo = `TRANSPORTE ${String(i + 1).padStart(2, "0")}`; });
-
-  return { propostas, naoAlocados };
-}
-
-// ------------------------------------------------------------------
-// Necessidades da frota
-// ------------------------------------------------------------------
-
-export type LinhaFrota = {
-  classe: ClasseNecessidade;
+export type LinhaNecessidadeVeiculo = {
+  restricao: RestricaoVeiculo;
   label: string;
-  necessarios: number;
-  disponiveis: number;
-  pendentes: number;
-  recomendacao: boolean;
+  pacientes: number;
+  passageiros: number;
+  preferencia: boolean;
 };
 
-export function calcularNecessidadesFrota(propostas: PropostaTransporte[]): LinhaFrota[] {
-  const classes: ClasseNecessidade[] = ["ambulancia", "passeio_ou_ambulancia", "prioridade_passeio", "livre"];
-  return classes
-    .map((classe) => {
-      const daClasse = propostas.filter((p) => p.classe === classe);
-      const disponiveis = daClasse.filter((p) => !!p.veiculoDefinido).length;
-      return {
-        classe,
-        label: CLASSE_LABEL[classe],
-        necessarios: daClasse.length,
-        disponiveis,
-        pendentes: daClasse.length - disponiveis,
-        recomendacao: classe === "prioridade_passeio",
-      };
-    })
-    .filter((l) => l.necessarios > 0);
-}
-
-// ------------------------------------------------------------------
-// Motoristas
-// ------------------------------------------------------------------
-
-export type PeriodoMotoristas = {
-  periodo: string;
-  veiculosSimultaneos: number;
-  motoristasDefinidos: number;
-  motoristasPendentes: number;
-  pendenteHorario: number;
-};
-
-export type ResumoMotoristas = {
-  veiculosNoDia: number;
-  picoSimultaneo: number;
-  motoristasNecessarios: number;
-  motoristasDefinidos: number;
-  motoristasPendentes: number;
-  periodos: PeriodoMotoristas[];
-  semJanela: number;
-};
-
-const BLOCOS: [string, number, number][] = [
-  ["03:00–08:00", 180, 480],
-  ["08:00–12:00", 480, 720],
-  ["12:00–18:00", 720, 1080],
-  ["18:00–24:00", 1080, 1440],
+const ORDEM_RESTRICOES: RestricaoVeiculo[] = [
+  "ambulancia",
+  "carro_passeio_ou_ambulancia",
+  "prioridade_carro_passeio",
+  "sem_restricao",
 ];
 
-export function calcularMotoristas(propostas: PropostaTransporte[]): ResumoMotoristas {
-  const comJanela = propostas.filter((p) => p.inicioOperacional !== null && p.fimOperacional !== null);
-  const semJanela = propostas.length - comJanela.length;
-
-  // Pico de simultaneidade por varredura de eventos.
-  const eventos: [number, number][] = [];
-  for (const p of comJanela) {
-    eventos.push([p.inicioOperacional!, 1]);
-    eventos.push([p.fimOperacional!, -1]);
-  }
-  eventos.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  let atual = 0, pico = 0;
-  for (const [, d] of eventos) { atual += d; if (atual > pico) pico = atual; }
-
-  const periodos: PeriodoMotoristas[] = BLOCOS.map(([periodo, ini, fim]) => {
-    const noBloco = comJanela.filter((p) => p.inicioOperacional! < fim && ini < p.fimOperacional!);
-    const definidos = noBloco.filter((p) => !!p.motoristaDefinido).length;
+export function resumirNecessidadesVeiculo(rows: Agendamento[]): LinhaNecessidadeVeiculo[] {
+  return ORDEM_RESTRICOES.map((restricao) => {
+    const lista = rows.filter((r) => getRestricaoVeiculo(r) === restricao);
     return {
-      periodo,
-      veiculosSimultaneos: noBloco.length,
-      motoristasDefinidos: definidos,
-      motoristasPendentes: noBloco.length - definidos,
-      pendenteHorario: 0,
+      restricao,
+      label: RESTRICAO_VEICULO_LABEL[restricao],
+      pacientes: lista.length,
+      passageiros: lista.reduce((s, r) => s + lugaresDeAgendamento(r), 0),
+      preferencia: restricaoEhPrioridade(restricao),
     };
-  }).filter((b) => b.veiculosSimultaneos > 0);
-
-  if (semJanela > 0) {
-    periodos.push({
-      periodo: "Horário operacional pendente",
-      veiculosSimultaneos: semJanela,
-      motoristasDefinidos: propostas.filter((p) => p.inicioOperacional === null && p.motoristaDefinido).length,
-      motoristasPendentes: propostas.filter((p) => p.inicioOperacional === null && !p.motoristaDefinido).length,
-      pendenteHorario: semJanela,
-    });
-  }
-
-  const definidosTotal = propostas.filter((p) => !!p.motoristaDefinido).length;
-  const necessarios = Math.max(pico, semJanela > 0 ? pico + semJanela : pico);
-
-  return {
-    veiculosNoDia: propostas.length,
-    picoSimultaneo: pico,
-    motoristasNecessarios: necessarios,
-    motoristasDefinidos: definidosTotal,
-    motoristasPendentes: Math.max(0, propostas.length - definidosTotal),
-    periodos,
-    semJanela,
-  };
+  }).filter((l) => l.pacientes > 0);
 }
 
 // ------------------------------------------------------------------
-// Atenções operacionais
+// 4. Condições especiais (atenção operacional)
 // ------------------------------------------------------------------
 
 export type LinhaAtencao = {
@@ -893,7 +509,50 @@ export function listarAtencoes(rows: Agendamento[], veiculosPorId: Map<string, V
 }
 
 // ------------------------------------------------------------------
-// Pendências
+// 5. Situação atual da organização logística (somente registrado)
+// ------------------------------------------------------------------
+
+export type SituacaoLogistica = {
+  comVeiculo: number;
+  semVeiculo: number;
+  comMotorista: number;
+  semMotorista: number;
+  comSaida: number;
+  semSaida: number;
+  comRetorno: number;
+  semRetorno: number;
+  comEmbarque: number;
+  semEmbarque: number;
+  transporteIncompativel: number;
+  acompanhantePendente: number;
+  prioridadeNaoAtendida: number;
+};
+
+export function calcularSituacaoLogistica(rows: Agendamento[], veiculos: Veiculo[]): SituacaoLogistica {
+  const porId = new Map(veiculos.map((v) => [v.id, v]));
+  const s: SituacaoLogistica = {
+    comVeiculo: 0, semVeiculo: 0, comMotorista: 0, semMotorista: 0,
+    comSaida: 0, semSaida: 0, comRetorno: 0, semRetorno: 0,
+    comEmbarque: 0, semEmbarque: 0,
+    transporteIncompativel: 0, acompanhantePendente: 0, prioridadeNaoAtendida: 0,
+  };
+  for (const r of rows) {
+    if (r.veiculo_id || r.veiculo_placa) s.comVeiculo++; else s.semVeiculo++;
+    if (r.motorista_id || r.motorista_nome) s.comMotorista++; else s.semMotorista++;
+    if (hhmm(r.horario_saida)) s.comSaida++; else s.semSaida++;
+    if (hhmm(r.horario_retorno_previsto)) s.comRetorno++; else s.semRetorno++;
+    if ((r.local_saida ?? "").trim()) s.comEmbarque++; else s.semEmbarque++;
+    if (temAcompanhantePendente(r)) s.acompanhantePendente++;
+    const rest = getRestricaoVeiculo(r);
+    const v = r.veiculo_id ? porId.get(r.veiculo_id) : undefined;
+    if (v && veiculoBloqueadoPorRestricao(v.tipo, rest)) s.transporteIncompativel++;
+    if (v && restricaoEhPrioridade(rest) && !isCarroPasseio(v.tipo)) s.prioridadeNaoAtendida++;
+  }
+  return s;
+}
+
+// ------------------------------------------------------------------
+// Pendências operacionais (contagem do que está registrado)
 // ------------------------------------------------------------------
 
 export type Severidade = "Crítica" | "Atenção" | "Informação";
@@ -905,53 +564,35 @@ export type Pendencia = {
   detalhe: string;
 };
 
-export function listarPendencias(
-  rows: Agendamento[],
-  propostas: PropostaTransporte[],
-  naoAlocados: { row: Agendamento; motivo: string }[],
-  veiculos: Veiculo[],
-): Pendencia[] {
+export function listarPendencias(rows: Agendamento[], veiculos: Veiculo[]): Pendencia[] {
+  const s = calcularSituacaoLogistica(rows, veiculos);
   const p: Pendencia[] = [];
   const push = (severidade: Severidade, titulo: string, quantidade: number, detalhe: string) => {
     if (quantidade > 0) p.push({ severidade, titulo, quantidade, detalhe });
   };
 
-  const veiculosPorId = new Map(veiculos.map((v) => [v.id, v]));
+  push("Crítica", "Pacientes sem veículo definido", s.semVeiculo,
+    "Aguardam organização manual da Logística.");
+  push("Crítica", "Pacientes sem motorista definido", s.semMotorista,
+    "Aguardam organização manual da Logística.");
+  push("Crítica", "Transporte incompatível com a restrição", s.transporteIncompativel,
+    "Veículo registrado não atende à restrição obrigatória do agendamento.");
 
-  push("Crítica", "Pacientes sem veículo", rows.filter((r) => !(r.veiculo_id || r.veiculo_placa)).length,
-    "Necessário definir transporte antes de concluir a escala.");
-  push("Crítica", "Pacientes sem motorista", rows.filter((r) => !(r.motorista_id || r.motorista_nome)).length,
-    "Motorista pendente de definição.");
-  push("Crítica", "Transporte incompatível com a restrição",
-    rows.filter((r) => {
-      const v = r.veiculo_id ? veiculosPorId.get(r.veiculo_id) : undefined;
-      return !!v && veiculoBloqueadoPorRestricao(v.tipo, getRestricaoVeiculo(r));
-    }).length,
-    "Veículo atribuído não atende à restrição obrigatória.");
-  push("Crítica", "Capacidade excedida",
-    propostas.filter((p2) => p2.pendencias.some((x) => x.startsWith("Capacidade excedida"))).length,
-    "Propostas com passageiros acima da capacidade do veículo atribuído.");
-  push("Crítica", "Necessidade sem veículo compatível na frota ativa",
-    naoAlocados.filter((n) => n.motivo.includes("indisponível") || n.motivo.includes("compatível")).length,
-    "Não há veículo ativo compatível para atender a necessidade.");
-
-  push("Atenção", "Horários de saída não definidos", rows.filter((r) => !hhmm(r.horario_saida)).length,
-    "Sem saída definida o agrupamento usa apenas o horário do atendimento.");
-  push("Atenção", "Horários de retorno não definidos", rows.filter((r) => !hhmm(r.horario_retorno_previsto)).length,
-    "Impede o cálculo preciso de simultaneidade de motoristas.");
-  push("Atenção", "Acompanhante pendente de identificação",
-    rows.filter((r) => getStatusIdentificacaoAcompanhantes(r).pendentes > 0).length,
+  push("Atenção", "Sem horário de saída definido", s.semSaida, "Horário de saída não registrado.");
+  push("Atenção", "Sem horário de retorno definido", s.semRetorno, "Horário de retorno não registrado.");
+  push("Atenção", "Acompanhante pendente de identificação", s.acompanhantePendente,
     "Confirmar identificação antes do embarque.");
   push("Atenção", "Cuidados especiais a revisar", rows.filter(temCuidadosEspeciais).length,
-    "Revisar as observações de transporte antes de definir o veículo.");
-  push("Atenção", "Prioridade de carro de passeio não atendida",
-    propostas.filter((x) => x.prioridadeAtendida === false).length,
-    "Recomendação operacional; exige ciência da Logística.");
+    "Revisar as observações de transporte registradas.");
+  push("Atenção", "Prioridade de carro de passeio não atendida", s.prioridadeNaoAtendida,
+    "Preferência operacional, não obrigação.");
 
-  push("Informação", "Local de embarque não informado", rows.filter((r) => !(r.local_saida ?? "").trim()).length,
+  push("Informação", "Local de embarque não informado", s.semEmbarque,
     "Informar o ponto de encontro dos pacientes.");
   push("Informação", "Pacientes com maqueiro", rows.filter(temMaqueiro).length,
     "Garantir equipe e veículo adequados.");
+  push("Informação", "Pacientes com comorbidade informada", rows.filter(temComorbidade).length,
+    "Informação clínica registrada no agendamento.");
 
   const ordem: Record<Severidade, number> = { "Crítica": 0, "Atenção": 1, "Informação": 2 };
   return p.sort((a, b) => ordem[a.severidade] - ordem[b.severidade] || b.quantidade - a.quantidade);
