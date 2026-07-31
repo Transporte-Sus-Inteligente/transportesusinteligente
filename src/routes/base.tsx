@@ -92,6 +92,7 @@ function BaseDados() {
   const [transp, setTransp] = useState<Agendamento | null>(null);
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
   const [loteOpen, setLoteOpen] = useState(false);
+  const [planejarPorVeiculoOpen, setPlanejarPorVeiculoOpen] = useState(false);
   const [avisoPrune, setAvisoPrune] = useState<number>(0);
 
   function toggleSel(id: string) {
@@ -210,6 +211,13 @@ function BaseDados() {
             <Link to="/novo" className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90">
               <CalendarPlus className="h-4 w-4" /> Novo
             </Link>
+            <button
+              type="button"
+              onClick={() => setPlanejarPorVeiculoOpen(true)}
+              className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-info text-info-foreground text-sm font-semibold hover:opacity-90"
+            >
+              <Truck className="h-4 w-4" /> Planejar por veículo
+            </button>
             <button onClick={() => setImportOpen(true)} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border text-sm font-semibold hover:bg-muted">
               <Upload className="h-4 w-4" /> Importar
             </button>
@@ -406,6 +414,14 @@ function BaseDados() {
           onDone={() => { limparSel(); qc.invalidateQueries({ queryKey: ["agendamentos"] }); }}
         />
       )}
+      {planejarPorVeiculoOpen && (
+        <PlanejarPorVeiculoDialog
+          dataInicial={data || undefined}
+          onClose={() => setPlanejarPorVeiculoOpen(false)}
+          onDone={() => { setPlanejarPorVeiculoOpen(false); qc.invalidateQueries({ queryKey: ["agendamentos"] }); }}
+        />
+      )}
+
 
       <ImportarAgendamentosDialog
         open={importOpen}
