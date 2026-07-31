@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { X, Save, Truck, AlertTriangle, ArrowLeft, ArrowRight, Users } from "lucide-react";
+import { X, Save, Truck, AlertTriangle, ArrowLeft, ArrowRight, Users, ClipboardList } from "lucide-react";
 import {
   atualizarAgendamento, getAcompanhantes, listarAgendamentos,
   getStatusIdentificacaoAcompanhantes, type Agendamento,
