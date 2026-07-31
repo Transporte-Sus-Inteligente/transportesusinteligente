@@ -416,11 +416,28 @@ function BaseDados() {
       )}
       {planejarPorVeiculoOpen && (
         <PlanejarPorVeiculoDialog
-          dataInicial={data || undefined}
-          onClose={() => setPlanejarPorVeiculoOpen(false)}
-          onDone={() => { setPlanejarPorVeiculoOpen(false); qc.invalidateQueries({ queryKey: ["agendamentos"] }); }}
+          dataInicial={planejarSeed?.data ?? data ?? undefined}
+          veiculoInicialId={planejarSeed?.veiculoId ?? undefined}
+          motoristaInicialId={planejarSeed?.motoristaId ?? undefined}
+          preSelecionados={planejarSeed?.ids}
+          onAbrirRelatorio={() => { setPlanejarPorVeiculoOpen(false); setApoioOpen(true); }}
+          onClose={() => { setPlanejarPorVeiculoOpen(false); setPlanejarSeed(null); }}
+          onDone={() => { setPlanejarPorVeiculoOpen(false); setPlanejarSeed(null); qc.invalidateQueries({ queryKey: ["agendamentos"] }); }}
         />
       )}
+      {apoioOpen && (
+        <RelatorioApoioLogisticoDialog
+          dataInicial={data || undefined}
+          selecionados={Array.from(selecionados)}
+          onClose={() => setApoioOpen(false)}
+          onAbrirPlanejamento={(payload) => {
+            setApoioOpen(false);
+            setPlanejarSeed(payload);
+            setPlanejarPorVeiculoOpen(true);
+          }}
+        />
+      )}
+
 
 
       <ImportarAgendamentosDialog
