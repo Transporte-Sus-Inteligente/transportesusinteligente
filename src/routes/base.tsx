@@ -26,7 +26,7 @@ import { detectarProximidade, MOTIVO_LABEL, type AgendamentoProximo } from "@/li
 import { useAuth } from "@/lib/auth";
 import { LoteTransporteDialog } from "@/components/LoteTransporteDialog";
 import { ImportarAgendamentosDialog } from "@/components/ImportarAgendamentosDialog";
-import { Upload, Stethoscope, HeartPulse } from "lucide-react";
+import { Upload, Stethoscope, HeartPulse, ClipboardList } from "lucide-react";
 import {
   temMaqueiro, temCuidadosEspeciais, temRestricaoVeiculo, temComorbidade,
   temAcompanhantePendente, temAtencaoOperacional, getObservacaoTransporte,
