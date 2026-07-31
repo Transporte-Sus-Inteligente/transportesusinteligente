@@ -95,6 +95,11 @@ function BaseDados() {
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
   const [loteOpen, setLoteOpen] = useState(false);
   const [planejarPorVeiculoOpen, setPlanejarPorVeiculoOpen] = useState(false);
+  const [apoioOpen, setApoioOpen] = useState(false);
+  const [planejarSeed, setPlanejarSeed] = useState<{
+    data: string; veiculoId?: string | null; motoristaId?: string | null; ids: string[];
+  } | null>(null);
+
   const [avisoPrune, setAvisoPrune] = useState<number>(0);
 
   function toggleSel(id: string) {
