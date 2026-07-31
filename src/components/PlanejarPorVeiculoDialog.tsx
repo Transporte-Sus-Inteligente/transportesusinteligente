@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { X, Save, Truck, AlertTriangle, ArrowLeft, ArrowRight, Users } from "lucide-react";
+import { X, Save, Truck, AlertTriangle, ArrowLeft, ArrowRight, Users, ClipboardList } from "lucide-react";
 import {
   atualizarAgendamento, getAcompanhantes, listarAgendamentos,
   getStatusIdentificacaoAcompanhantes, type Agendamento,
@@ -20,7 +20,20 @@ import {
 import { AlertasBadges } from "@/components/AlertasBadges";
 import { aplicarRegraEmbarque, LOCAL_EMBARQUE_RESIDENCIA, saidaExigeResidencia, horaHHMM } from "@/lib/embarque";
 
-type Props = { dataInicial?: string; onClose: () => void; onDone?: () => void };
+type Props = {
+  dataInicial?: string;
+  /** Veículo pré-selecionado (ex.: vindo do Relatório de apoio logístico). */
+  veiculoInicialId?: string;
+  /** Motorista pré-selecionado. */
+  motoristaInicialId?: string;
+  /** IDs de agendamentos pré-marcados — nada é gravado sem confirmação. */
+  preSelecionados?: string[];
+  /** Abre o Relatório de apoio logístico com a data já preenchida. */
+  onAbrirRelatorio?: () => void;
+  onClose: () => void;
+  onDone?: () => void;
+};
+
 
 type FiltroVeiculo = "todos" | "sem_veiculo" | "com_veiculo";
 
@@ -43,15 +56,18 @@ function sobrepoe(aS: string | null | undefined, aR: string | null | undefined, 
  * Nada é gravado até a confirmação final; a gravação usa a mesma função de
  * atualização auditada (`atualizarAgendamento`), sem criar segunda lógica.
  */
-export function PlanejarPorVeiculoDialog({ dataInicial, onClose, onDone }: Props) {
+export function PlanejarPorVeiculoDialog({
+  dataInicial, veiculoInicialId, motoristaInicialId, preSelecionados, onAbrirRelatorio, onClose, onDone,
+}: Props) {
   const { data: veiculos = [] } = useQuery({ queryKey: ["veiculos"], queryFn: listarVeiculos });
   const { data: motoristas = [] } = useQuery({ queryKey: ["motoristas"], queryFn: listarMotoristas });
   const { data: todos = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
 
+  const temPreSelecao = (preSelecionados?.length ?? 0) > 0;
   const [etapa, setEtapa] = useState<"transporte" | "pacientes">("transporte");
   const [data, setData] = useState(dataInicial ?? "");
-  const [veiculoId, setVeiculoId] = useState("");
-  const [motoristaId, setMotoristaId] = useState("");
+  const [veiculoId, setVeiculoId] = useState(veiculoInicialId ?? "");
+  const [motoristaId, setMotoristaId] = useState(motoristaInicialId ?? "");
   const [saida, setSaida] = useState("");
   const [retorno, setRetorno] = useState("");
   const [local, setLocal] = useState("");
@@ -67,7 +83,9 @@ export function PlanejarPorVeiculoDialog({ dataInicial, onClose, onDone }: Props
   const [fCuidados, setFCuidados] = useState(false);
   const [fRestricao, setFRestricao] = useState("");
 
-  const [sel, setSel] = useState<Set<string>>(new Set());
+  // Pré-seleção vinda do relatório: apenas marca os pacientes sugeridos.
+  const [sel, setSel] = useState<Set<string>>(new Set(temPreSelecao ? preSelecionados : []));
+
   const [revisado, setRevisado] = useState(false);
   const [cientePrioridade, setCientePrioridade] = useState(false);
   const [substituirCiente, setSubstituirCiente] = useState(false);
@@ -276,7 +294,19 @@ export function PlanejarPorVeiculoDialog({ dataInicial, onClose, onDone }: Props
               · Etapa {etapa === "transporte" ? "A — dados do transporte" : "B — pacientes da data"}
             </span>
           </h2>
-          <button onClick={onClose} className="p-1 hover:bg-muted rounded"><X className="h-4 w-4" /></button>
+          <div className="flex items-center gap-2">
+            {onAbrirRelatorio && (
+              <button
+                type="button"
+                onClick={onAbrirRelatorio}
+                className="inline-flex items-center gap-1 h-8 px-3 rounded-md border text-xs font-semibold hover:bg-muted"
+              >
+                <ClipboardList className="h-3.5 w-3.5" /> Relatório de apoio logístico
+              </button>
+            )}
+            <button onClick={onClose} className="p-1 hover:bg-muted rounded"><X className="h-4 w-4" /></button>
+          </div>
+
         </header>
 
         <div className="p-6 space-y-4 text-sm overflow-y-auto">

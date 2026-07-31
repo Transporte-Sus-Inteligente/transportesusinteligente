@@ -26,7 +26,7 @@ import { detectarProximidade, MOTIVO_LABEL, type AgendamentoProximo } from "@/li
 import { useAuth } from "@/lib/auth";
 import { LoteTransporteDialog } from "@/components/LoteTransporteDialog";
 import { ImportarAgendamentosDialog } from "@/components/ImportarAgendamentosDialog";
-import { Upload, Stethoscope, HeartPulse } from "lucide-react";
+import { Upload, Stethoscope, HeartPulse, ClipboardList } from "lucide-react";
 import {
   temMaqueiro, temCuidadosEspeciais, temRestricaoVeiculo, temComorbidade,
   temAcompanhantePendente, temAtencaoOperacional, getObservacaoTransporte,
@@ -34,6 +34,8 @@ import {
 } from "@/lib/alertasOperacionais";
 import { AlertasBadges, AlertaBadge, BadgePrioridadeNaoAtendida } from "@/components/AlertasBadges";
 import { PlanejarPorVeiculoDialog } from "@/components/PlanejarPorVeiculoDialog";
+import { RelatorioApoioLogisticoDialog } from "@/components/RelatorioApoioLogisticoDialog";
+
 import { aplicarRegraEmbarque, LOCAL_EMBARQUE_RESIDENCIA, saidaExigeResidencia } from "@/lib/embarque";
 
 function horaHHMM(valor: string | null | undefined): string {
@@ -93,6 +95,11 @@ function BaseDados() {
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
   const [loteOpen, setLoteOpen] = useState(false);
   const [planejarPorVeiculoOpen, setPlanejarPorVeiculoOpen] = useState(false);
+  const [apoioOpen, setApoioOpen] = useState(false);
+  const [planejarSeed, setPlanejarSeed] = useState<{
+    data: string; veiculoId?: string | null; motoristaId?: string | null; ids: string[];
+  } | null>(null);
+
   const [avisoPrune, setAvisoPrune] = useState<number>(0);
 
   function toggleSel(id: string) {
@@ -213,11 +220,19 @@ function BaseDados() {
             </Link>
             <button
               type="button"
-              onClick={() => setPlanejarPorVeiculoOpen(true)}
+              onClick={() => { setPlanejarSeed(null); setPlanejarPorVeiculoOpen(true); }}
               className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-info text-info-foreground text-sm font-semibold hover:opacity-90"
             >
               <Truck className="h-4 w-4" /> Planejar por veículo
             </button>
+            <button
+              type="button"
+              onClick={() => setApoioOpen(true)}
+              className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border-2 border-primary text-primary text-sm font-semibold hover:bg-primary/10"
+            >
+              <ClipboardList className="h-4 w-4" /> Relatório de apoio logístico
+            </button>
+
             <button onClick={() => setImportOpen(true)} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border text-sm font-semibold hover:bg-muted">
               <Upload className="h-4 w-4" /> Importar
             </button>
@@ -416,11 +431,28 @@ function BaseDados() {
       )}
       {planejarPorVeiculoOpen && (
         <PlanejarPorVeiculoDialog
-          dataInicial={data || undefined}
-          onClose={() => setPlanejarPorVeiculoOpen(false)}
-          onDone={() => { setPlanejarPorVeiculoOpen(false); qc.invalidateQueries({ queryKey: ["agendamentos"] }); }}
+          dataInicial={planejarSeed?.data ?? data ?? undefined}
+          veiculoInicialId={planejarSeed?.veiculoId ?? undefined}
+          motoristaInicialId={planejarSeed?.motoristaId ?? undefined}
+          preSelecionados={planejarSeed?.ids}
+          onAbrirRelatorio={() => { setPlanejarPorVeiculoOpen(false); setApoioOpen(true); }}
+          onClose={() => { setPlanejarPorVeiculoOpen(false); setPlanejarSeed(null); }}
+          onDone={() => { setPlanejarPorVeiculoOpen(false); setPlanejarSeed(null); qc.invalidateQueries({ queryKey: ["agendamentos"] }); }}
         />
       )}
+      {apoioOpen && (
+        <RelatorioApoioLogisticoDialog
+          dataInicial={data || undefined}
+          selecionados={Array.from(selecionados)}
+          onClose={() => setApoioOpen(false)}
+          onAbrirPlanejamento={(payload) => {
+            setApoioOpen(false);
+            setPlanejarSeed(payload);
+            setPlanejarPorVeiculoOpen(true);
+          }}
+        />
+      )}
+
 
 
       <ImportarAgendamentosDialog
