@@ -294,7 +294,19 @@ export function PlanejarPorVeiculoDialog({
               · Etapa {etapa === "transporte" ? "A — dados do transporte" : "B — pacientes da data"}
             </span>
           </h2>
-          <button onClick={onClose} className="p-1 hover:bg-muted rounded"><X className="h-4 w-4" /></button>
+          <div className="flex items-center gap-2">
+            {onAbrirRelatorio && (
+              <button
+                type="button"
+                onClick={onAbrirRelatorio}
+                className="inline-flex items-center gap-1 h-8 px-3 rounded-md border text-xs font-semibold hover:bg-muted"
+              >
+                <ClipboardList className="h-3.5 w-3.5" /> Relatório de apoio logístico
+              </button>
+            )}
+            <button onClick={onClose} className="p-1 hover:bg-muted rounded"><X className="h-4 w-4" /></button>
+          </div>
+
         </header>
 
         <div className="p-6 space-y-4 text-sm overflow-y-auto">
