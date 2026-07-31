@@ -447,7 +447,7 @@ export type LinhaNecessidadeVeiculo = {
 const ORDEM_RESTRICOES: RestricaoVeiculo[] = [
   "ambulancia",
   "carro_passeio_ou_ambulancia",
-  "prioridade_carro_passeio",
+  "carro_passeio",
   "sem_restricao",
 ];
 
