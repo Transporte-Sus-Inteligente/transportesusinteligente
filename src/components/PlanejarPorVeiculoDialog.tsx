@@ -56,15 +56,18 @@ function sobrepoe(aS: string | null | undefined, aR: string | null | undefined, 
  * Nada é gravado até a confirmação final; a gravação usa a mesma função de
  * atualização auditada (`atualizarAgendamento`), sem criar segunda lógica.
  */
-export function PlanejarPorVeiculoDialog({ dataInicial, onClose, onDone }: Props) {
+export function PlanejarPorVeiculoDialog({
+  dataInicial, veiculoInicialId, motoristaInicialId, preSelecionados, onAbrirRelatorio, onClose, onDone,
+}: Props) {
   const { data: veiculos = [] } = useQuery({ queryKey: ["veiculos"], queryFn: listarVeiculos });
   const { data: motoristas = [] } = useQuery({ queryKey: ["motoristas"], queryFn: listarMotoristas });
   const { data: todos = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
 
+  const temPreSelecao = (preSelecionados?.length ?? 0) > 0;
   const [etapa, setEtapa] = useState<"transporte" | "pacientes">("transporte");
   const [data, setData] = useState(dataInicial ?? "");
-  const [veiculoId, setVeiculoId] = useState("");
-  const [motoristaId, setMotoristaId] = useState("");
+  const [veiculoId, setVeiculoId] = useState(veiculoInicialId ?? "");
+  const [motoristaId, setMotoristaId] = useState(motoristaInicialId ?? "");
   const [saida, setSaida] = useState("");
   const [retorno, setRetorno] = useState("");
   const [local, setLocal] = useState("");
@@ -80,7 +83,9 @@ export function PlanejarPorVeiculoDialog({ dataInicial, onClose, onDone }: Props
   const [fCuidados, setFCuidados] = useState(false);
   const [fRestricao, setFRestricao] = useState("");
 
-  const [sel, setSel] = useState<Set<string>>(new Set());
+  // Pré-seleção vinda do relatório: apenas marca os pacientes sugeridos.
+  const [sel, setSel] = useState<Set<string>>(new Set(temPreSelecao ? preSelecionados : []));
+
   const [revisado, setRevisado] = useState(false);
   const [cientePrioridade, setCientePrioridade] = useState(false);
   const [substituirCiente, setSubstituirCiente] = useState(false);
