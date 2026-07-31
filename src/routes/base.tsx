@@ -220,11 +220,19 @@ function BaseDados() {
             </Link>
             <button
               type="button"
-              onClick={() => setPlanejarPorVeiculoOpen(true)}
+              onClick={() => { setPlanejarSeed(null); setPlanejarPorVeiculoOpen(true); }}
               className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-info text-info-foreground text-sm font-semibold hover:opacity-90"
             >
               <Truck className="h-4 w-4" /> Planejar por veículo
             </button>
+            <button
+              type="button"
+              onClick={() => setApoioOpen(true)}
+              className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border-2 border-primary text-primary text-sm font-semibold hover:bg-primary/10"
+            >
+              <ClipboardList className="h-4 w-4" /> Relatório de apoio logístico
+            </button>
+
             <button onClick={() => setImportOpen(true)} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border text-sm font-semibold hover:bg-muted">
               <Upload className="h-4 w-4" /> Importar
             </button>
