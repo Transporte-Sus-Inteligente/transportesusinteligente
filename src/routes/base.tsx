@@ -445,11 +445,7 @@ function BaseDados() {
           dataInicial={data || undefined}
           selecionados={Array.from(selecionados)}
           onClose={() => setApoioOpen(false)}
-          onAbrirPlanejamento={(payload) => {
-            setApoioOpen(false);
-            setPlanejarSeed(payload);
-            setPlanejarPorVeiculoOpen(true);
-          }}
+
         />
       )}
 
