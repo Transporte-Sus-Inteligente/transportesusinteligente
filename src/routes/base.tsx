@@ -34,6 +34,8 @@ import {
 } from "@/lib/alertasOperacionais";
 import { AlertasBadges, AlertaBadge, BadgePrioridadeNaoAtendida } from "@/components/AlertasBadges";
 import { PlanejarPorVeiculoDialog } from "@/components/PlanejarPorVeiculoDialog";
+import { RelatorioApoioLogisticoDialog } from "@/components/RelatorioApoioLogisticoDialog";
+
 import { aplicarRegraEmbarque, LOCAL_EMBARQUE_RESIDENCIA, saidaExigeResidencia } from "@/lib/embarque";
 
 function horaHHMM(valor: string | null | undefined): string {
