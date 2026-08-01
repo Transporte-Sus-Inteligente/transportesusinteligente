@@ -3,11 +3,12 @@ import { useQuery } from "@tanstack/react-query";
 import {
   X, FileDown, Download, Printer, Truck, Users, MapPin, Clock, ChevronDown, ChevronRight,
 } from "lucide-react";
-import { listarAgendamentos, getAcompanhantes, getStatusIdentificacaoAcompanhantes } from "@/lib/agendamentos";
+import { listarAgendamentos, getAcompanhantes } from "@/lib/agendamentos";
 import { listarVeiculos, getRestricaoVeiculo, RESTRICAO_VEICULO_LABEL, lugaresDeAgendamento } from "@/lib/veiculos";
 import {
   aplicarFiltrosApoio, agruparHierarquia, calcularIndicadores, calcularSituacaoLogistica,
   resumirNecessidadesVeiculo, listarAtencoes, listarPendencias, condicoesDoGrupo,
+  narrativaMunicipio, frasesCategorias,
   hhmm, horarioOuNaoDefinido, FILTROS_APOIO_PADRAO,
   type FiltrosApoio, type ModoJanela, type Severidade,
 } from "@/lib/apoioLogistico";
@@ -124,10 +125,13 @@ export function RelatorioApoioLogisticoDialog({ dataInicial, selecionados = [], 
     ["Sem veículo", indicadores.semVeiculo],
     ["Com motorista", indicadores.comMotorista],
     ["Sem motorista", indicadores.semMotorista],
-    ["Necessitam ambulância", indicadores.ambulanciaObrigatoria],
-    ["Prioridade de passeio", indicadores.prioridadePasseio],
-    ["Necessitam maqueiro", indicadores.comMaqueiro],
-    ["Cuidados especiais", indicadores.comCuidados],
+    ["Passageiros — ambulância obrigatória", indicadores.categorias.ambulancia.passageiros],
+    ["Passageiros — passeio ou ambulância", indicadores.categorias.passeioOuAmbulancia.passageiros],
+    ["Passageiros — prioridade de passeio", indicadores.categorias.prioridadePasseio.passageiros],
+    ["Passageiros — sem restrição específica", indicadores.categorias.semRestricao.passageiros],
+    ["Pacientes com maqueiro", indicadores.comMaqueiro],
+    ["Pacientes com comorbidades", indicadores.comComorbidade],
+    ["Pacientes com cuidados especiais", indicadores.comCuidados],
   ];
 
   return (
@@ -263,9 +267,30 @@ export function RelatorioApoioLogisticoDialog({ dataInicial, selecionados = [], 
               {indicadores.pacientes} pacientes · {indicadores.acompanhantes} acompanhantes · {indicadores.passageiros} passageiros
               {" — "}{indicadores.municipios} municípios · {indicadores.unidades} unidades
               {" — "}{indicadores.comVeiculo} com veículo · {indicadores.semVeiculo} sem veículo
-              {" — "}{indicadores.ambulanciaObrigatoria} ambulância obrigatória · {indicadores.prioridadePasseio} prioridade de passeio ·{" "}
-              {indicadores.comMaqueiro} maqueiro
+              {" — "}{indicadores.categorias.ambulancia.passageiros} passageiros com ambulância obrigatória ·{" "}
+              {indicadores.categorias.prioridadePasseio.passageiros} passageiros com prioridade de passeio ·{" "}
+              {indicadores.categorias.semRestricao.passageiros} passageiros sem restrição específica ·{" "}
+              {indicadores.comMaqueiro} pacientes com maqueiro
             </p>
+            {!indicadores.categorias.consistente && (
+              <p className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs font-semibold text-destructive">
+                Inconsistência de contagem: a soma das categorias de veículo ({indicadores.categorias.somaCategorias})
+                é diferente do total de passageiros ({indicadores.passageiros}).
+              </p>
+            )}
+            {indicadores.categorias.prioridadePasseio.passageiros > 0 && (
+              <p className="rounded-md border border-alerta-prioridade bg-alerta-prioridade/15 p-2 text-xs font-semibold">
+                Atenção: {indicadores.categorias.prioridadePasseio.passageiros} passageiros possuem prioridade para carro de passeio.
+                <span className="block font-normal opacity-80">
+                  A prioridade poderá ser revista pela Logística conforme disponibilidade e condições operacionais.
+                </span>
+              </p>
+            )}
+            {indicadores.categorias.ambulancia.passageiros > 0 && (
+              <p className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs font-semibold text-destructive">
+                {indicadores.categorias.ambulancia.passageiros} passageiros necessitam obrigatoriamente de ambulância.
+              </p>
+            )}
           </section>
 
           {/* 2. Demanda por município */}
@@ -279,9 +304,12 @@ export function RelatorioApoioLogisticoDialog({ dataInicial, selecionados = [], 
                     <th className="text-right p-2">Pacientes</th>
                     <th className="text-right p-2">Acompanhantes</th>
                     <th className="text-right p-2">Passageiros</th>
+                    <th className="text-right p-2">Prioridade passeio</th>
+                    <th className="text-right p-2">Ambulância</th>
+                    <th className="text-right p-2">Passeio ou ambulância</th>
+                    <th className="text-right p-2">Sem restrição</th>
                     <th className="text-right p-2">Unidades</th>
-                    <th className="text-left p-2">Primeiro horário</th>
-                    <th className="text-left p-2">Último horário</th>
+                    <th className="text-left p-2">Horários</th>
                     <th className="text-right p-2">Sem veículo</th>
                     <th className="text-left p-2">Condições especiais</th>
                   </tr>
@@ -293,19 +321,33 @@ export function RelatorioApoioLogisticoDialog({ dataInicial, selecionados = [], 
                       <td className="p-2 text-right">{g.pacientes}</td>
                       <td className="p-2 text-right">{g.acompanhantes}</td>
                       <td className="p-2 text-right font-semibold">{g.passageiros}</td>
+                      <td className="p-2 text-right">{g.categorias.prioridadePasseio.passageiros}</td>
+                      <td className="p-2 text-right">{g.categorias.ambulancia.passageiros}</td>
+                      <td className="p-2 text-right">{g.categorias.passeioOuAmbulancia.passageiros}</td>
+                      <td className="p-2 text-right">{g.categorias.semRestricao.passageiros}</td>
                       <td className="p-2 text-right">{g.unidades}</td>
-                      <td className="p-2">{g.menorHorario}</td>
-                      <td className="p-2">{g.maiorHorario}</td>
+                      <td className="p-2">{g.menorHorario}–{g.maiorHorario}</td>
                       <td className={`p-2 text-right ${g.semVeiculo > 0 ? "text-warning font-semibold" : ""}`}>{g.semVeiculo}</td>
                       <td className="p-2 text-muted-foreground">{condicoesDoGrupo(g).join(" · ") || "—"}</td>
                     </tr>
                   ))}
                   {grupos.length === 0 && (
-                    <tr><td colSpan={9} className="p-2 text-muted-foreground">Nenhum agendamento no conjunto filtrado.</td></tr>
+                    <tr><td colSpan={13} className="p-2 text-muted-foreground">Nenhum agendamento no conjunto filtrado.</td></tr>
                   )}
                 </tbody>
               </table>
             </div>
+            {grupos.some((g) => !g.categorias.consistente) && (
+              <p className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs font-semibold text-destructive">
+                Divergência de consistência em:{" "}
+                {grupos.filter((g) => !g.categorias.consistente)
+                  .map((g) => `${g.municipio} (${g.categorias.somaCategorias} ≠ ${g.passageiros})`).join(" · ")}
+              </p>
+            )}
+            <p className="text-[11px] text-muted-foreground">
+              As colunas de necessidade de veículo representam <strong>passageiros</strong> e são exclusivas entre si:
+              a soma das quatro colunas é igual ao total de passageiros do município.
+            </p>
           </section>
 
           {/* 3. Demanda por horário e unidade */}
@@ -320,11 +362,38 @@ export function RelatorioApoioLogisticoDialog({ dataInicial, selecionados = [], 
                   <div className="font-bold text-sm uppercase flex items-center gap-2">
                     <MapPin className="h-4 w-4 text-primary" /> {g.municipio}
                   </div>
-                  <div className="text-xs text-muted-foreground">
-                    {g.pacientes} pacientes · {g.passageiros} passageiros · {g.unidades} unidade(s) ·
-                    atendimentos entre {g.menorHorario} e {g.maiorHorario} ·{" "}
-                    {g.comVeiculo} com veículo · {g.semVeiculo} sem veículo
+                  <div className="text-xs font-semibold">
+                    {g.pacientes} pacientes · {g.acompanhantes} acompanhantes · {g.passageiros} passageiros
                   </div>
+                  <div className="text-xs text-muted-foreground">
+                    {g.unidades} unidade(s) · atendimentos entre {g.menorHorario} e {g.maiorHorario}
+                  </div>
+                  <div className="mt-2 grid gap-2 md:grid-cols-3 text-xs">
+                    <div>
+                      <div className="font-semibold">Necessidades de veículo (passageiros)</div>
+                      <ul className="list-disc pl-4 text-muted-foreground">
+                        {frasesCategorias(g.categorias).map((t) => <li key={t}>{t}</li>)}
+                      </ul>
+                    </div>
+                    <div>
+                      <div className="font-semibold">Atenções operacionais</div>
+                      <ul className="list-disc pl-4 text-muted-foreground">
+                        <li>{g.maqueiro} paciente(s) precisam de maqueiro</li>
+                        <li>{g.comorbidades} paciente(s) com comorbidades informadas</li>
+                        <li>{g.cuidados} paciente(s) com cuidados especiais</li>
+                      </ul>
+                    </div>
+                    <div>
+                      <div className="font-semibold">Situação atual</div>
+                      <ul className="list-disc pl-4 text-muted-foreground">
+                        <li>{g.comVeiculo} paciente(s) com veículo definido</li>
+                        <li>{g.semVeiculo} paciente(s) sem veículo</li>
+                        <li>{g.comMotorista} paciente(s) com motorista definido</li>
+                        <li>{g.semMotorista} paciente(s) sem motorista</li>
+                      </ul>
+                    </div>
+                  </div>
+                  <p className="mt-2 text-xs">{narrativaMunicipio(g)}</p>
                 </div>
                 <div className="divide-y">
                   {g.horarios.map((h) => (
@@ -352,7 +421,6 @@ export function RelatorioApoioLogisticoDialog({ dataInicial, selecionados = [], 
                                   <span className="font-normal text-muted-foreground">
                                     {" · "}{u.pacientes.length} paciente(s) · {u.passageiros} passageiro(s)
                                     {u.acompanhantes > 0 ? ` · ${u.acompanhantes} acompanhante(s)` : ""}
-                                    {u.acompanhantesPendentes > 0 ? ` · ${u.acompanhantesPendentes} acompanhante(s) pendente(s)` : ""}
                                     {" · "}{cond.length > 0 ? cond.join(" · ") : "nenhuma condição especial"}
                                   </span>
                                 </span>
@@ -368,10 +436,7 @@ export function RelatorioApoioLogisticoDialog({ dataInicial, selecionados = [], 
                                         retorno {horarioOuNaoDefinido(r.horario_retorno_previsto)} ·{" "}
                                         {r.procedimento || "procedimento não informado"} ·{" "}
                                         {lugaresDeAgendamento(r)} passageiro(s)
-                                        {getAcompanhantes(r).length > 0 ? ` (${getAcompanhantes(r).length} acomp.` : ""}
-                                        {getAcompanhantes(r).length > 0 && getStatusIdentificacaoAcompanhantes(r).pendentes > 0
-                                          ? `, ${getStatusIdentificacaoAcompanhantes(r).pendentes} pendente(s))`
-                                          : getAcompanhantes(r).length > 0 ? ")" : ""}
+                                        {getAcompanhantes(r).length > 0 ? ` (${getAcompanhantes(r).length} acompanhante(s))` : ""}
                                         {" · "}necessidade: {RESTRICAO_VEICULO_LABEL[getRestricaoVeiculo(r)]}
                                         {" · "}veículo: {[r.veiculo, r.veiculo_placa].filter(Boolean).join(" ") || "Não definido"}
                                         {" · "}motorista: {r.motorista_nome || "Não definido"}
