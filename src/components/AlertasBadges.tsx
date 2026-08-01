@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
-import { AlertTriangle, Car, HeartPulse, Stethoscope, Users, Ambulance, ShieldAlert } from "lucide-react";
+import { AlertTriangle, Car, HeartPulse, Stethoscope, Ambulance, ShieldAlert } from "lucide-react";
 import type { Agendamento } from "@/lib/agendamentos";
 import { getRestricaoVeiculo } from "@/lib/veiculos";
 import {
-  temMaqueiro, temComorbidade, temCuidadosEspeciais, temAcompanhantePendente,
+  temMaqueiro, temComorbidade, temCuidadosEspeciais,
 } from "@/lib/alertasOperacionais";
 import { cn } from "@/lib/utils";
 
-type Tom = "prioridade" | "comorbidade" | "cuidado" | "maqueiro" | "ambulancia" | "pendente" | "incompativel";
+type Tom = "prioridade" | "comorbidade" | "cuidado" | "maqueiro" | "ambulancia" | "incompativel";
 
 const TOM_CLASSES: Record<Tom, string> = {
   prioridade: "bg-alerta-prioridade text-alerta-prioridade-foreground border-alerta-prioridade",
@@ -15,7 +15,6 @@ const TOM_CLASSES: Record<Tom, string> = {
   cuidado: "bg-alerta-cuidado text-alerta-cuidado-foreground border-alerta-cuidado",
   maqueiro: "bg-alerta-maqueiro text-alerta-maqueiro-foreground border-alerta-maqueiro",
   ambulancia: "bg-destructive text-destructive-foreground border-destructive",
-  pendente: "bg-warning text-warning-foreground border-warning",
   incompativel: "bg-destructive text-destructive-foreground border-destructive",
 };
 
@@ -55,12 +54,10 @@ const ICON_SM = "h-3 w-3";
 export function AlertasBadges({
   row,
   size = "sm",
-  incluirPendencias = true,
   className,
 }: {
   row: Agendamento;
   size?: "sm" | "md";
-  incluirPendencias?: boolean;
   className?: string;
 }) {
   const rest = getRestricaoVeiculo(row);
@@ -108,14 +105,6 @@ export function AlertasBadges({
       </AlertaBadge>,
     );
   }
-  if (incluirPendencias && temAcompanhantePendente(row)) {
-    itens.push(
-      <AlertaBadge key="acp" tom="pendente" size={size} icon={<Users className={ICON_SM} />} title="Acompanhante previsto ainda não identificado">
-        Acompanhante pendente
-      </AlertaBadge>,
-    );
-  }
-
   if (itens.length === 0) return null;
   return <div className={cn("flex flex-wrap gap-1", className)}>{itens}</div>;
 }

@@ -29,7 +29,7 @@ import { ImportarAgendamentosDialog } from "@/components/ImportarAgendamentosDia
 import { Upload, Stethoscope, HeartPulse, ClipboardList } from "lucide-react";
 import {
   temMaqueiro, temCuidadosEspeciais, temRestricaoVeiculo, temComorbidade,
-  temAcompanhantePendente, temAtencaoOperacional, getObservacaoTransporte,
+  temAtencaoOperacional, getObservacaoTransporte,
   getComorbidades, temPrioridadeCarroPasseio,
 } from "@/lib/alertasOperacionais";
 import { AlertasBadges, AlertaBadge, BadgePrioridadeNaoAtendida } from "@/components/AlertasBadges";
@@ -65,7 +65,7 @@ function prioridadeMunicipio(nome: string): number {
   return idx === -1 ? 999 : idx;
 }
 
-type SituacaoTransporte = "" | "sem_veiculo" | "com_veiculo" | "sem_motorista" | "completo" | "capacidade_pendente" | "acomp_pendente";
+type SituacaoTransporte = "" | "sem_veiculo" | "com_veiculo" | "sem_motorista" | "completo" | "capacidade_pendente";
 type FaixaPassageiros = "" | "1" | "2" | "3+";
 
 function BaseDados() {
@@ -124,13 +124,11 @@ function BaseDados() {
       const comV = !!(r.veiculo_id || r.veiculo_placa);
       const comM = !!(r.motorista_id || r.motorista_nome);
       const pax = lugaresDeAgendamento(r);
-      const sit = getStatusIdentificacaoAcompanhantes(r);
       if (situacao === "sem_veiculo" && comV) return false;
       if (situacao === "com_veiculo" && !comV) return false;
       if (situacao === "sem_motorista" && comM) return false;
       if (situacao === "completo" && !(comV && comM)) return false;
       if (situacao === "capacidade_pendente" && comV) return false;
-      if (situacao === "acomp_pendente" && sit.pendentes === 0) return false;
       if (faixaPax === "1" && pax !== 1) return false;
       if (faixaPax === "2" && pax !== 2) return false;
       if (faixaPax === "3+" && pax < 3) return false;
@@ -148,7 +146,6 @@ function BaseDados() {
       if (temRestricaoVeiculo(r)) return 0;
       if (temMaqueiro(r)) return 1;
       if (temCuidadosEspeciais(r)) return 2;
-      if (temAcompanhantePendente(r)) return 3;
       return 9;
     }
     return [...arr].sort((a, b) => {
@@ -334,7 +331,6 @@ function BaseDados() {
                 <option value="sem_motorista">Sem motorista</option>
                 <option value="completo">Transporte completo</option>
                 <option value="capacidade_pendente">Capacidade pendente</option>
-                <option value="acomp_pendente">Acompanhante pendente</option>
               </select>
               <select value={faixaPax} onChange={(e) => setFaixaPax(e.target.value as FaixaPassageiros)} className="filter">
                 <option value="">Passageiros: todos</option>
@@ -1205,7 +1201,7 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
           Paciente: <strong>{row.nome_paciente}</strong> · {formatBR(row.data_viagem)} · Procedimento {row.horario_procedimento.slice(0, 5)} · {row.municipio_destino} · Ocupa <strong>{lugaresNecessarios} lugar(es)</strong>
         </p>
 
-        {(temMaqueiro(row) || temCuidadosEspeciais(row) || temRestricaoVeiculo(row) || temAcompanhantePendente(row)) && (
+        {(temMaqueiro(row) || temCuidadosEspeciais(row) || temRestricaoVeiculo(row)) && (
           <div className="rounded-lg border border-warning/50 bg-warning/10 p-3 text-xs space-y-1.5">
             <div className="font-semibold text-warning inline-flex items-center gap-1.5">
               <AlertTriangle className="h-3.5 w-3.5" /> Atenções para este transporte
@@ -1215,7 +1211,6 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
               {temRestricaoVeiculo(row) && (
                 <li>Restrição de veículo: <strong>{RESTRICAO_VEICULO_LABEL[getRestricaoVeiculo(row)]}</strong>.</li>
               )}
-              {temAcompanhantePendente(row) && <li>Há acompanhante(s) sem identificação completa.</li>}
               {temCuidadosEspeciais(row) && (
                 <li>
                   Cuidados especiais informados:
