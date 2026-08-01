@@ -7,13 +7,14 @@ import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { formatarDataBR } from "./exporters";
-import { getAcompanhantes, getStatusIdentificacaoAcompanhantes, type Agendamento } from "./agendamentos";
+import { getAcompanhantes, type Agendamento } from "./agendamentos";
 import { lugaresDeAgendamento, getRestricaoVeiculo, RESTRICAO_VEICULO_LABEL } from "./veiculos";
 import { temMaqueiro, temCuidadosEspeciais, temComorbidade } from "./alertasOperacionais";
 import {
   hhmm,
   horarioOuNaoDefinido,
   condicoesDoGrupo,
+  narrativaMunicipio,
   type GrupoMunicipio,
   type IndicadoresApoio,
   type LinhaAtencao,
@@ -48,9 +49,13 @@ function resumoIndicadores(i: IndicadoresApoio): string[][] {
     ["Sem veículo", String(i.semVeiculo)],
     ["Com motorista", String(i.comMotorista)],
     ["Sem motorista", String(i.semMotorista)],
-    ["Necessitam de ambulância", String(i.ambulanciaObrigatoria)],
-    ["Carro de passeio ou ambulância", String(i.passeioOuAmbulancia)],
-    ["Prioridade de carro de passeio", String(i.prioridadePasseio)],
+    ["Passageiros com ambulância obrigatória", String(i.categorias.ambulancia.passageiros)],
+    ["Passageiros com carro de passeio ou ambulância", String(i.categorias.passeioOuAmbulancia.passageiros)],
+    ["Passageiros com prioridade de carro de passeio", String(i.categorias.prioridadePasseio.passageiros)],
+    ["Passageiros sem restrição específica", String(i.categorias.semRestricao.passageiros)],
+    ["Pacientes com ambulância obrigatória", String(i.ambulanciaObrigatoria)],
+    ["Pacientes com carro de passeio ou ambulância", String(i.passeioOuAmbulancia)],
+    ["Pacientes com prioridade de carro de passeio", String(i.prioridadePasseio)],
     ["Necessitam de maqueiro", String(i.comMaqueiro)],
     ["Possuem cuidados especiais", String(i.comCuidados)],
     ["Comorbidade informada", String(i.comComorbidade)],
@@ -79,7 +84,8 @@ function linhasHorarioUnidade(grupos: GrupoMunicipio[]) {
   const out: {
     municipio: string; horario: string; unidade: string;
     pacientes: number; passageiros: number; acompanhantes: number;
-    acompanhantesPendentes: number; condicoes: string;
+    prioridadePasseio: number; ambulancia: number; passeioOuAmbulancia: number; semRestricao: number;
+    condicoes: string;
   }[] = [];
   for (const g of grupos) {
     for (const h of g.horarios) {
@@ -91,7 +97,10 @@ function linhasHorarioUnidade(grupos: GrupoMunicipio[]) {
           pacientes: u.pacientes.length,
           passageiros: u.passageiros,
           acompanhantes: u.acompanhantes,
-          acompanhantesPendentes: u.acompanhantesPendentes,
+          prioridadePasseio: u.categorias.prioridadePasseio.passageiros,
+          ambulancia: u.categorias.ambulancia.passageiros,
+          passeioOuAmbulancia: u.categorias.passeioOuAmbulancia.passageiros,
+          semRestricao: u.categorias.semRestricao.passageiros,
           condicoes: condicoesDoGrupo(u).join(" · ") || "Nenhuma condição especial",
         });
       }
@@ -123,24 +132,38 @@ export function exportarApoioPDF(pacote: PacoteApoio) {
     columnStyles: { 1: { halign: "right" } },
   });
 
-  // 2. Demanda por município
+  // 2. Narrativa por município
   autoTable(doc, {
-    head: [["Município", "Pacientes", "Acompanhantes", "Passageiros", "Unidades", "Primeiro horário", "Último horário", "Sem veículo", "Condições especiais"]],
+    head: [["Município", "Leitura da demanda"]],
+    body: pacote.grupos.map((g) => [g.municipio, narrativaMunicipio(g)]),
+    styles: { fontSize: 7.5, cellPadding: 3 },
+    headStyles: { fillColor: [22, 101, 52] },
+    columnStyles: { 0: { cellWidth: 110 } },
+  });
+
+  // 3. Tabela consolidada por município (necessidades em PASSAGEIROS)
+  autoTable(doc, {
+    head: [["Município", "Pacientes", "Acompanhantes", "Passageiros", "Prioridade passeio", "Ambulância", "Passeio ou ambulância", "Sem restrição", "Unidades", "Horários", "Sem veículo", "Consistência"]],
     body: pacote.grupos.map((g) => [
       g.municipio, String(g.pacientes), String(g.acompanhantes), String(g.passageiros),
-      String(g.unidades), g.menorHorario, g.maiorHorario, String(g.semVeiculo),
-      condicoesDoGrupo(g).join(" · ") || "—",
+      String(g.categorias.prioridadePasseio.passageiros),
+      String(g.categorias.ambulancia.passageiros),
+      String(g.categorias.passeioOuAmbulancia.passageiros),
+      String(g.categorias.semRestricao.passageiros),
+      String(g.unidades), `${g.menorHorario}–${g.maiorHorario}`, String(g.semVeiculo),
+      g.categorias.consistente ? "OK" : `DIVERGÊNCIA (${g.categorias.somaCategorias} ≠ ${g.passageiros})`,
     ]),
-    styles: { fontSize: 8 },
+    styles: { fontSize: 7 },
     headStyles: { fillColor: [22, 101, 52] },
   });
 
-  // 3. Demanda por horário e unidade
+  // 4. Demanda por horário e unidade
   autoTable(doc, {
-    head: [["Município", "Horário", "Unidade", "Pacientes", "Passageiros", "Acomp.", "Acomp. pendentes", "Condições especiais"]],
+    head: [["Município", "Horário", "Unidade", "Pacientes", "Passageiros", "Acomp.", "Prioridade passeio", "Ambulância", "Passeio ou amb.", "Sem restrição", "Condições especiais"]],
     body: linhasHorarioUnidade(pacote.grupos).map((l) => [
       l.municipio, l.horario, l.unidade, String(l.pacientes), String(l.passageiros),
-      String(l.acompanhantes), String(l.acompanhantesPendentes), l.condicoes,
+      String(l.acompanhantes), String(l.prioridadePasseio), String(l.ambulancia),
+      String(l.passeioOuAmbulancia), String(l.semRestricao), l.condicoes,
     ]),
     styles: { fontSize: 7, cellPadding: 3 },
     headStyles: { fillColor: [15, 23, 42] },
@@ -242,11 +265,19 @@ export function exportarApoioExcel(pacote: PacoteApoio) {
     "Sem veículo": g.semVeiculo,
     "Com motorista": g.comMotorista,
     "Sem motorista": g.semMotorista,
-    "Ambulância obrigatória": g.ambulancia,
-    "Carro de passeio ou ambulância": g.passeioOuAmbulancia,
-    "Prioridade de passeio": g.prioridade,
+    "Passageiros — prioridade de passeio": g.categorias.prioridadePasseio.passageiros,
+    "Passageiros — ambulância obrigatória": g.categorias.ambulancia.passageiros,
+    "Passageiros — passeio ou ambulância": g.categorias.passeioOuAmbulancia.passageiros,
+    "Passageiros — sem restrição": g.categorias.semRestricao.passageiros,
+    "Soma das categorias": g.categorias.somaCategorias,
+    "Consistência": g.categorias.consistente ? "OK" : "DIVERGÊNCIA",
+    "Pacientes — ambulância obrigatória": g.ambulancia,
+    "Pacientes — passeio ou ambulância": g.passeioOuAmbulancia,
+    "Pacientes — prioridade de passeio": g.prioridade,
     "Maqueiro": g.maqueiro,
+    "Comorbidades informadas": g.comorbidades,
     "Cuidados especiais": g.cuidados,
+    "Leitura da demanda": narrativaMunicipio(g),
   }))), "Municípios");
 
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(linhasHorarioUnidade(pacote.grupos).map((l) => ({
@@ -256,7 +287,10 @@ export function exportarApoioExcel(pacote: PacoteApoio) {
     "Pacientes": l.pacientes,
     "Passageiros": l.passageiros,
     "Acompanhantes": l.acompanhantes,
-    "Acompanhantes pendentes": l.acompanhantesPendentes,
+    "Passageiros — prioridade de passeio": l.prioridadePasseio,
+    "Passageiros — ambulância obrigatória": l.ambulancia,
+    "Passageiros — passeio ou ambulância": l.passeioOuAmbulancia,
+    "Passageiros — sem restrição": l.semRestricao,
     "Condições especiais": l.condicoes,
   }))), "Horários e unidades");
 
@@ -269,7 +303,6 @@ export function exportarApoioExcel(pacote: PacoteApoio) {
     "Saída": horarioOuNaoDefinido(r.horario_saida),
     "Retorno": horarioOuNaoDefinido(r.horario_retorno_previsto),
     "Acompanhantes": getAcompanhantes(r).length,
-    "Acompanhantes pendentes": getStatusIdentificacaoAcompanhantes(r).pendentes,
     "Passageiros": lugaresDeAgendamento(r),
     "Necessidade de veículo": RESTRICAO_VEICULO_LABEL[getRestricaoVeiculo(r)],
     "Maqueiro": temMaqueiro(r) ? "Sim" : "",
