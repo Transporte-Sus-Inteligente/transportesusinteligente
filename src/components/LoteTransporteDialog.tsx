@@ -244,9 +244,6 @@ export function LoteTransporteDialog({ pacientes, onClose, onDone }: Props) {
                 {resumoAlertas.comRestricao > 0 && (
                   <span>{resumoAlertas.comRestricao} restrição de veículo</span>
                 )}
-                {resumoAlertas.comAcompPendente > 0 && (
-                  <span>{resumoAlertas.comAcompPendente} acomp. pendente</span>
-                )}
               </div>
               <ul className="max-h-40 overflow-y-auto space-y-1 pr-1">
                 {pacientesComAlerta.map((p) => {
