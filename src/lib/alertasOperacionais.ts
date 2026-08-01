@@ -1,5 +1,4 @@
 import type { Agendamento } from "@/lib/agendamentos";
-import { getStatusIdentificacaoAcompanhantes } from "@/lib/agendamentos";
 import {
   getRestricaoVeiculo, RESTRICAO_VEICULO_LABEL,
   restricaoEhPrioridade, restricaoEhObrigatoria, prioridadeNaoAtendida,
@@ -62,10 +61,6 @@ export function temNecessidadeVeiculo(r: Agendamento): boolean {
   return getRestricaoVeiculo(r) !== "sem_restricao";
 }
 
-export function temAcompanhantePendente(r: Agendamento): boolean {
-  return getStatusIdentificacaoAcompanhantes(r).pendentes > 0;
-}
-
 /** Prioridade de carro de passeio não atendida pelo veículo escolhido/atribuído. */
 export function prioridadeNaoAtendidaNoAgendamento(
   r: Agendamento,
@@ -101,7 +96,6 @@ export type ResumoAlertasLote = {
   comCuidados: number;
   comRestricao: number;
   comPrioridadePasseio: number;
-  comAcompPendente: number;
   comAtencao: number;
   restricoesLabels: string[];
 };
@@ -109,7 +103,7 @@ export type ResumoAlertasLote = {
 export function resumirAlertasDoLote(rows: Agendamento[]): ResumoAlertasLote {
   const restr = new Set<string>();
   let comMaqueiro = 0, comComorbidade = 0, comCuidados = 0, comRestricao = 0,
-    comPrioridadePasseio = 0, comAcompPendente = 0, comAtencao = 0;
+    comPrioridadePasseio = 0, comAtencao = 0;
   for (const r of rows) {
     const alertas = obterAlertasOperacionais(r);
     if (alertas.length > 0) comAtencao++;
@@ -121,7 +115,6 @@ export function resumirAlertasDoLote(rows: Agendamento[]): ResumoAlertasLote {
       restr.add(RESTRICAO_VEICULO_LABEL[getRestricaoVeiculo(r)]);
     }
     if (temPrioridadeCarroPasseio(r)) comPrioridadePasseio++;
-    if (temAcompanhantePendente(r)) comAcompPendente++;
   }
   return {
     total: rows.length,
@@ -130,7 +123,6 @@ export function resumirAlertasDoLote(rows: Agendamento[]): ResumoAlertasLote {
     comCuidados,
     comRestricao,
     comPrioridadePasseio,
-    comAcompPendente,
     comAtencao,
     restricoesLabels: Array.from(restr),
   };
