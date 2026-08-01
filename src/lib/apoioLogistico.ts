@@ -9,11 +9,7 @@
  *  - `getRestricaoVeiculo`, `veiculoBloqueadoPorRestricao`, `isCarroPasseio`
  *  - helpers de alertas operacionais (`temMaqueiro`, `temComorbidade`, ...)
  */
-import {
-  getAcompanhantes,
-  getStatusIdentificacaoAcompanhantes,
-  type Agendamento,
-} from "@/lib/agendamentos";
+import { getAcompanhantes, type Agendamento } from "@/lib/agendamentos";
 import {
   lugaresDeAgendamento,
   getRestricaoVeiculo,
@@ -29,7 +25,6 @@ import {
   temMaqueiro,
   temComorbidade,
   temCuidadosEspeciais,
-  temAcompanhantePendente,
   getComorbidades,
   getObservacaoTransporte,
   obterAlertasOperacionais,
@@ -197,6 +192,8 @@ export type IndicadoresApoio = {
   comMaqueiro: number;
   comCuidados: number;
   comComorbidade: number;
+  /** Passageiros por categoria exclusiva de necessidade de veículo. */
+  categorias: CategoriasVeiculo;
 };
 
 export function calcularIndicadores(rows: Agendamento[]): IndicadoresApoio {
@@ -242,6 +239,7 @@ export function calcularIndicadores(rows: Agendamento[]): IndicadoresApoio {
     comMaqueiro,
     comCuidados,
     comComorbidade,
+    categorias: categoriasVeiculo(rows),
   };
 }
 
@@ -265,18 +263,106 @@ export function rotuloJanela(chave: string, modo: ModoJanela): string {
   return `${chave} – ${fmtMin(m + passo - 1)}`;
 }
 
+// ------------------------------------------------------------------
+// Categorias de necessidade de veículo — CONTAGEM POR PASSAGEIROS
+// Cada agendamento pertence a UMA única categoria (campo oficial
+// `restricao_veiculo`), portanto não há contagem duplicada.
+// ------------------------------------------------------------------
+
+export type ParCategoria = { pacientes: number; passageiros: number };
+
+export type CategoriasVeiculo = {
+  ambulancia: ParCategoria;
+  passeioOuAmbulancia: ParCategoria;
+  prioridadePasseio: ParCategoria;
+  semRestricao: ParCategoria;
+  /** Total de passageiros do conjunto (1 paciente + acompanhantes). */
+  totalPassageiros: number;
+  /** Soma das quatro categorias — deve ser igual a `totalPassageiros`. */
+  somaCategorias: number;
+  consistente: boolean;
+};
+
+const CATEGORIA_POR_RESTRICAO: Record<RestricaoVeiculo, keyof Omit<CategoriasVeiculo, "totalPassageiros" | "somaCategorias" | "consistente">> = {
+  ambulancia: "ambulancia",
+  carro_passeio_ou_ambulancia: "passeioOuAmbulancia",
+  carro_passeio: "prioridadePasseio",
+  sem_restricao: "semRestricao",
+};
+
+export function categoriasVeiculo(rows: Agendamento[]): CategoriasVeiculo {
+  const zero = (): ParCategoria => ({ pacientes: 0, passageiros: 0 });
+  const c: CategoriasVeiculo = {
+    ambulancia: zero(),
+    passeioOuAmbulancia: zero(),
+    prioridadePasseio: zero(),
+    semRestricao: zero(),
+    totalPassageiros: 0,
+    somaCategorias: 0,
+    consistente: true,
+  };
+  for (const r of rows) {
+    const pax = lugaresDeAgendamento(r);
+    c.totalPassageiros += pax;
+    const alvo = c[CATEGORIA_POR_RESTRICAO[getRestricaoVeiculo(r)]];
+    alvo.pacientes += 1;
+    alvo.passageiros += pax;
+  }
+  c.somaCategorias =
+    c.ambulancia.passageiros + c.passeioOuAmbulancia.passageiros +
+    c.prioridadePasseio.passageiros + c.semRestricao.passageiros;
+  c.consistente = c.somaCategorias === c.totalPassageiros;
+  return c;
+}
+
+/** Frases objetivas das categorias (passageiros primeiro, pacientes como apoio). */
+export function frasesCategorias(c: CategoriasVeiculo): string[] {
+  const out: string[] = [];
+  const add = (par: ParCategoria, texto: string) => {
+    if (par.passageiros > 0) out.push(`${par.passageiros} passageiros ${texto} — ${par.pacientes} paciente(s)`);
+  };
+  add(c.prioridadePasseio, "com prioridade para carro de passeio");
+  add(c.ambulancia, "com ambulância obrigatória");
+  add(c.passeioOuAmbulancia, "que aceitam carro de passeio ou ambulância");
+  add(c.semRestricao, "sem restrição específica de veículo");
+  return out;
+}
+
+/** Narrativa automática e objetiva do município (sem recomendação). */
+export function narrativaMunicipio(g: GrupoMunicipio): string {
+  const c = g.categorias;
+  const partes: string[] = [];
+  if (c.prioridadePasseio.passageiros > 0) partes.push(`${c.prioridadePasseio.passageiros} passageiros possuem prioridade para carro de passeio`);
+  if (c.ambulancia.passageiros > 0) partes.push(`${c.ambulancia.passageiros} necessitam obrigatoriamente de ambulância`);
+  if (c.passeioOuAmbulancia.passageiros > 0) partes.push(`${c.passeioOuAmbulancia.passageiros} podem utilizar carro de passeio ou ambulância`);
+  if (c.semRestricao.passageiros > 0) partes.push(`${c.semRestricao.passageiros} não possuem restrição específica de veículo`);
+
+  let texto = `${g.municipio} possui ${g.pacientes} paciente(s) agendado(s), totalizando ${g.passageiros} passageiro(s)`;
+  texto += partes.length > 0 ? `. Desses, ${partes.join(", ")}.` : ".";
+
+  const extra: string[] = [];
+  if (g.maqueiro > 0) extra.push(`${g.maqueiro} paciente(s) com necessidade de maqueiro`);
+  if (g.comorbidades > 0) extra.push(`${g.comorbidades} paciente(s) com comorbidades informadas`);
+  if (g.cuidados > 0) extra.push(`${g.cuidados} paciente(s) com cuidados especiais informados`);
+  if (extra.length > 0) texto += ` Há ainda ${extra.join(" e ")}.`;
+
+  texto += ` Situação atual: ${g.comVeiculo} com veículo definido, ${g.semVeiculo} sem veículo, ${g.comMotorista} com motorista definido e ${g.semMotorista} sem motorista.`;
+  return texto;
+}
+
 export type GrupoUnidade = {
   unidade: string;
   municipio: string;
   pacientes: Agendamento[];
   passageiros: number;
   acompanhantes: number;
-  acompanhantesPendentes: number;
   ambulancia: number;
   passeioOuAmbulancia: number;
   prioridade: number;
   maqueiro: number;
   cuidados: number;
+  comorbidades: number;
+  categorias: CategoriasVeiculo;
   horarios: string[];
 };
 
@@ -287,12 +373,13 @@ export type GrupoHorario = {
   pacientes: number;
   passageiros: number;
   acompanhantes: number;
-  acompanhantesPendentes: number;
   ambulancia: number;
   passeioOuAmbulancia: number;
   prioridade: number;
   maqueiro: number;
   cuidados: number;
+  comorbidades: number;
+  categorias: CategoriasVeiculo;
 };
 
 export type GrupoMunicipio = {
@@ -313,19 +400,22 @@ export type GrupoMunicipio = {
   prioridade: number;
   maqueiro: number;
   cuidados: number;
+  comorbidades: number;
+  categorias: CategoriasVeiculo;
 };
 
 /** Rótulos curtos das condições especiais do grupo (para a coluna "Condições"). */
 export function condicoesDoGrupo(g: {
-  ambulancia: number; passeioOuAmbulancia: number; prioridade: number;
-  maqueiro: number; cuidados: number;
+  categorias: CategoriasVeiculo; maqueiro: number; cuidados: number; comorbidades?: number;
 }): string[] {
+  const c = g.categorias;
   const out: string[] = [];
-  if (g.ambulancia > 0) out.push(`${g.ambulancia} ambulância obrigatória`);
-  if (g.passeioOuAmbulancia > 0) out.push(`${g.passeioOuAmbulancia} carro de passeio ou ambulância`);
-  if (g.prioridade > 0) out.push(`${g.prioridade} prioridade de passeio`);
-  if (g.maqueiro > 0) out.push(`${g.maqueiro} maqueiro`);
-  if (g.cuidados > 0) out.push(`${g.cuidados} cuidado especial`);
+  if (c.ambulancia.passageiros > 0) out.push(`${c.ambulancia.passageiros} passageiro(s) com ambulância obrigatória`);
+  if (c.passeioOuAmbulancia.passageiros > 0) out.push(`${c.passeioOuAmbulancia.passageiros} passageiro(s) carro de passeio ou ambulância`);
+  if (c.prioridadePasseio.passageiros > 0) out.push(`${c.prioridadePasseio.passageiros} passageiro(s) com prioridade de passeio`);
+  if (g.maqueiro > 0) out.push(`${g.maqueiro} paciente(s) com maqueiro`);
+  if (g.comorbidades && g.comorbidades > 0) out.push(`${g.comorbidades} paciente(s) com comorbidade`);
+  if (g.cuidados > 0) out.push(`${g.cuidados} paciente(s) com cuidado especial`);
   return out;
 }
 
@@ -344,8 +434,6 @@ export function agruparHierarquia(rows: Agendamento[], modo: ModoJanela): GrupoM
   const contarPrio = (l: Agendamento[]) => l.filter((r) => restricaoEhPrioridade(getRestricaoVeiculo(r))).length;
   const somaPax = (l: Agendamento[]) => l.reduce((s, r) => s + lugaresDeAgendamento(r), 0);
   const somaAcomp = (l: Agendamento[]) => l.reduce((s, r) => s + getAcompanhantes(r).length, 0);
-  const somaAcompPend = (l: Agendamento[]) =>
-    l.reduce((s, r) => s + getStatusIdentificacaoAcompanhantes(r).pendentes, 0);
 
   const saida: GrupoMunicipio[] = [];
   for (const [municipio, lista] of porMunicipio) {
@@ -376,12 +464,13 @@ export function agruparHierarquia(rows: Agendamento[], modo: ModoJanela): GrupoM
               (a.nome_paciente ?? "").localeCompare(b.nome_paciente ?? "", "pt-BR")),
             passageiros: somaPax(pacientes),
             acompanhantes: somaAcomp(pacientes),
-            acompanhantesPendentes: somaAcompPend(pacientes),
             ambulancia: contarAmb(pacientes),
             passeioOuAmbulancia: contarPassAmb(pacientes),
             prioridade: contarPrio(pacientes),
             maqueiro: pacientes.filter(temMaqueiro).length,
             cuidados: pacientes.filter(temCuidadosEspeciais).length,
+            comorbidades: pacientes.filter(temComorbidade).length,
+            categorias: categoriasVeiculo(pacientes),
             horarios: Array.from(new Set(pacientes.map((r) => hhmm(r.horario_procedimento) || "—"))).sort(),
           }));
         return {
@@ -391,12 +480,13 @@ export function agruparHierarquia(rows: Agendamento[], modo: ModoJanela): GrupoM
           pacientes: itens.length,
           passageiros: somaPax(itens),
           acompanhantes: somaAcomp(itens),
-          acompanhantesPendentes: somaAcompPend(itens),
           ambulancia: contarAmb(itens),
           passeioOuAmbulancia: contarPassAmb(itens),
           prioridade: contarPrio(itens),
           maqueiro: itens.filter(temMaqueiro).length,
           cuidados: itens.filter(temCuidadosEspeciais).length,
+          comorbidades: itens.filter(temComorbidade).length,
+          categorias: categoriasVeiculo(itens),
         };
       });
 
@@ -420,6 +510,8 @@ export function agruparHierarquia(rows: Agendamento[], modo: ModoJanela): GrupoM
       prioridade: contarPrio(lista),
       maqueiro: lista.filter(temMaqueiro).length,
       cuidados: lista.filter(temCuidadosEspeciais).length,
+      comorbidades: lista.filter(temComorbidade).length,
+      categorias: categoriasVeiculo(lista),
     });
   }
 
@@ -524,7 +616,6 @@ export type SituacaoLogistica = {
   comEmbarque: number;
   semEmbarque: number;
   transporteIncompativel: number;
-  acompanhantePendente: number;
   prioridadeNaoAtendida: number;
 };
 
@@ -534,7 +625,7 @@ export function calcularSituacaoLogistica(rows: Agendamento[], veiculos: Veiculo
     comVeiculo: 0, semVeiculo: 0, comMotorista: 0, semMotorista: 0,
     comSaida: 0, semSaida: 0, comRetorno: 0, semRetorno: 0,
     comEmbarque: 0, semEmbarque: 0,
-    transporteIncompativel: 0, acompanhantePendente: 0, prioridadeNaoAtendida: 0,
+    transporteIncompativel: 0, prioridadeNaoAtendida: 0,
   };
   for (const r of rows) {
     if (r.veiculo_id || r.veiculo_placa) s.comVeiculo++; else s.semVeiculo++;
@@ -542,7 +633,6 @@ export function calcularSituacaoLogistica(rows: Agendamento[], veiculos: Veiculo
     if (hhmm(r.horario_saida)) s.comSaida++; else s.semSaida++;
     if (hhmm(r.horario_retorno_previsto)) s.comRetorno++; else s.semRetorno++;
     if ((r.local_saida ?? "").trim()) s.comEmbarque++; else s.semEmbarque++;
-    if (temAcompanhantePendente(r)) s.acompanhantePendente++;
     const rest = getRestricaoVeiculo(r);
     const v = r.veiculo_id ? porId.get(r.veiculo_id) : undefined;
     if (v && veiculoBloqueadoPorRestricao(v.tipo, rest)) s.transporteIncompativel++;
