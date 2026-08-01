@@ -70,7 +70,7 @@ function situacaoLinhas(s: SituacaoLogistica): string[][] {
     ["Com local de embarque", String(s.comEmbarque)],
     ["Sem local de embarque", String(s.semEmbarque)],
     ["Com transporte incompatível", String(s.transporteIncompativel)],
-    ["Com acompanhante pendente", String(s.acompanhantePendente)],
+    
   ];
 }
 

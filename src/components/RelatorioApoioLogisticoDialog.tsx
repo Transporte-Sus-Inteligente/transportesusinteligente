@@ -504,7 +504,7 @@ export function RelatorioApoioLogisticoDialog({ dataInicial, selecionados = [], 
                 ["Com local de embarque", situacao.comEmbarque],
                 ["Sem local de embarque", situacao.semEmbarque],
                 ["Com transporte incompatível", situacao.transporteIncompativel],
-                ["Com acompanhante pendente", situacao.acompanhantePendente],
+                
               ] as [string, number][]).map(([label, valor]) => (
                 <div key={label} className="rounded-lg border bg-card p-2">
                   <div className="text-lg font-bold leading-none">{valor}</div>

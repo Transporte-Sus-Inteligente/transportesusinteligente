@@ -580,8 +580,6 @@ export function listarPendencias(rows: Agendamento[], veiculos: Veiculo[]): Pend
 
   push("Atenção", "Sem horário de saída definido", s.semSaida, "Horário de saída não registrado.");
   push("Atenção", "Sem horário de retorno definido", s.semRetorno, "Horário de retorno não registrado.");
-  push("Atenção", "Acompanhante pendente de identificação", s.acompanhantePendente,
-    "Confirmar identificação antes do embarque.");
   push("Atenção", "Cuidados especiais a revisar", rows.filter(temCuidadosEspeciais).length,
     "Revisar as observações de transporte registradas.");
   push("Atenção", "Prioridade de carro de passeio não atendida", s.prioridadeNaoAtendida,
