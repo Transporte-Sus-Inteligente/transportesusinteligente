@@ -11,7 +11,6 @@ export type AlertaOperacional =
   | "cuidados_especiais"
   | "restricao_veiculo"
   | "prioridade_carro_passeio"
-  | "acompanhante_pendente"
   | "transporte_incompativel"
   | "prioridade_nao_atendida";
 
@@ -21,10 +20,10 @@ export const ALERTA_LABEL: Record<AlertaOperacional, string> = {
   cuidados_especiais: "Cuidado especial",
   restricao_veiculo: "Restrição de veículo",
   prioridade_carro_passeio: "Prioridade: carro de passeio",
-  acompanhante_pendente: "Acompanhante pendente",
   transporte_incompativel: "Transporte incompatível",
   prioridade_nao_atendida: "Prioridade não atendida",
 };
+
 
 export function temMaqueiro(r: Agendamento): boolean {
   return !!(r as { necessita_maqueiro?: boolean }).necessita_maqueiro;
