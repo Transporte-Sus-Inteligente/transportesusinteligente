@@ -75,6 +75,11 @@ export function prioridadeNaoAtendidaNoAgendamento(
   return prioridadeNaoAtendida(tipoVeiculo, getRestricaoVeiculo(r));
 }
 
+/**
+ * Alertas que exigem atenção operacional.
+ * Observação: acompanhante pendente NÃO é alerta/pendência — a identificação
+ * dos acompanhantes é feita após a viagem e não deve bloquear a agenda.
+ */
 export function obterAlertasOperacionais(r: Agendamento): AlertaOperacional[] {
   const alertas: AlertaOperacional[] = [];
   if (temMaqueiro(r)) alertas.push("maqueiro");
@@ -82,9 +87,9 @@ export function obterAlertasOperacionais(r: Agendamento): AlertaOperacional[] {
   if (temCuidadosEspeciais(r)) alertas.push("cuidados_especiais");
   if (temRestricaoVeiculo(r)) alertas.push("restricao_veiculo");
   if (temPrioridadeCarroPasseio(r)) alertas.push("prioridade_carro_passeio");
-  if (temAcompanhantePendente(r)) alertas.push("acompanhante_pendente");
   return alertas;
 }
+
 
 export function temAtencaoOperacional(r: Agendamento): boolean {
   return obterAlertasOperacionais(r).length > 0;
