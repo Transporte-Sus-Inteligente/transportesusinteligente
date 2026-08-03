@@ -22,6 +22,16 @@ import {
   type Pendencia,
   type SituacaoLogistica,
 } from "./apoioLogistico";
+import {
+  LEGENDA_LINHAS,
+  AVISO_BLOCO_COMPARTILHADO,
+  obterEstiloLinhaOperacional,
+  obterBlocoDoAgendamento,
+  obterTurnoLogistico,
+  obterGrupoAtencao,
+  GRUPO_ATENCAO_LABEL,
+  type BlocoLogisticoAgrupado,
+} from "./blocosLogisticos";
 
 export type PacoteApoio = {
   dataISO: string;
@@ -30,12 +40,71 @@ export type PacoteApoio = {
   rows: Agendamento[];
   indicadores: IndicadoresApoio;
   grupos: GrupoMunicipio[];
+  blocos: BlocoLogisticoAgrupado[];
   necessidades: LinhaNecessidadeVeiculo[];
   situacao: SituacaoLogistica;
   atencoes: LinhaAtencao[];
   pendencias: Pendencia[];
   incluirPacientes?: boolean;
 };
+
+/** Legenda visual — sempre com símbolo e texto, nunca somente cor. */
+function legendaLinhas(): string[][] {
+  return LEGENDA_LINHAS.map((l) => [l.simbolo, l.rotulo]);
+}
+
+/** Resumo por bloco e turno. */
+function linhasBlocoTurno(blocos: BlocoLogisticoAgrupado[]) {
+  const out: {
+    bloco: string; turno: string; municipio: string;
+    pacientes: number; acompanhantes: number; passageiros: number;
+    primeiro: string; ultimo: string;
+  }[] = [];
+  for (const b of blocos) {
+    for (const t of b.turnos) {
+      for (const m of t.municipios) {
+        out.push({
+          bloco: b.bloco.nome,
+          turno: t.turno.nome,
+          municipio: m.municipio,
+          pacientes: m.pacientes,
+          acompanhantes: m.acompanhantes,
+          passageiros: m.passageiros,
+          primeiro: t.primeiroHorario,
+          ultimo: t.ultimoHorario,
+        });
+      }
+    }
+  }
+  return out;
+}
+
+/** Pacientes achatados com bloco, turno e condição visual. */
+function linhasPacientesBloco(blocos: BlocoLogisticoAgrupado[]) {
+  const out: (string | number)[][] = [];
+  for (const b of blocos) {
+    for (const t of b.turnos) {
+      for (const g of t.gruposCondicao) {
+        for (const r of g.pacientes) {
+          const e = obterEstiloLinhaOperacional(r);
+          out.push([
+            b.bloco.nome, t.turno.nome, `${e.simbolo} ${e.rotulo}`, g.rotulo,
+            r.nome_paciente, r.municipio_destino, r.unidade_destino,
+            hhmm(r.horario_procedimento) || "Não definido",
+            getAcompanhantes(r).length, lugaresDeAgendamento(r),
+            RESTRICAO_VEICULO_LABEL[getRestricaoVeiculo(r)],
+            temMaqueiro(r) ? "Sim" : "",
+            temComorbidade(r) ? "Sim" : "",
+            temCuidadosEspeciais(r) ? "Sim" : "",
+            [r.veiculo, r.veiculo_placa].filter(Boolean).join(" · ") || "Não definido",
+            r.motorista_nome ?? "Não definido",
+          ]);
+        }
+      }
+    }
+  }
+  return out;
+}
 
 function resumoIndicadores(i: IndicadoresApoio): string[][] {
   return [
