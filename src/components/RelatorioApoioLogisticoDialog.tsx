@@ -1,10 +1,10 @@
 import { Fragment, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  X, FileDown, Download, Printer, Truck, Users, MapPin, Clock, ChevronDown, ChevronRight,
+  X, FileDown, Download, Printer, Truck, Users, MapPin, Clock, ChevronDown, ChevronRight, Layers,
 } from "lucide-react";
 import { listarAgendamentos, getAcompanhantes } from "@/lib/agendamentos";
-import { listarVeiculos, getRestricaoVeiculo, RESTRICAO_VEICULO_LABEL, lugaresDeAgendamento } from "@/lib/veiculos";
+import { listarVeiculos, getRestricaoVeiculo, RESTRICAO_VEICULO_LABEL, lugaresDeAgendamento, type RestricaoVeiculo } from "@/lib/veiculos";
 import {
   aplicarFiltrosApoio, agruparHierarquia, calcularIndicadores, calcularSituacaoLogistica,
   resumirNecessidadesVeiculo, listarAtencoes, listarPendencias, condicoesDoGrupo,
@@ -12,8 +12,14 @@ import {
   hhmm, horarioOuNaoDefinido, FILTROS_APOIO_PADRAO,
   type FiltrosApoio, type ModoJanela, type Severidade,
 } from "@/lib/apoioLogistico";
+import {
+  agruparPorBlocoETurno, aplicarFiltrosBloco, blocosDisponiveis, municipiosDoBloco,
+  obterEstiloLinhaOperacional, LEGENDA_LINHAS, AVISO_BLOCO_COMPARTILHADO, TURNOS,
+  FILTROS_BLOCO_PADRAO, type FiltrosBloco, type GrupoAtencao, type TurnoId,
+} from "@/lib/blocosLogisticos";
 import { exportarApoioExcel, exportarApoioPDF } from "@/lib/apoioLogisticoExport";
 import { AlertasBadges } from "@/components/AlertasBadges";
+
 
 type Props = {
   dataInicial?: string;
