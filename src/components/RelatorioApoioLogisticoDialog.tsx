@@ -1,10 +1,10 @@
 import { Fragment, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  X, FileDown, Download, Printer, Truck, Users, MapPin, Clock, ChevronDown, ChevronRight,
+  X, FileDown, Download, Printer, Truck, Users, MapPin, Clock, ChevronDown, ChevronRight, Layers,
 } from "lucide-react";
 import { listarAgendamentos, getAcompanhantes } from "@/lib/agendamentos";
-import { listarVeiculos, getRestricaoVeiculo, RESTRICAO_VEICULO_LABEL, lugaresDeAgendamento } from "@/lib/veiculos";
+import { listarVeiculos, getRestricaoVeiculo, RESTRICAO_VEICULO_LABEL, lugaresDeAgendamento, type RestricaoVeiculo } from "@/lib/veiculos";
 import {
   aplicarFiltrosApoio, agruparHierarquia, calcularIndicadores, calcularSituacaoLogistica,
   resumirNecessidadesVeiculo, listarAtencoes, listarPendencias, condicoesDoGrupo,
@@ -12,8 +12,14 @@ import {
   hhmm, horarioOuNaoDefinido, FILTROS_APOIO_PADRAO,
   type FiltrosApoio, type ModoJanela, type Severidade,
 } from "@/lib/apoioLogistico";
+import {
+  agruparPorBlocoETurno, aplicarFiltrosBloco, blocosDisponiveis, municipiosDoBloco,
+  obterEstiloLinhaOperacional, LEGENDA_LINHAS, AVISO_BLOCO_COMPARTILHADO, TURNOS,
+  FILTROS_BLOCO_PADRAO, type FiltrosBloco, type GrupoAtencao, type TurnoId,
+} from "@/lib/blocosLogisticos";
 import { exportarApoioExcel, exportarApoioPDF } from "@/lib/apoioLogisticoExport";
 import { AlertasBadges } from "@/components/AlertasBadges";
+
 
 type Props = {
   dataInicial?: string;
@@ -43,9 +49,12 @@ export function RelatorioApoioLogisticoDialog({ dataInicial, selecionados = [], 
   const [escopo, setEscopo] = useState<"todos" | "selecionados">(temSelecao ? "selecionados" : "todos");
   const [modo, setModo] = useState<ModoJanela>("exato");
   const [f, setF] = useState<FiltrosApoio>({ ...FILTROS_APOIO_PADRAO, data: dataInicial ?? "" });
+  const [fb, setFb] = useState<FiltrosBloco>({ ...FILTROS_BLOCO_PADRAO });
   const [expandidos, setExpandidos] = useState<Set<string>>(new Set());
   const [atencaoAberta, setAtencaoAberta] = useState<Set<string>>(new Set());
+  const [pacienteAberto, setPacienteAberto] = useState<Set<string>>(new Set());
   const [incluirPacientes, setIncluirPacientes] = useState(true);
+
 
   const toggle = (setter: typeof setExpandidos) => (k: string) =>
     setter((p) => {
@@ -55,6 +64,8 @@ export function RelatorioApoioLogisticoDialog({ dataInicial, selecionados = [], 
     });
   const toggleBloco = toggle(setExpandidos);
   const toggleAtencao = toggle(setAtencaoAberta);
+  const togglePaciente = toggle(setPacienteAberto);
+
 
   const base = useMemo(() => {
     const ativos = todos.filter((r) => r.status !== "Cancelado");
@@ -65,21 +76,35 @@ export function RelatorioApoioLogisticoDialog({ dataInicial, selecionados = [], 
     return ativos;
   }, [todos, escopo, selecionados, temSelecao]);
 
-  const rows = useMemo(() => aplicarFiltrosApoio(base, f), [base, f]);
+  const rows = useMemo(
+    () => aplicarFiltrosBloco(aplicarFiltrosApoio(base, f), fb),
+    [base, f, fb],
+  );
 
   const indicadores = useMemo(() => calcularIndicadores(rows), [rows]);
   const grupos = useMemo(() => agruparHierarquia(rows, modo), [rows, modo]);
+  const blocos = useMemo(() => agruparPorBlocoETurno(rows), [rows]);
   const necessidades = useMemo(() => resumirNecessidadesVeiculo(rows), [rows]);
   const veiculosPorId = useMemo(() => new Map(veiculos.map((v) => [v.id, v])), [veiculos]);
   const atencoes = useMemo(() => listarAtencoes(rows, veiculosPorId), [rows, veiculosPorId]);
   const situacao = useMemo(() => calcularSituacaoLogistica(rows, veiculos), [rows, veiculos]);
   const pendencias = useMemo(() => listarPendencias(rows, veiculos), [rows, veiculos]);
 
-  const municipiosDisp = useMemo(
-    () => Array.from(new Set(base.map((r) => r.municipio_destino).filter(Boolean))).sort(), [base]);
+  const blocosDisp = useMemo(() => blocosDisponiveis(base), [base]);
+
+  /** Ao selecionar um bloco, o filtro de município mostra somente os daquele bloco. */
+  const municipiosDisp = useMemo(() => {
+    if (fb.bloco) return municipiosDoBloco(base, fb.bloco);
+    return Array.from(new Set(base.map((r) => r.municipio_destino).filter(Boolean))).sort();
+  }, [base, fb.bloco]);
 
   const filtrosResumo = useMemo(() => {
     const p: string[] = [];
+    if (fb.bloco) p.push(`Bloco: ${blocosDisp.find((b) => b.id === fb.bloco)?.nome ?? fb.bloco}`);
+    if (fb.turno) p.push(`Turno: ${TURNOS.find((t) => t.id === fb.turno)?.nome ?? fb.turno}`);
+    if (fb.atencao) p.push(fb.atencao === "atencao" ? "Somente atenção especial" : "Somente sem atenção especial");
+    if (fb.condicaoVeiculo) p.push(`Critério de veículo: ${RESTRICAO_VEICULO_LABEL[fb.condicaoVeiculo]}`);
+    if (fb.comorbidade) p.push(`Comorbidade/cuidado: ${fb.comorbidade}`);
     if (f.municipio) p.push(`Município: ${f.municipio}`);
     if (f.unidade) p.push(`Unidade: ${f.unidade}`);
     if (f.paciente) p.push(`Paciente: ${f.paciente}`);
@@ -96,7 +121,7 @@ export function RelatorioApoioLogisticoDialog({ dataInicial, selecionados = [], 
     if (f.passageiros) p.push(`Passageiros: ${f.passageiros}`);
     p.push(`Visualização de horário: ${modo === "exato" ? "horário exato" : `janela de ${modo} min`}`);
     return p.join(" · ");
-  }, [f, modo]);
+  }, [f, fb, modo, blocosDisp]);
 
   const escopoLabel = escopo === "selecionados"
     ? `Somente selecionados (${selecionados.length})`
@@ -107,10 +132,11 @@ export function RelatorioApoioLogisticoDialog({ dataInicial, selecionados = [], 
       dataISO: f.data,
       escopo: escopoLabel,
       filtrosResumo,
-      rows, indicadores, grupos, necessidades, situacao, atencoes, pendencias,
+      rows, indicadores, grupos, blocos, necessidades, situacao, atencoes, pendencias,
       incluirPacientes,
     };
   }
+
 
   const set = <K extends keyof FiltrosApoio>(k: K, v: FiltrosApoio[K]) => setF((p) => ({ ...p, [k]: v }));
 
@@ -249,8 +275,48 @@ export function RelatorioApoioLogisticoDialog({ dataInicial, selecionados = [], 
                 <option value="2">2 passageiros</option>
                 <option value="3+">3 ou mais</option>
               </select>
+              <select value={fb.bloco} onChange={(e) => { const v = e.target.value; setFb((p) => ({ ...p, bloco: v })); set("municipio", ""); }} className={inputCls}>
+                <option value="">Todos os blocos logísticos</option>
+                {blocosDisp.map((b) => <option key={b.id} value={b.id}>{b.nome}</option>)}
+              </select>
+              <select value={fb.turno} onChange={(e) => setFb((p) => ({ ...p, turno: e.target.value as "" | TurnoId }))} className={inputCls}>
+                <option value="">Todos os turnos</option>
+                {TURNOS.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+              </select>
+              <select value={fb.atencao} onChange={(e) => setFb((p) => ({ ...p, atencao: e.target.value as "" | GrupoAtencao }))} className={inputCls}>
+                <option value="">Atenção especial: todos</option>
+                <option value="atencao">Somente com atenção especial</option>
+                <option value="sem_atencao">Somente sem atenção especial</option>
+              </select>
+              <select value={fb.condicaoVeiculo} onChange={(e) => setFb((p) => ({ ...p, condicaoVeiculo: e.target.value as "" | RestricaoVeiculo }))} className={inputCls}>
+                <option value="">Critério de veículo: todos</option>
+                {(["ambulancia", "carro_passeio_ou_ambulancia", "carro_passeio", "sem_restricao"] as RestricaoVeiculo[]).map((r) => (
+                  <option key={r} value={r}>{RESTRICAO_VEICULO_LABEL[r]}</option>
+                ))}
+              </select>
+              <select value={fb.comorbidade} onChange={(e) => setFb((p) => ({ ...p, comorbidade: e.target.value as FiltrosBloco["comorbidade"] }))} className={inputCls}>
+                <option value="">Comorbidade/cuidado: todos</option>
+                <option value="sim">Com comorbidade ou cuidado</option>
+                <option value="nao">Sem comorbidade ou cuidado</option>
+              </select>
             </div>
           </div>
+
+          {/* Legenda visual */}
+          <section className="space-y-1">
+            <h3 className="text-sm font-bold">Legenda visual</h3>
+            <div className="flex flex-wrap gap-2 text-[11px]">
+              {LEGENDA_LINHAS.map((l) => (
+                <span key={l.condicao} className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 ${l.classe}`}>
+                  <strong className="font-mono">{l.simbolo}</strong> {l.rotulo}
+                </span>
+              ))}
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              A leitura nunca depende só da cor: cada linha traz símbolo, borda lateral, badges e texto.
+            </p>
+          </section>
+
 
           {/* 1. Resumo geral da data */}
           <section className="space-y-2">
@@ -293,9 +359,179 @@ export function RelatorioApoioLogisticoDialog({ dataInicial, selecionados = [], 
             )}
           </section>
 
-          {/* 2. Demanda por município */}
+          {/* 2. Blocos logísticos → turnos → condição especial → município */}
+          <section className="space-y-3">
+            <h3 className="text-sm font-bold flex items-center gap-2">
+              <Layers className="h-4 w-4 text-primary" /> 2. Blocos logísticos, turnos e condições especiais
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              Agrupamento apenas para análise conjunta pela Logística. Nenhuma viagem é criada, nenhum veículo
+              ou motorista é atribuído e não se afirma que os pacientes viajarão juntos.
+            </p>
+            {blocos.length === 0 && (
+              <p className="text-xs text-muted-foreground">Nenhum agendamento no conjunto filtrado.</p>
+            )}
+            {blocos.map((b) => (
+              <div key={b.bloco.id} className="rounded-lg border overflow-hidden">
+                <div className="bg-muted/50 p-3">
+                  <div className="font-bold text-sm uppercase flex flex-wrap items-center gap-2">
+                    <MapPin className="h-4 w-4 text-primary" /> {b.bloco.nome}
+                    <span className={chip}>
+                      {b.bloco.tipo === "compartilhado" ? "Bloco compartilhado" : b.bloco.tipo === "individual" ? "Bloco individual" : "Sem classificação"}
+                    </span>
+                  </div>
+                  <div className="text-xs font-semibold">
+                    {b.pacientes} paciente(s) · {b.acompanhantes} acompanhante(s) · {b.passageiros} passageiro(s) · {b.totalMunicipios} município(s)
+                  </div>
+                  {b.bloco.tipo === "compartilhado" && (
+                    <p className="mt-1 text-[11px] text-muted-foreground">{AVISO_BLOCO_COMPARTILHADO}</p>
+                  )}
+                  {b.bloco.tipo === "nao_definido" && (
+                    <p className="mt-1 text-[11px] text-warning font-semibold">
+                      Município de destino não classificado — não foi incluído automaticamente em nenhum bloco.
+                    </p>
+                  )}
+                </div>
+
+                <div className="divide-y">
+                  {b.turnos.map((t) => (
+                    <div key={t.id} className="p-3 space-y-3">
+                      <div>
+                        <div className="text-xs font-bold flex flex-wrap items-center gap-2">
+                          <Clock className="h-3.5 w-3.5 text-primary" /> {t.turno.nome}
+                          <span className="font-normal text-muted-foreground">
+                            {t.pacientes} paciente(s) · {t.acompanhantes} acompanhante(s) · {t.passageiros} passageiro(s)
+                            {" · "}{t.totalMunicipios} município(s) · {t.totalUnidades} unidade(s)
+                            {" · "}atendimentos entre {t.primeiroHorario} e {t.ultimoHorario}
+                          </span>
+                        </div>
+                        {t.turno.id === "nao_definido" && (
+                          <p className="text-[11px] text-warning font-semibold">
+                            Pendência informativa: horário do atendimento ausente ou inválido.
+                          </p>
+                        )}
+                        <p className="mt-1 text-xs">{t.narrativa}</p>
+                      </div>
+
+                      <div className="grid gap-3 lg:grid-cols-2">
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-xs border rounded-md overflow-hidden">
+                            <thead className="bg-muted/40">
+                              <tr>
+                                <th className="text-left p-1.5">Município</th>
+                                <th className="text-right p-1.5">Pacientes</th>
+                                <th className="text-right p-1.5">Acompanhantes</th>
+                                <th className="text-right p-1.5">Passageiros</th>
+                                <th className="text-right p-1.5">Unidades</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y">
+                              {t.municipios.map((m) => (
+                                <tr key={m.municipio}>
+                                  <td className="p-1.5 font-medium">{m.municipio}</td>
+                                  <td className="p-1.5 text-right">{m.pacientes}</td>
+                                  <td className="p-1.5 text-right">{m.acompanhantes}</td>
+                                  <td className="p-1.5 text-right font-semibold">{m.passageiros}</td>
+                                  <td className="p-1.5 text-right">{m.unidades}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-xs border rounded-md overflow-hidden">
+                            <thead className="bg-muted/40">
+                              <tr>
+                                <th className="text-left p-1.5">Condição</th>
+                                <th className="text-right p-1.5">Pacientes</th>
+                                <th className="text-right p-1.5">Passageiros</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y">
+                              {t.resumoCondicoes.map((l) => (
+                                <tr key={l.condicao}>
+                                  <td className="p-1.5">{l.condicao}</td>
+                                  <td className="p-1.5 text-right font-semibold">{l.pacientes}</td>
+                                  <td className="p-1.5 text-right">{l.passageiros === null ? "—" : l.passageiros}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                          <p className="mt-1 text-[11px] text-muted-foreground">
+                            Necessidades de veículo são exclusivas entre si. Maqueiro e comorbidade são indicadores
+                            paralelos, contados por paciente.
+                          </p>
+                        </div>
+                      </div>
+
+                      {t.gruposCondicao.map((g) => (
+                        <div key={g.grupo} className="space-y-1">
+                          <div className="text-xs font-semibold">
+                            {g.rotulo}
+                            <span className="font-normal text-muted-foreground">
+                              {" · "}{g.totalPacientes} paciente(s) · {g.passageiros} passageiro(s)
+                            </span>
+                          </div>
+                          <ul className="space-y-1">
+                            {g.pacientes.map((r) => {
+                              const e = obterEstiloLinhaOperacional(r);
+                              const aberto = pacienteAberto.has(`${t.id}|${r.id}`);
+                              const acomp = getAcompanhantes(r).length;
+                              return (
+                                <li key={r.id} className={`rounded-md border pl-2 pr-2 py-1.5 ${e.classe}`}>
+                                  <button
+                                    onClick={() => togglePaciente(`${t.id}|${r.id}`)}
+                                    className="w-full text-left text-xs flex flex-wrap items-center gap-2"
+                                  >
+                                    {aberto ? <ChevronDown className="h-3 w-3 shrink-0" /> : <ChevronRight className="h-3 w-3 shrink-0" />}
+                                    <span className="font-mono font-bold">{e.simbolo}</span>
+                                    <span className="font-semibold">{r.nome_paciente}</span>
+                                    <span className="text-muted-foreground">
+                                      {r.municipio_destino} · {r.unidade_destino} ·{" "}
+                                      {hhmm(r.horario_procedimento) || "Horário não definido"} ·{" "}
+                                      {lugaresDeAgendamento(r)} passageiro(s)
+                                    </span>
+                                    <span className="flex flex-wrap gap-1">
+                                      {e.badges.map((x) => <span key={x} className={chip}>{x}</span>)}
+                                      <span className={chip}>{e.rotulo}</span>
+                                    </span>
+                                  </button>
+                                  {aberto && (
+                                    <div className="mt-1 border-t pt-1 text-[11px] space-y-0.5">
+                                      <div>Município: {r.municipio_destino} · Unidade: {r.unidade_destino}</div>
+                                      <div>
+                                        Atendimento: {hhmm(r.horario_procedimento) || "Não definido"} · Saída:{" "}
+                                        {horarioOuNaoDefinido(r.horario_saida)} · Retorno:{" "}
+                                        {horarioOuNaoDefinido(r.horario_retorno_previsto)}
+                                      </div>
+                                      <div>Quantidade de acompanhantes: {acomp} · Passageiros: {lugaresDeAgendamento(r)}</div>
+                                      <div>Critério de veículo: {RESTRICAO_VEICULO_LABEL[getRestricaoVeiculo(r)]}</div>
+                                      <div>Local de embarque: {r.local_saida || "Não informado"}</div>
+                                      <div>
+                                        Veículo atual: {[r.veiculo, r.veiculo_placa].filter(Boolean).join(" · ") || "Não definido"}
+                                        {" · "}Motorista atual: {r.motorista_nome || "Não definido"}
+                                      </div>
+                                      <div className="flex flex-wrap items-center gap-1"><AlertasBadges row={r} /></div>
+                                    </div>
+                                  )}
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </section>
+
+          {/* 3. Demanda por município */}
+
           <section className="space-y-2">
-            <h3 className="text-sm font-bold">2. Demanda por município</h3>
+            <h3 className="text-sm font-bold">3. Demanda por município</h3>
             <div className="overflow-x-auto">
               <table className="w-full text-xs border rounded-lg overflow-hidden">
                 <thead className="bg-muted/50">
@@ -352,7 +588,7 @@ export function RelatorioApoioLogisticoDialog({ dataInicial, selecionados = [], 
 
           {/* 3. Demanda por horário e unidade */}
           <section className="space-y-3">
-            <h3 className="text-sm font-bold">3. Demanda por horário e unidade</h3>
+            <h3 className="text-sm font-bold">4. Demanda por horário e unidade</h3>
             <p className="text-xs text-muted-foreground">
               Blocos apenas para visualização da demanda. Não representam viagens.
             </p>
@@ -492,7 +728,7 @@ export function RelatorioApoioLogisticoDialog({ dataInicial, selecionados = [], 
 
           {/* 4. Condições especiais */}
           <section className="space-y-2">
-            <h3 className="text-sm font-bold">4. Pacientes com atenção operacional</h3>
+            <h3 className="text-sm font-bold">5. Pacientes com atenção operacional</h3>
             {atencoes.length === 0 && <p className="text-xs text-muted-foreground">Nenhuma condição especial registrada.</p>}
             {atencoes.length > 0 && (
               <div className="overflow-x-auto">
@@ -555,7 +791,7 @@ export function RelatorioApoioLogisticoDialog({ dataInicial, selecionados = [], 
 
           {/* 5. Situação atual da organização logística */}
           <section className="space-y-2">
-            <h3 className="text-sm font-bold">5. Situação atual da organização logística</h3>
+            <h3 className="text-sm font-bold">6. Situação atual da organização logística</h3>
             <div className="grid gap-2 md:grid-cols-3 lg:grid-cols-4 text-xs">
               {([
                 ["Com veículo definido", situacao.comVeiculo],

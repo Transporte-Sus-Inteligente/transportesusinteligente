@@ -22,6 +22,13 @@ import {
   type Pendencia,
   type SituacaoLogistica,
 } from "./apoioLogistico";
+import {
+  LEGENDA_LINHAS,
+  AVISO_BLOCO_COMPARTILHADO,
+  obterEstiloLinhaOperacional,
+  type BlocoLogisticoAgrupado,
+} from "./blocosLogisticos";
+
 
 export type PacoteApoio = {
   dataISO: string;
@@ -30,12 +37,71 @@ export type PacoteApoio = {
   rows: Agendamento[];
   indicadores: IndicadoresApoio;
   grupos: GrupoMunicipio[];
+  blocos: BlocoLogisticoAgrupado[];
   necessidades: LinhaNecessidadeVeiculo[];
   situacao: SituacaoLogistica;
   atencoes: LinhaAtencao[];
   pendencias: Pendencia[];
   incluirPacientes?: boolean;
 };
+
+/** Legenda visual — sempre com símbolo e texto, nunca somente cor. */
+function legendaLinhas(): string[][] {
+  return LEGENDA_LINHAS.map((l) => [l.simbolo, l.rotulo]);
+}
+
+/** Resumo por bloco e turno. */
+function linhasBlocoTurno(blocos: BlocoLogisticoAgrupado[]) {
+  const out: {
+    bloco: string; turno: string; municipio: string;
+    pacientes: number; acompanhantes: number; passageiros: number;
+    primeiro: string; ultimo: string;
+  }[] = [];
+  for (const b of blocos) {
+    for (const t of b.turnos) {
+      for (const m of t.municipios) {
+        out.push({
+          bloco: b.bloco.nome,
+          turno: t.turno.nome,
+          municipio: m.municipio,
+          pacientes: m.pacientes,
+          acompanhantes: m.acompanhantes,
+          passageiros: m.passageiros,
+          primeiro: t.primeiroHorario,
+          ultimo: t.ultimoHorario,
+        });
+      }
+    }
+  }
+  return out;
+}
+
+/** Pacientes achatados com bloco, turno e condição visual. */
+function linhasPacientesBloco(blocos: BlocoLogisticoAgrupado[]) {
+  const out: (string | number)[][] = [];
+  for (const b of blocos) {
+    for (const t of b.turnos) {
+      for (const g of t.gruposCondicao) {
+        for (const r of g.pacientes) {
+          const e = obterEstiloLinhaOperacional(r);
+          out.push([
+            b.bloco.nome, t.turno.nome, `${e.simbolo} ${e.rotulo}`, g.rotulo,
+            r.nome_paciente, r.municipio_destino, r.unidade_destino,
+            hhmm(r.horario_procedimento) || "Não definido",
+            getAcompanhantes(r).length, lugaresDeAgendamento(r),
+            RESTRICAO_VEICULO_LABEL[getRestricaoVeiculo(r)],
+            temMaqueiro(r) ? "Sim" : "",
+            temComorbidade(r) ? "Sim" : "",
+            temCuidadosEspeciais(r) ? "Sim" : "",
+            [r.veiculo, r.veiculo_placa].filter(Boolean).join(" · ") || "Não definido",
+            r.motorista_nome ?? "Não definido",
+          ]);
+        }
+      }
+    }
+  }
+  return out;
+}
 
 function resumoIndicadores(i: IndicadoresApoio): string[][] {
   return [
@@ -141,7 +207,71 @@ export function exportarApoioPDF(pacote: PacoteApoio) {
     columnStyles: { 0: { cellWidth: 110 } },
   });
 
-  // 3. Tabela consolidada por município (necessidades em PASSAGEIROS)
+  // 2. Legenda visual (símbolo + texto, funciona em preto e branco)
+  autoTable(doc, {
+    head: [["Símbolo", "Legenda visual das condições especiais"]],
+    body: legendaLinhas(),
+    styles: { fontSize: 8 },
+    headStyles: { fillColor: [71, 85, 105] },
+    columnStyles: { 0: { cellWidth: 50, halign: "center" } },
+  });
+
+  // 3. Blocos logísticos e turnos
+  for (const b of pacote.blocos) {
+    autoTable(doc, {
+      head: [[`${b.bloco.nome} — ${b.pacientes} paciente(s) · ${b.passageiros} passageiro(s) · ${b.totalMunicipios} município(s)`]],
+      body: b.bloco.tipo === "compartilhado" ? [[AVISO_BLOCO_COMPARTILHADO]] : [["Bloco individual — destino apresentado isoladamente."]],
+      styles: { fontSize: 7.5 },
+      headStyles: { fillColor: [30, 64, 175] },
+    });
+
+    for (const t of b.turnos) {
+      autoTable(doc, {
+        head: [[`${t.turno.nome} — ${t.pacientes} paciente(s) · ${t.acompanhantes} acompanhante(s) · ${t.passageiros} passageiro(s) · atendimentos entre ${t.primeiroHorario} e ${t.ultimoHorario}`]],
+        body: [[t.narrativa]],
+        styles: { fontSize: 7.5 },
+        headStyles: { fillColor: [22, 101, 52] },
+      });
+
+      autoTable(doc, {
+        head: [["Município", "Pacientes", "Acompanhantes", "Passageiros", "Unidades"]],
+        body: t.municipios.map((m) => [m.municipio, String(m.pacientes), String(m.acompanhantes), String(m.passageiros), String(m.unidades)]),
+        styles: { fontSize: 7 },
+        headStyles: { fillColor: [15, 23, 42] },
+      });
+
+      autoTable(doc, {
+        head: [["Condição", "Pacientes", "Passageiros"]],
+        body: t.resumoCondicoes.map((l) => [l.condicao, String(l.pacientes), l.passageiros === null ? "—" : String(l.passageiros)]),
+        styles: { fontSize: 7 },
+        headStyles: { fillColor: [124, 45, 18] },
+        columnStyles: { 1: { halign: "right" }, 2: { halign: "right" } },
+      });
+
+      for (const g of t.gruposCondicao) {
+        autoTable(doc, {
+          head: [[g.rotulo, "", "", "", "", "", "", ""]],
+          body: g.pacientes.map((r) => {
+            const e = obterEstiloLinhaOperacional(r);
+            return [
+              `${e.simbolo} ${r.nome_paciente}`,
+              r.municipio_destino,
+              r.unidade_destino,
+              hhmm(r.horario_procedimento) || "Não definido",
+              String(lugaresDeAgendamento(r)),
+              e.badges.join(" · ") || "—",
+              [r.veiculo, r.veiculo_placa].filter(Boolean).join(" · ") || "Não definido",
+              r.motorista_nome ?? "Não definido",
+            ];
+          }),
+          styles: { fontSize: 6.5, cellPadding: 2 },
+          headStyles: { fillColor: g.grupo === "atencao" ? [153, 27, 27] : [71, 85, 105] },
+        });
+      }
+    }
+  }
+
+  // 4. Tabela consolidada por município (necessidades em PASSAGEIROS)
   autoTable(doc, {
     head: [["Município", "Pacientes", "Acompanhantes", "Passageiros", "Prioridade passeio", "Ambulância", "Passeio ou ambulância", "Sem restrição", "Unidades", "Horários", "Sem veículo", "Consistência"]],
     body: pacote.grupos.map((g) => [
@@ -249,9 +379,35 @@ export function exportarApoioExcel(pacote: PacoteApoio) {
     ["Necessidade registrada", "Pacientes", "Passageiros"],
     ...pacote.necessidades.map((n) => [n.label, String(n.pacientes), String(n.passageiros)]),
     [],
+    ["Legenda visual", "Condição"],
+    ...legendaLinhas(),
+    [],
+    ["Bloco", "Turno", "Pacientes", "Acompanhantes", "Passageiros", "Municípios", "Unidades"],
+    ...pacote.blocos.flatMap((b) => b.turnos.map((t) => [
+      b.bloco.nome, t.turno.nome, String(t.pacientes), String(t.acompanhantes),
+      String(t.passageiros), String(t.totalMunicipios), String(t.totalUnidades),
+    ])),
+    [],
     ["Prioridade de carro de passeio é preferência operacional, não obrigação."],
+    [AVISO_BLOCO_COMPARTILHADO],
   ];
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(resumo), "Resumo");
+
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
+    ["Bloco", "Turno", "Município", "Pacientes", "Acompanhantes", "Passageiros", "Primeiro horário", "Último horário"],
+    ...linhasBlocoTurno(pacote.blocos).map((l) => [
+      l.bloco, l.turno, l.municipio, String(l.pacientes), String(l.acompanhantes),
+      String(l.passageiros), l.primeiro, l.ultimo,
+    ]),
+  ]), "Blocos e turnos");
+
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
+    ["Bloco", "Turno", "Condição visual", "Grupo", "Paciente", "Município", "Unidade", "Horário",
+      "Acompanhantes", "Passageiros", "Critério de veículo", "Maqueiro", "Comorbidade", "Cuidado especial",
+      "Veículo", "Motorista"],
+    ...linhasPacientesBloco(pacote.blocos).map((l) => l.map((c) => String(c))),
+  ]), "Pacientes por bloco");
+
 
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(pacote.grupos.map((g) => ({
     "Município": g.municipio,
