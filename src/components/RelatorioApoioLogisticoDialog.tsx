@@ -64,6 +64,8 @@ export function RelatorioApoioLogisticoDialog({ dataInicial, selecionados = [], 
     });
   const toggleBloco = toggle(setExpandidos);
   const toggleAtencao = toggle(setAtencaoAberta);
+  const togglePaciente = toggle(setPacienteAberto);
+
 
   const base = useMemo(() => {
     const ativos = todos.filter((r) => r.status !== "Cancelado");
