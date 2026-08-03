@@ -49,9 +49,12 @@ export function RelatorioApoioLogisticoDialog({ dataInicial, selecionados = [], 
   const [escopo, setEscopo] = useState<"todos" | "selecionados">(temSelecao ? "selecionados" : "todos");
   const [modo, setModo] = useState<ModoJanela>("exato");
   const [f, setF] = useState<FiltrosApoio>({ ...FILTROS_APOIO_PADRAO, data: dataInicial ?? "" });
+  const [fb, setFb] = useState<FiltrosBloco>({ ...FILTROS_BLOCO_PADRAO });
   const [expandidos, setExpandidos] = useState<Set<string>>(new Set());
   const [atencaoAberta, setAtencaoAberta] = useState<Set<string>>(new Set());
+  const [pacienteAberto, setPacienteAberto] = useState<Set<string>>(new Set());
   const [incluirPacientes, setIncluirPacientes] = useState(true);
+
 
   const toggle = (setter: typeof setExpandidos) => (k: string) =>
     setter((p) => {
