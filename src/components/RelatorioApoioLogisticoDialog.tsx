@@ -359,7 +359,177 @@ export function RelatorioApoioLogisticoDialog({ dataInicial, selecionados = [], 
             )}
           </section>
 
-          {/* 2. Demanda por município */}
+          {/* 2. Blocos logísticos → turnos → condição especial → município */}
+          <section className="space-y-3">
+            <h3 className="text-sm font-bold flex items-center gap-2">
+              <Layers className="h-4 w-4 text-primary" /> 2. Blocos logísticos, turnos e condições especiais
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              Agrupamento apenas para análise conjunta pela Logística. Nenhuma viagem é criada, nenhum veículo
+              ou motorista é atribuído e não se afirma que os pacientes viajarão juntos.
+            </p>
+            {blocos.length === 0 && (
+              <p className="text-xs text-muted-foreground">Nenhum agendamento no conjunto filtrado.</p>
+            )}
+            {blocos.map((b) => (
+              <div key={b.bloco.id} className="rounded-lg border overflow-hidden">
+                <div className="bg-muted/50 p-3">
+                  <div className="font-bold text-sm uppercase flex flex-wrap items-center gap-2">
+                    <MapPin className="h-4 w-4 text-primary" /> {b.bloco.nome}
+                    <span className={chip}>
+                      {b.bloco.tipo === "compartilhado" ? "Bloco compartilhado" : b.bloco.tipo === "individual" ? "Bloco individual" : "Sem classificação"}
+                    </span>
+                  </div>
+                  <div className="text-xs font-semibold">
+                    {b.pacientes} paciente(s) · {b.acompanhantes} acompanhante(s) · {b.passageiros} passageiro(s) · {b.totalMunicipios} município(s)
+                  </div>
+                  {b.bloco.tipo === "compartilhado" && (
+                    <p className="mt-1 text-[11px] text-muted-foreground">{AVISO_BLOCO_COMPARTILHADO}</p>
+                  )}
+                  {b.bloco.tipo === "nao_definido" && (
+                    <p className="mt-1 text-[11px] text-warning font-semibold">
+                      Município de destino não classificado — não foi incluído automaticamente em nenhum bloco.
+                    </p>
+                  )}
+                </div>
+
+                <div className="divide-y">
+                  {b.turnos.map((t) => (
+                    <div key={t.id} className="p-3 space-y-3">
+                      <div>
+                        <div className="text-xs font-bold flex flex-wrap items-center gap-2">
+                          <Clock className="h-3.5 w-3.5 text-primary" /> {t.turno.nome}
+                          <span className="font-normal text-muted-foreground">
+                            {t.pacientes} paciente(s) · {t.acompanhantes} acompanhante(s) · {t.passageiros} passageiro(s)
+                            {" · "}{t.totalMunicipios} município(s) · {t.totalUnidades} unidade(s)
+                            {" · "}atendimentos entre {t.primeiroHorario} e {t.ultimoHorario}
+                          </span>
+                        </div>
+                        {t.turno.id === "nao_definido" && (
+                          <p className="text-[11px] text-warning font-semibold">
+                            Pendência informativa: horário do atendimento ausente ou inválido.
+                          </p>
+                        )}
+                        <p className="mt-1 text-xs">{t.narrativa}</p>
+                      </div>
+
+                      <div className="grid gap-3 lg:grid-cols-2">
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-xs border rounded-md overflow-hidden">
+                            <thead className="bg-muted/40">
+                              <tr>
+                                <th className="text-left p-1.5">Município</th>
+                                <th className="text-right p-1.5">Pacientes</th>
+                                <th className="text-right p-1.5">Acompanhantes</th>
+                                <th className="text-right p-1.5">Passageiros</th>
+                                <th className="text-right p-1.5">Unidades</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y">
+                              {t.municipios.map((m) => (
+                                <tr key={m.municipio}>
+                                  <td className="p-1.5 font-medium">{m.municipio}</td>
+                                  <td className="p-1.5 text-right">{m.pacientes}</td>
+                                  <td className="p-1.5 text-right">{m.acompanhantes}</td>
+                                  <td className="p-1.5 text-right font-semibold">{m.passageiros}</td>
+                                  <td className="p-1.5 text-right">{m.unidades}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-xs border rounded-md overflow-hidden">
+                            <thead className="bg-muted/40">
+                              <tr>
+                                <th className="text-left p-1.5">Condição</th>
+                                <th className="text-right p-1.5">Pacientes</th>
+                                <th className="text-right p-1.5">Passageiros</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y">
+                              {t.resumoCondicoes.map((l) => (
+                                <tr key={l.condicao}>
+                                  <td className="p-1.5">{l.condicao}</td>
+                                  <td className="p-1.5 text-right font-semibold">{l.pacientes}</td>
+                                  <td className="p-1.5 text-right">{l.passageiros === null ? "—" : l.passageiros}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                          <p className="mt-1 text-[11px] text-muted-foreground">
+                            Necessidades de veículo são exclusivas entre si. Maqueiro e comorbidade são indicadores
+                            paralelos, contados por paciente.
+                          </p>
+                        </div>
+                      </div>
+
+                      {t.gruposCondicao.map((g) => (
+                        <div key={g.grupo} className="space-y-1">
+                          <div className="text-xs font-semibold">
+                            {g.rotulo}
+                            <span className="font-normal text-muted-foreground">
+                              {" · "}{g.totalPacientes} paciente(s) · {g.passageiros} passageiro(s)
+                            </span>
+                          </div>
+                          <ul className="space-y-1">
+                            {g.pacientes.map((r) => {
+                              const e = obterEstiloLinhaOperacional(r);
+                              const aberto = pacienteAberto.has(`${t.id}|${r.id}`);
+                              const acomp = getAcompanhantes(r).length;
+                              return (
+                                <li key={r.id} className={`rounded-md border pl-2 pr-2 py-1.5 ${e.classe}`}>
+                                  <button
+                                    onClick={() => togglePaciente(`${t.id}|${r.id}`)}
+                                    className="w-full text-left text-xs flex flex-wrap items-center gap-2"
+                                  >
+                                    {aberto ? <ChevronDown className="h-3 w-3 shrink-0" /> : <ChevronRight className="h-3 w-3 shrink-0" />}
+                                    <span className="font-mono font-bold">{e.simbolo}</span>
+                                    <span className="font-semibold">{r.nome_paciente}</span>
+                                    <span className="text-muted-foreground">
+                                      {r.municipio_destino} · {r.unidade_destino} ·{" "}
+                                      {hhmm(r.horario_procedimento) || "Horário não definido"} ·{" "}
+                                      {lugaresDeAgendamento(r)} passageiro(s)
+                                    </span>
+                                    <span className="flex flex-wrap gap-1">
+                                      {e.badges.map((x) => <span key={x} className={chip}>{x}</span>)}
+                                      <span className={chip}>{e.rotulo}</span>
+                                    </span>
+                                  </button>
+                                  {aberto && (
+                                    <div className="mt-1 border-t pt-1 text-[11px] space-y-0.5">
+                                      <div>Município: {r.municipio_destino} · Unidade: {r.unidade_destino}</div>
+                                      <div>
+                                        Atendimento: {hhmm(r.horario_procedimento) || "Não definido"} · Saída:{" "}
+                                        {horarioOuNaoDefinido(r.horario_saida)} · Retorno:{" "}
+                                        {horarioOuNaoDefinido(r.horario_retorno_previsto)}
+                                      </div>
+                                      <div>Quantidade de acompanhantes: {acomp} · Passageiros: {lugaresDeAgendamento(r)}</div>
+                                      <div>Critério de veículo: {RESTRICAO_VEICULO_LABEL[getRestricaoVeiculo(r)]}</div>
+                                      <div>Local de embarque: {r.local_saida || "Não informado"}</div>
+                                      <div>
+                                        Veículo atual: {[r.veiculo, r.veiculo_placa].filter(Boolean).join(" · ") || "Não definido"}
+                                        {" · "}Motorista atual: {r.motorista_nome || "Não definido"}
+                                      </div>
+                                      <div className="flex flex-wrap items-center gap-1"><AlertasBadges row={r} /></div>
+                                    </div>
+                                  )}
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </section>
+
+          {/* 3. Demanda por município */}
+
           <section className="space-y-2">
             <h3 className="text-sm font-bold">2. Demanda por município</h3>
             <div className="overflow-x-auto">
