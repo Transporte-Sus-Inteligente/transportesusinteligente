@@ -531,7 +531,7 @@ export function RelatorioApoioLogisticoDialog({ dataInicial, selecionados = [], 
           {/* 3. Demanda por município */}
 
           <section className="space-y-2">
-            <h3 className="text-sm font-bold">2. Demanda por município</h3>
+            <h3 className="text-sm font-bold">3. Demanda por município</h3>
             <div className="overflow-x-auto">
               <table className="w-full text-xs border rounded-lg overflow-hidden">
                 <thead className="bg-muted/50">
@@ -588,7 +588,7 @@ export function RelatorioApoioLogisticoDialog({ dataInicial, selecionados = [], 
 
           {/* 3. Demanda por horário e unidade */}
           <section className="space-y-3">
-            <h3 className="text-sm font-bold">3. Demanda por horário e unidade</h3>
+            <h3 className="text-sm font-bold">4. Demanda por horário e unidade</h3>
             <p className="text-xs text-muted-foreground">
               Blocos apenas para visualização da demanda. Não representam viagens.
             </p>
@@ -728,7 +728,7 @@ export function RelatorioApoioLogisticoDialog({ dataInicial, selecionados = [], 
 
           {/* 4. Condições especiais */}
           <section className="space-y-2">
-            <h3 className="text-sm font-bold">4. Pacientes com atenção operacional</h3>
+            <h3 className="text-sm font-bold">5. Pacientes com atenção operacional</h3>
             {atencoes.length === 0 && <p className="text-xs text-muted-foreground">Nenhuma condição especial registrada.</p>}
             {atencoes.length > 0 && (
               <div className="overflow-x-auto">
@@ -791,7 +791,7 @@ export function RelatorioApoioLogisticoDialog({ dataInicial, selecionados = [], 
 
           {/* 5. Situação atual da organização logística */}
           <section className="space-y-2">
-            <h3 className="text-sm font-bold">5. Situação atual da organização logística</h3>
+            <h3 className="text-sm font-bold">6. Situação atual da organização logística</h3>
             <div className="grid gap-2 md:grid-cols-3 lg:grid-cols-4 text-xs">
               {([
                 ["Com veículo definido", situacao.comVeiculo],
