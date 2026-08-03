@@ -76,21 +76,35 @@ export function RelatorioApoioLogisticoDialog({ dataInicial, selecionados = [], 
     return ativos;
   }, [todos, escopo, selecionados, temSelecao]);
 
-  const rows = useMemo(() => aplicarFiltrosApoio(base, f), [base, f]);
+  const rows = useMemo(
+    () => aplicarFiltrosBloco(aplicarFiltrosApoio(base, f), fb),
+    [base, f, fb],
+  );
 
   const indicadores = useMemo(() => calcularIndicadores(rows), [rows]);
   const grupos = useMemo(() => agruparHierarquia(rows, modo), [rows, modo]);
+  const blocos = useMemo(() => agruparPorBlocoETurno(rows), [rows]);
   const necessidades = useMemo(() => resumirNecessidadesVeiculo(rows), [rows]);
   const veiculosPorId = useMemo(() => new Map(veiculos.map((v) => [v.id, v])), [veiculos]);
   const atencoes = useMemo(() => listarAtencoes(rows, veiculosPorId), [rows, veiculosPorId]);
   const situacao = useMemo(() => calcularSituacaoLogistica(rows, veiculos), [rows, veiculos]);
   const pendencias = useMemo(() => listarPendencias(rows, veiculos), [rows, veiculos]);
 
-  const municipiosDisp = useMemo(
-    () => Array.from(new Set(base.map((r) => r.municipio_destino).filter(Boolean))).sort(), [base]);
+  const blocosDisp = useMemo(() => blocosDisponiveis(base), [base]);
+
+  /** Ao selecionar um bloco, o filtro de município mostra somente os daquele bloco. */
+  const municipiosDisp = useMemo(() => {
+    if (fb.bloco) return municipiosDoBloco(base, fb.bloco);
+    return Array.from(new Set(base.map((r) => r.municipio_destino).filter(Boolean))).sort();
+  }, [base, fb.bloco]);
 
   const filtrosResumo = useMemo(() => {
     const p: string[] = [];
+    if (fb.bloco) p.push(`Bloco: ${blocosDisp.find((b) => b.id === fb.bloco)?.nome ?? fb.bloco}`);
+    if (fb.turno) p.push(`Turno: ${TURNOS.find((t) => t.id === fb.turno)?.nome ?? fb.turno}`);
+    if (fb.atencao) p.push(fb.atencao === "atencao" ? "Somente atenção especial" : "Somente sem atenção especial");
+    if (fb.condicaoVeiculo) p.push(`Critério de veículo: ${RESTRICAO_VEICULO_LABEL[fb.condicaoVeiculo]}`);
+    if (fb.comorbidade) p.push(`Comorbidade/cuidado: ${fb.comorbidade}`);
     if (f.municipio) p.push(`Município: ${f.municipio}`);
     if (f.unidade) p.push(`Unidade: ${f.unidade}`);
     if (f.paciente) p.push(`Paciente: ${f.paciente}`);
@@ -107,7 +121,7 @@ export function RelatorioApoioLogisticoDialog({ dataInicial, selecionados = [], 
     if (f.passageiros) p.push(`Passageiros: ${f.passageiros}`);
     p.push(`Visualização de horário: ${modo === "exato" ? "horário exato" : `janela de ${modo} min`}`);
     return p.join(" · ");
-  }, [f, modo]);
+  }, [f, fb, modo, blocosDisp]);
 
   const escopoLabel = escopo === "selecionados"
     ? `Somente selecionados (${selecionados.length})`
@@ -118,10 +132,11 @@ export function RelatorioApoioLogisticoDialog({ dataInicial, selecionados = [], 
       dataISO: f.data,
       escopo: escopoLabel,
       filtrosResumo,
-      rows, indicadores, grupos, necessidades, situacao, atencoes, pendencias,
+      rows, indicadores, grupos, blocos, necessidades, situacao, atencoes, pendencias,
       incluirPacientes,
     };
   }
+
 
   const set = <K extends keyof FiltrosApoio>(k: K, v: FiltrosApoio[K]) => setF((p) => ({ ...p, [k]: v }));
 
