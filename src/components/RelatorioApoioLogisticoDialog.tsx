@@ -275,8 +275,48 @@ export function RelatorioApoioLogisticoDialog({ dataInicial, selecionados = [], 
                 <option value="2">2 passageiros</option>
                 <option value="3+">3 ou mais</option>
               </select>
+              <select value={fb.bloco} onChange={(e) => { const v = e.target.value; setFb((p) => ({ ...p, bloco: v })); set("municipio", ""); }} className={inputCls}>
+                <option value="">Todos os blocos logísticos</option>
+                {blocosDisp.map((b) => <option key={b.id} value={b.id}>{b.nome}</option>)}
+              </select>
+              <select value={fb.turno} onChange={(e) => setFb((p) => ({ ...p, turno: e.target.value as "" | TurnoId }))} className={inputCls}>
+                <option value="">Todos os turnos</option>
+                {TURNOS.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+              </select>
+              <select value={fb.atencao} onChange={(e) => setFb((p) => ({ ...p, atencao: e.target.value as "" | GrupoAtencao }))} className={inputCls}>
+                <option value="">Atenção especial: todos</option>
+                <option value="atencao">Somente com atenção especial</option>
+                <option value="sem_atencao">Somente sem atenção especial</option>
+              </select>
+              <select value={fb.condicaoVeiculo} onChange={(e) => setFb((p) => ({ ...p, condicaoVeiculo: e.target.value as "" | RestricaoVeiculo }))} className={inputCls}>
+                <option value="">Critério de veículo: todos</option>
+                {(["ambulancia", "carro_passeio_ou_ambulancia", "carro_passeio", "sem_restricao"] as RestricaoVeiculo[]).map((r) => (
+                  <option key={r} value={r}>{RESTRICAO_VEICULO_LABEL[r]}</option>
+                ))}
+              </select>
+              <select value={fb.comorbidade} onChange={(e) => setFb((p) => ({ ...p, comorbidade: e.target.value as FiltrosBloco["comorbidade"] }))} className={inputCls}>
+                <option value="">Comorbidade/cuidado: todos</option>
+                <option value="sim">Com comorbidade ou cuidado</option>
+                <option value="nao">Sem comorbidade ou cuidado</option>
+              </select>
             </div>
           </div>
+
+          {/* Legenda visual */}
+          <section className="space-y-1">
+            <h3 className="text-sm font-bold">Legenda visual</h3>
+            <div className="flex flex-wrap gap-2 text-[11px]">
+              {LEGENDA_LINHAS.map((l) => (
+                <span key={l.condicao} className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 ${l.classe}`}>
+                  <strong className="font-mono">{l.simbolo}</strong> {l.rotulo}
+                </span>
+              ))}
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              A leitura nunca depende só da cor: cada linha traz símbolo, borda lateral, badges e texto.
+            </p>
+          </section>
+
 
           {/* 1. Resumo geral da data */}
           <section className="space-y-2">
