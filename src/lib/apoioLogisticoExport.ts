@@ -382,9 +382,35 @@ export function exportarApoioExcel(pacote: PacoteApoio) {
     ["Necessidade registrada", "Pacientes", "Passageiros"],
     ...pacote.necessidades.map((n) => [n.label, String(n.pacientes), String(n.passageiros)]),
     [],
+    ["Legenda visual", "Condição"],
+    ...legendaLinhas(),
+    [],
+    ["Bloco", "Turno", "Pacientes", "Acompanhantes", "Passageiros", "Municípios", "Unidades"],
+    ...pacote.blocos.flatMap((b) => b.turnos.map((t) => [
+      b.bloco.nome, t.turno.nome, String(t.pacientes), String(t.acompanhantes),
+      String(t.passageiros), String(t.totalMunicipios), String(t.totalUnidades),
+    ])),
+    [],
     ["Prioridade de carro de passeio é preferência operacional, não obrigação."],
+    [AVISO_BLOCO_COMPARTILHADO],
   ];
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(resumo), "Resumo");
+
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
+    ["Bloco", "Turno", "Município", "Pacientes", "Acompanhantes", "Passageiros", "Primeiro horário", "Último horário"],
+    ...linhasBlocoTurno(pacote.blocos).map((l) => [
+      l.bloco, l.turno, l.municipio, String(l.pacientes), String(l.acompanhantes),
+      String(l.passageiros), l.primeiro, l.ultimo,
+    ]),
+  ]), "Blocos e turnos");
+
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
+    ["Bloco", "Turno", "Condição visual", "Grupo", "Paciente", "Município", "Unidade", "Horário",
+      "Acompanhantes", "Passageiros", "Critério de veículo", "Maqueiro", "Comorbidade", "Cuidado especial",
+      "Veículo", "Motorista"],
+    ...linhasPacientesBloco(pacote.blocos).map((l) => l.map((c) => String(c))),
+  ]), "Pacientes por bloco");
+
 
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(pacote.grupos.map((g) => ({
     "Município": g.municipio,
