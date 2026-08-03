@@ -26,12 +26,9 @@ import {
   LEGENDA_LINHAS,
   AVISO_BLOCO_COMPARTILHADO,
   obterEstiloLinhaOperacional,
-  obterBlocoDoAgendamento,
-  obterTurnoLogistico,
-  obterGrupoAtencao,
-  GRUPO_ATENCAO_LABEL,
   type BlocoLogisticoAgrupado,
 } from "./blocosLogisticos";
+
 
 export type PacoteApoio = {
   dataISO: string;
