@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState, useRef } from "react";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import {
   atualizarAgendamento, cancelarAgendamento, listarAgendamentos,
@@ -19,23 +20,33 @@ import { listarMotoristas } from "@/lib/motoristas";
 import { exportarExcel, gerarRelatorioPDF } from "@/lib/exporters";
 import { PageHeader } from "@/components/AppShell";
 import { StatusBadge } from "@/components/StatusBadge";
-import { Download, Pencil, X, Save, Printer, Truck, FileDown, CalendarPlus, AlertTriangle, Info, Lock, Users, ChevronDown, ChevronRight, SlidersHorizontal, Clock, Car } from "lucide-react";
+import { 
+  Download, Pencil, X, Save, Printer, Truck, FileDown, 
+  CalendarPlus, AlertTriangle, Info, Lock, Users, 
+  ChevronDown, ChevronRight, SlidersHorizontal, Clock, 
+  Car, Calendar, ChevronLeft, Search, Filter, MoreHorizontal,
+  HeartPulse, Stethoscope, ClipboardList, Upload
+} from "lucide-react";
 import { UnidadeCombobox, MunicipioCombobox } from "@/components/UnidadeCombobox";
 import { localizarViagemPorHorarioPaciente, viagensDoVeiculoNaData, type ViagemExistente } from "@/lib/viagens";
 import { detectarProximidade, MOTIVO_LABEL, type AgendamentoProximo } from "@/lib/proximidade";
 import { useAuth } from "@/lib/auth";
 import { LoteTransporteDialog } from "@/components/LoteTransporteDialog";
 import { ImportarAgendamentosDialog } from "@/components/ImportarAgendamentosDialog";
-import { Upload, Stethoscope, HeartPulse, ClipboardList } from "lucide-react";
 import {
   temMaqueiro, temCuidadosEspeciais, temRestricaoVeiculo, temComorbidade,
   temAtencaoOperacional, getObservacaoTransporte,
-  getComorbidades, temPrioridadeCarroPasseio,
+  getComorbidades, temPrioridadeCarroPasseio, obterAlertasOperacionais,
+  ALERTA_LABEL
 } from "@/lib/alertasOperacionais";
 import { AlertasBadges, AlertaBadge, BadgePrioridadeNaoAtendida } from "@/components/AlertasBadges";
 import { PlanejarPorVeiculoDialog } from "@/components/PlanejarPorVeiculoDialog";
 import { RelatorioApoioLogisticoDialog } from "@/components/RelatorioApoioLogisticoDialog";
 import { PacienteDropdown } from "@/components/PacienteDropdown";
+import { ExcelColumnFilter } from "@/components/ExcelColumnFilter";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { format, addDays, subDays, parseISO, isSameDay } from "date-fns";
+import { ptBR } from "date-fns/locale";
 
 import { aplicarRegraEmbarque, LOCAL_EMBARQUE_RESIDENCIA, saidaExigeResidencia } from "@/lib/embarque";
 
@@ -73,10 +84,18 @@ function BaseDados() {
   const qc = useQueryClient();
   const { data: rows = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
 
-  const [data, setData] = useState("");
+  const [data, setData] = useState(() => new Date().toISOString().slice(0, 10));
+  const [aba, setAba] = useState<"pendentes" | "alocados" | "todos">("pendentes");
+  
+  // Filtros tipo Excel (Sets de valores selecionados)
+  const [filtrosMun, setFiltrosMun] = useState<Set<string>>(new Set());
+  const [filtrosHor, setFiltrosHor] = useState<Set<string>>(new Set());
+  const [filtrosUni, setFiltrosUni] = useState<Set<string>>(new Set());
+  const [filtrosSit, setFiltrosSit] = useState<Set<string>>(new Set());
+
   const [importOpen, setImportOpen] = useState(false);
   const [paciente, setPaciente] = useState("");
-  const [municipio, setMunicipio] = useState("");
+  const [municipio, setMunicipio] = useState(""); // Mantido para o dropdown legado/auxiliar se necessário
   const [unidade, setUnidade] = useState("");
   const [procedimento, setProcedimento] = useState("");
   const [horarioFiltro, setHorarioFiltro] = useState("");
@@ -113,26 +132,34 @@ function BaseDados() {
   function limparSel() { setSelecionados(new Set()); }
 
   const filtered = useMemo(() => {
-    const arr = rows.filter((r) => {
+    let arr = rows.filter((r) => {
+      // 1. Data (Obrigatório por ser a única separação)
       if (data && r.data_viagem !== data) return false;
+
+      // 2. Abas (Pendentes / Alocados / Todos)
+      const temTransporte = !!(r.veiculo_id || r.veiculo_placa);
+      if (aba === "pendentes" && temTransporte) return false;
+      if (aba === "alocados" && !temTransporte) return false;
+
+      // 3. Filtros Excel (Sets)
+      if (filtrosMun.size > 0 && !filtrosMun.has(r.municipio_destino || "")) return false;
+      if (filtrosHor.size > 0 && !filtrosHor.has((r.horario_procedimento || "").slice(0, 5))) return false;
+      if (filtrosUni.size > 0 && !filtrosUni.has(r.unidade_destino || "")) return false;
+      
+      const situacaoAg = !temTransporte ? "sem_veiculo" : (!!(r.motorista_id || r.motorista_nome) ? "completo" : "sem_motorista");
+      if (filtrosSit.size > 0 && !filtrosSit.has(situacaoAg)) return false;
+
+      // 4. Outros filtros (Busca por paciente, etc)
       if (paciente && !(r.nome_paciente.toLowerCase().includes(paciente.toLowerCase()) || r.cpf.includes(paciente))) return false;
-      if (municipio && !r.municipio_destino.toLowerCase().includes(municipio.toLowerCase())) return false;
-      if (unidade && !r.unidade_destino.toLowerCase().includes(unidade.toLowerCase())) return false;
       if (procedimento && !r.procedimento.toLowerCase().includes(procedimento.toLowerCase())) return false;
-      if (horarioFiltro && r.horario_procedimento.slice(0, 5) !== horarioFiltro) return false;
       if (tipoFiltro && (r as { tipo_transporte?: string }).tipo_transporte !== tipoFiltro) return false;
       if (status && r.status !== status) return false;
-      const comV = !!(r.veiculo_id || r.veiculo_placa);
-      const comM = !!(r.motorista_id || r.motorista_nome);
+      
       const pax = lugaresDeAgendamento(r);
-      if (situacao === "sem_veiculo" && comV) return false;
-      if (situacao === "com_veiculo" && !comV) return false;
-      if (situacao === "sem_motorista" && comM) return false;
-      if (situacao === "completo" && !(comV && comM)) return false;
-      if (situacao === "capacidade_pendente" && comV) return false;
       if (faixaPax === "1" && pax !== 1) return false;
       if (faixaPax === "2" && pax !== 2) return false;
       if (faixaPax === "3+" && pax < 3) return false;
+      
       const rest = getRestricaoVeiculo(r);
       if (restricao && rest !== restricao) return false;
       if (maqueiroFiltro === "sim" && !temMaqueiro(r)) return false;
@@ -141,31 +168,31 @@ function BaseDados() {
       if (cuidadosFiltro === "nao" && temCuidadosEspeciais(r)) return false;
       if (atencaoFiltro === "sim" && !temAtencaoOperacional(r)) return false;
       if (atencaoFiltro === "nao" && temAtencaoOperacional(r)) return false;
+      
       return true;
     });
+
     function prioridadeAtencao(r: Agendamento): number {
       if (temRestricaoVeiculo(r)) return 0;
       if (temMaqueiro(r)) return 1;
       if (temCuidadosEspeciais(r)) return 2;
       return 9;
     }
+
     return [...arr].sort((a, b) => {
-      const pa = prioridadeMunicipio(a.municipio_destino ?? "");
-      const pb = prioridadeMunicipio(b.municipio_destino ?? "");
-      if (pa !== pb) return pa - pb;
       if (atencoesPrimeiro) {
         const aa = prioridadeAtencao(a);
         const ab = prioridadeAtencao(b);
         if (aa !== ab) return aa - ab;
       }
       return (
-        (a.municipio_destino ?? "").localeCompare(b.municipio_destino ?? "", "pt-BR") ||
         (a.horario_procedimento ?? "").localeCompare(b.horario_procedimento ?? "") ||
+        (a.municipio_destino ?? "").localeCompare(b.municipio_destino ?? "", "pt-BR") ||
         (a.unidade_destino ?? "").localeCompare(b.unidade_destino ?? "", "pt-BR") ||
         (a.nome_paciente ?? "").localeCompare(b.nome_paciente ?? "", "pt-BR")
       );
     });
-  }, [rows, data, paciente, municipio, unidade, procedimento, horarioFiltro, tipoFiltro, status, situacao, faixaPax, restricao, maqueiroFiltro, cuidadosFiltro, atencaoFiltro, atencoesPrimeiro]);
+  }, [rows, data, aba, filtrosMun, filtrosHor, filtrosUni, filtrosSit, paciente, procedimento, tipoFiltro, status, faixaPax, restricao, maqueiroFiltro, cuidadosFiltro, atencaoFiltro, atencoesPrimeiro]);
 
   const kpis = useMemo(() => {
     const ativos = filtered.filter((r) => r.status !== "Cancelado");
@@ -210,7 +237,7 @@ function BaseDados() {
     <>
       <PageHeader
         title="Base de Dados"
-        description={`Organização dos transportes do dia — ${kpis.agendamentos} agendamento${kpis.agendamentos === 1 ? "" : "s"} · ${kpis.passageiros} passageiro${kpis.passageiros === 1 ? "" : "s"}`}
+        description={`Organização operacional — ${filtered.length} agendamento${filtered.length === 1 ? "" : "s"}`}
         actions={
           <div className="flex flex-wrap gap-2">
             <Link to="/novo" className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90">
@@ -246,51 +273,41 @@ function BaseDados() {
           </div>
         }
       />
-      <div className="p-8 space-y-5 pb-28">
-        {/* Resumo do dia */}
-        <div className="rounded-xl border bg-card p-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
-          <span><strong className="text-base">{kpis.agendamentos}</strong> agendamentos</span>
-          <span><strong className="text-base">{kpis.acomp}</strong> acompanhantes</span>
-          <span><strong className="text-base text-primary">{kpis.passageiros}</strong> passageiros</span>
-          <span className={kpis.semV > 0 ? "text-warning font-semibold" : "text-muted-foreground"}>{kpis.semV} sem veículo</span>
-          <span className="text-success">{kpis.comV} com veículo</span>
-          <span className="text-muted-foreground">{kpis.veiculos} veículo(s) utilizado(s)</span>
-          <span className="text-muted-foreground">{kpis.municipios} município(s)</span>
-          {kpis.comMaqueiro > 0 && (
-            <span className="inline-flex items-center gap-1 text-warning font-semibold" title="Necessitam de maqueiro">
-              <HeartPulse className="h-3.5 w-3.5" /> {kpis.comMaqueiro} maqueiro
-            </span>
-          )}
-          {kpis.comCuidados > 0 && (
-            <span className="inline-flex items-center gap-1 text-warning font-semibold" title="Com cuidados especiais informados">
-              <Stethoscope className="h-3.5 w-3.5" /> {kpis.comCuidados} cuidados especiais
-            </span>
-          )}
-          {kpis.comRestricao > 0 && (
-            <span className="inline-flex items-center gap-1 text-warning font-semibold" title="Com restrição específica de veículo">
-              <Car className="h-3.5 w-3.5" /> {kpis.comRestricao} restrição de veículo
-            </span>
-          )}
-          {kpis.comAtencao > 0 && (
-            <span className="inline-flex items-center gap-1 text-destructive font-semibold" title="Total com atenção operacional (sem duplicidade)">
-              <AlertTriangle className="h-3.5 w-3.5" /> {kpis.comAtencao} atenção operacional
-            </span>
-          )}
-          <div className="ml-auto inline-flex rounded-md border overflow-hidden">
-            <button
-              onClick={() => setModoCompacto(true)}
-              className={`px-3 h-8 text-xs ${modoCompacto ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
-            >Lista compacta</button>
-            <button
-              onClick={() => setModoCompacto(false)}
-              className={`px-3 h-8 text-xs ${!modoCompacto ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
-            >Lista detalhada</button>
-          </div>
-        </div>
 
-        {/* Filtros compactos */}
-        <div className="rounded-xl border bg-card p-3 space-y-3">
-          <div className="flex flex-wrap gap-2 items-center">
+      <div className="p-8 space-y-6 pb-28">
+        {/* Navegação entre datas */}
+        <DateNavigator 
+          data={data} 
+          onDateChange={setData} 
+          agendamentos={rows}
+        />
+
+        {/* Abas de Visualização */}
+        <div className="flex items-center justify-between gap-4">
+          <Tabs value={aba} onValueChange={(v) => setAba(v as any)} className="w-full sm:w-auto">
+            <TabsList className="bg-muted/50 p-1">
+              <TabsTrigger value="pendentes" className="text-xs h-8 data-[state=active]:bg-background data-[state=active]:shadow-sm">
+                Pendentes
+                <span className="ml-2 px-1.5 py-0.5 rounded-full bg-warning/15 text-warning font-bold text-[10px]">
+                  {rows.filter(r => r.data_viagem === data && !(r.veiculo_id || r.veiculo_placa) && r.status !== "Cancelado").length}
+                </span>
+              </TabsTrigger>
+              <TabsTrigger value="alocados" className="text-xs h-8 data-[state=active]:bg-background data-[state=active]:shadow-sm">
+                Alocados
+                <span className="ml-2 px-1.5 py-0.5 rounded-full bg-success/15 text-success font-bold text-[10px]">
+                  {rows.filter(r => r.data_viagem === data && (r.veiculo_id || r.veiculo_placa) && r.status !== "Cancelado").length}
+                </span>
+              </TabsTrigger>
+              <TabsTrigger value="todos" className="text-xs h-8 data-[state=active]:bg-background data-[state=active]:shadow-sm">
+                Todos
+                <span className="ml-2 px-1.5 py-0.5 rounded-full bg-muted-foreground/15 text-muted-foreground font-bold text-[10px]">
+                  {rows.filter(r => r.data_viagem === data && r.status !== "Cancelado").length}
+                </span>
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+
+          <div className="flex items-center gap-2">
             <PacienteDropdown
               pacientes={filtered}
               selecionados={selecionados}
@@ -304,90 +321,104 @@ function BaseDados() {
                 });
               }}
             />
-          </div>
-          <div className="flex flex-wrap gap-2 items-center">
-            <input type="date" value={data} onChange={(e) => setData(e.target.value)} className="filter" />
-            <input placeholder="Município" value={municipio} onChange={(e) => setMunicipio(e.target.value)} className="filter" />
-            <input placeholder="Unidade" value={unidade} onChange={(e) => setUnidade(e.target.value)} className="filter" />
-            <input placeholder="Paciente / CPF" value={paciente} onChange={(e) => setPaciente(e.target.value)} className="filter flex-1 min-w-40" />
+            <div className="h-9 px-3 rounded-md border bg-card flex items-center gap-2 focus-within:ring-1 focus-within:ring-primary focus-within:border-primary">
+              <Search className="h-3.5 w-3.5 text-muted-foreground" />
+              <input 
+                placeholder="Pesquisar na tabela..." 
+                value={paciente} 
+                onChange={(e) => setPaciente(e.target.value)}
+                className="bg-transparent border-none outline-none text-xs w-40 sm:w-64"
+              />
+              {paciente && (
+                <button onClick={() => setPaciente("")} className="p-0.5 hover:bg-muted rounded">
+                  <X className="h-3 w-3 text-muted-foreground" />
+                </button>
+              )}
+            </div>
             <button
-              onClick={() => setMaisFiltros((v) => !v)}
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border text-xs font-semibold hover:bg-muted"
+              onClick={() => setMaisFiltros(!maisFiltros)}
+              className={cn(
+                "h-9 px-3 rounded-md border text-xs font-semibold flex items-center gap-2 hover:bg-muted transition-colors",
+                maisFiltros ? "bg-muted border-primary/30" : "bg-card"
+              )}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
-              Mais filtros{(() => {
-                const n = [horarioFiltro, procedimento, tipoFiltro, status, situacao, faixaPax, restricao, maqueiroFiltro, cuidadosFiltro, atencaoFiltro].filter(Boolean).length;
-                return n > 0 ? ` (${n})` : "";
-              })()}
-              {maisFiltros ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+              {maisFiltros ? "Menos filtros" : "Mais filtros"}
             </button>
-            <button
-              onClick={() => { setData(""); setMunicipio(""); setUnidade(""); setPaciente(""); setHorarioFiltro(""); setProcedimento(""); setTipoFiltro(""); setStatus(""); setSituacao(""); setFaixaPax(""); setRestricao(""); setMaqueiroFiltro(""); setCuidadosFiltro(""); setAtencaoFiltro(""); setAtencoesPrimeiro(false); }}
-              className="h-9 px-3 rounded-md border text-xs hover:bg-muted"
-            >Limpar filtros</button>
           </div>
-          {maisFiltros && (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2 pt-2 border-t">
-              <input type="time" placeholder="Horário" value={horarioFiltro} onChange={(e) => setHorarioFiltro(e.target.value)} className="filter" />
-              <input placeholder="Procedimento" value={procedimento} onChange={(e) => setProcedimento(e.target.value)} className="filter" />
-              <select value={tipoFiltro} onChange={(e) => setTipoFiltro(e.target.value as never)} className="filter">
+        </div>
+
+        {/* Mais filtros expansível */}
+        {maisFiltros && (
+          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3 p-4 rounded-xl border bg-muted/20 animate-in fade-in slide-in-from-top-2">
+            <div className="space-y-1">
+              <span className="text-[10px] font-bold uppercase text-muted-foreground px-1">Procedimento</span>
+              <input value={procedimento} onChange={(e) => setProcedimento(e.target.value)} placeholder="Ex: Hemodiálise" className="filter w-full" />
+            </div>
+            <div className="space-y-1">
+              <span className="text-[10px] font-bold uppercase text-muted-foreground px-1">Tipo de Transporte</span>
+              <select value={tipoFiltro} onChange={(e) => setTipoFiltro(e.target.value as any)} className="filter w-full">
                 <option value="">Todos os tipos</option>
                 <option value="intermunicipal">Intermunicipal</option>
                 <option value="municipal">Municipal</option>
                 <option value="hemodialise">Hemodiálise</option>
               </select>
-              <select value={status} onChange={(e) => setStatus(e.target.value as never)} className="filter">
-                <option value="">Todos os status</option>
-                {STATUS_LIST.map((s) => <option key={s} value={s}>{s}</option>)}
-              </select>
-              <select value={situacao} onChange={(e) => setSituacao(e.target.value as SituacaoTransporte)} className="filter">
-                <option value="">Situação do transporte</option>
-                <option value="sem_veiculo">Sem veículo</option>
-                <option value="com_veiculo">Com veículo</option>
-                <option value="sem_motorista">Sem motorista</option>
-                <option value="completo">Transporte completo</option>
-                <option value="capacidade_pendente">Capacidade pendente</option>
-              </select>
-              <select value={faixaPax} onChange={(e) => setFaixaPax(e.target.value as FaixaPassageiros)} className="filter">
-                <option value="">Passageiros: todos</option>
+            </div>
+            <div className="space-y-1">
+              <span className="text-[10px] font-bold uppercase text-muted-foreground px-1">Passageiros</span>
+              <select value={faixaPax} onChange={(e) => setFaixaPax(e.target.value as any)} className="filter w-full">
+                <option value="">Qualquer quantidade</option>
                 <option value="1">1 passageiro</option>
                 <option value="2">2 passageiros</option>
                 <option value="3+">3 ou mais</option>
               </select>
-              <select value={restricao} onChange={(e) => setRestricao(e.target.value as "" | RestricaoVeiculo)} className="filter">
-                <option value="">Restrição de veículo: todos</option>
+            </div>
+            <div className="space-y-1">
+              <span className="text-[10px] font-bold uppercase text-muted-foreground px-1">Restrição de Veículo</span>
+              <select value={restricao} onChange={(e) => setRestricao(e.target.value as any)} className="filter w-full">
+                <option value="">Todas as restrições</option>
                 <option value="sem_restricao">Sem restrição</option>
-                <option value="carro_passeio">Carro de passeio</option>
+                <option value="carro_passeio">Prioridade passeio</option>
                 <option value="ambulancia">Ambulância</option>
-                <option value="carro_passeio_ou_ambulancia">Carro de passeio ou ambulância</option>
+                <option value="carro_passeio_ou_ambulancia">Passeio ou Ambulância</option>
               </select>
-              <select value={maqueiroFiltro} onChange={(e) => setMaqueiroFiltro(e.target.value as "" | "sim" | "nao")} className="filter">
-                <option value="">Maqueiro: todos</option>
-                <option value="sim">Necessita de maqueiro</option>
-                <option value="nao">Não necessita</option>
-              </select>
-              <select value={cuidadosFiltro} onChange={(e) => setCuidadosFiltro(e.target.value as "" | "sim" | "nao")} className="filter">
-                <option value="">Cuidados especiais: todos</option>
-                <option value="sim">Com cuidados informados</option>
-                <option value="nao">Sem cuidados informados</option>
-              </select>
-              <select value={atencaoFiltro} onChange={(e) => setAtencaoFiltro(e.target.value as "" | "sim" | "nao")} className="filter">
-                <option value="">Atenção operacional: todos</option>
-                <option value="sim">Com alguma atenção</option>
+            </div>
+            <div className="space-y-1">
+              <span className="text-[10px] font-bold uppercase text-muted-foreground px-1">Atenção</span>
+              <select value={atencaoFiltro} onChange={(e) => setAtencaoFiltro(e.target.value as any)} className="filter w-full">
+                <option value="">Todos</option>
+                <option value="sim">Com atenção</option>
                 <option value="nao">Sem atenção</option>
               </select>
-              <label className="filter inline-flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" checked={atencoesPrimeiro} onChange={(e) => setAtencoesPrimeiro(e.target.checked)} />
-                <span>Atenções primeiro</span>
-              </label>
             </div>
-          )}
-        </div>
+            <div className="flex items-end pb-1.5">
+              <button
+                onClick={() => { setProcedimento(""); setTipoFiltro(""); setFaixaPax(""); setRestricao(""); setAtencaoFiltro(""); }}
+                className="text-xs text-primary hover:underline px-2"
+              >
+                Limpar extras
+              </button>
+            </div>
+          </div>
+        )}
 
-
-        <GruposLogistica rows={filtered} compacto={modoCompacto} onDefinirTransporte={setTransp} onEditar={setEditing} onCancelar={onCancel} selecionados={selecionados} onToggleSel={toggleSel} setSelecionados={setSelecionados} />
-
-
+        {/* Tabela Única da Data */}
+        <DataFlatTable 
+          rows={filtered}
+          originalRows={rows.filter(r => r.data_viagem === data)}
+          selecionados={selecionados}
+          onToggleSel={toggleSel}
+          setSelecionados={setSelecionados}
+          onEditar={setEditing}
+          onDefinirTransporte={setTransp}
+          onCancelar={onCancel}
+          filtros={{
+            mun: { value: filtrosMun, setter: setFiltrosMun },
+            hor: { value: filtrosHor, setter: setFiltrosHor },
+            uni: { value: filtrosUni, setter: setFiltrosUni },
+            sit: { value: filtrosSit, setter: setFiltrosSit },
+          }}
+        />
       </div>
 
       {/* Barra fixa inferior de seleção em lote */}
@@ -431,7 +462,6 @@ function BaseDados() {
         );
       })()}
 
-
       {editing && <EditDialog row={editing} onClose={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["agendamentos"] }); }} />}
       {transp && <TransporteDialog row={transp} onClose={() => { setTransp(null); qc.invalidateQueries({ queryKey: ["agendamentos"] }); }} />}
       {loteOpen && (
@@ -457,11 +487,8 @@ function BaseDados() {
           dataInicial={data || undefined}
           selecionados={Array.from(selecionados)}
           onClose={() => setApoioOpen(false)}
-
         />
       )}
-
-
 
       <ImportarAgendamentosDialog
         open={importOpen}
@@ -477,384 +504,7 @@ function BaseDados() {
   );
 }
 
-type GrupoMun = { municipio: string; pacientes: Agendamento[] };
 
-function agruparPorMunicipio(rows: Agendamento[]): GrupoMun[] {
-  const map = new Map<string, Agendamento[]>();
-  for (const r of rows) {
-    const mun = r.municipio_destino || "—";
-    if (!map.has(mun)) map.set(mun, []);
-    map.get(mun)!.push(r);
-  }
-  const arr: GrupoMun[] = [];
-  for (const [municipio, pacientes] of map) {
-    pacientes.sort((a, b) =>
-      ((a.horario_procedimento ?? "").slice(0, 5)).localeCompare((b.horario_procedimento ?? "").slice(0, 5)) ||
-      (a.unidade_destino ?? "").localeCompare(b.unidade_destino ?? "", "pt-BR") ||
-      (a.nome_paciente ?? "").localeCompare(b.nome_paciente ?? "", "pt-BR"),
-    );
-    arr.push({ municipio, pacientes });
-  }
-  arr.sort((a, b) => {
-    const pa = prioridadeMunicipio(a.municipio);
-    const pb = prioridadeMunicipio(b.municipio);
-    if (pa !== pb) return pa - pb;
-    return a.municipio.localeCompare(b.municipio, "pt-BR");
-  });
-  return arr;
-}
-
-type GruposLogisticaProps = {
-  rows: Agendamento[];
-  compacto: boolean;
-  onDefinirTransporte: (r: Agendamento) => void;
-  onEditar: (r: Agendamento) => void;
-  onCancelar: (r: Agendamento) => void;
-  selecionados: Set<string>;
-  onToggleSel: (id: string) => void;
-  setSelecionados: React.Dispatch<React.SetStateAction<Set<string>>>;
-};
-
-function GruposLogistica({ rows, compacto, onDefinirTransporte, onEditar, onCancelar, selecionados, onToggleSel, setSelecionados }: GruposLogisticaProps) {
-  const grupos = useMemo(() => agruparPorMunicipio(rows), [rows]);
-  const [expandidos, setExpandidos] = useState<Set<string>>(new Set());
-  const [recolhidos, setRecolhidos] = useState<Set<string>>(new Set());
-
-  if (grupos.length === 0) {
-    return (
-      <div className="rounded-xl border bg-card p-12 text-center text-muted-foreground text-sm">
-        Nenhum agendamento encontrado com os filtros atuais.
-      </div>
-    );
-  }
-  const agora = new Date();
-
-  function marcarLote(ids: string[], marcar: boolean) {
-    setSelecionados((s) => {
-      const n = new Set(s);
-      for (const id of ids) {
-        if (marcar) n.add(id); else n.delete(id);
-      }
-      return n;
-    });
-  }
-
-  function TriCheckbox({ ids }: { ids: string[] }) {
-    const total = ids.length;
-    const marc = ids.filter((id) => selecionados.has(id)).length;
-    const state: "none" | "some" | "all" = total === 0 ? "none" : marc === 0 ? "none" : marc === total ? "all" : "some";
-    return (
-      <input
-        type="checkbox"
-        className="cursor-pointer"
-        checked={state === "all"}
-        ref={(el) => { if (el) el.indeterminate = state === "some"; }}
-        onChange={() => marcarLote(ids, state !== "all")}
-        onClick={(e) => e.stopPropagation()}
-      />
-    );
-  }
-
-  function toggleExpand(id: string) {
-    setExpandidos((s) => {
-      const n = new Set(s);
-      if (n.has(id)) n.delete(id); else n.add(id);
-      return n;
-    });
-  }
-  function toggleRecolher(mun: string) {
-    setRecolhidos((s) => {
-      const n = new Set(s);
-      if (n.has(mun)) n.delete(mun); else n.add(mun);
-      return n;
-    });
-  }
-
-  return (
-    <div className="space-y-4">
-      <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground px-1">
-        {rows.length} agendamento{rows.length === 1 ? "" : "s"} · agrupado por município · ordenado por horário
-      </div>
-      {grupos.map((mun) => {
-        const ativos = mun.pacientes.filter((p) => p.status !== "Cancelado");
-        const idsMun = ativos.map((p) => p.id);
-        const idsSemV = ativos.filter((p) => !p.veiculo_id && !p.veiculo_placa).map((p) => p.id);
-        const paxMun = mun.pacientes.reduce((s, p) => s + lugaresDeAgendamento(p), 0);
-        const acompMun = mun.pacientes.reduce((s, p) => s + getAcompanhantes(p).length, 0);
-        const comVeicMun = mun.pacientes.filter((p) => p.veiculo_id || p.veiculo_placa).length;
-        const semVeicMun = mun.pacientes.length - comVeicMun;
-        const maqueiroMun = mun.pacientes.filter(temMaqueiro).length;
-        const cuidadosMun = mun.pacientes.filter(temCuidadosEspeciais).length;
-        const restricaoMun = mun.pacientes.filter(temRestricaoVeiculo).length;
-        const atencaoMun = mun.pacientes.filter(temAtencaoOperacional).length;
-        const recolhido = recolhidos.has(mun.municipio);
-
-        return (
-          <div key={mun.municipio} className="rounded-xl border bg-card shadow-sm overflow-hidden">
-            {/* Cabeçalho do município — faixa compacta ~44px */}
-            <div className="h-11 px-4 border-b bg-muted/40 flex items-center gap-3">
-              <TriCheckbox ids={idsMun} />
-              <button
-                onClick={() => toggleRecolher(mun.municipio)}
-                className="inline-flex items-center gap-1 font-bold text-sm hover:text-primary"
-                title={recolhido ? "Expandir" : "Recolher"}
-              >
-                {recolhido ? <ChevronRight className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-                {mun.municipio}
-              </button>
-              <span className="text-xs text-muted-foreground">
-                {mun.pacientes.length} paciente{mun.pacientes.length === 1 ? "" : "s"} · {acompMun} acomp. ·{" "}
-                <span className="text-primary font-semibold">{paxMun} passageiro{paxMun === 1 ? "" : "s"}</span>
-                {semVeicMun > 0 && <> · <span className="text-warning font-semibold">{semVeicMun} sem veículo</span></>}
-                {comVeicMun > 0 && <> · <span className="text-success">{comVeicMun} com veículo</span></>}
-                {atencaoMun > 0 && (
-                  <> · <span className="text-destructive font-semibold" title={`Maqueiro: ${maqueiroMun} · Cuidados: ${cuidadosMun} · Restrição: ${restricaoMun}`}>
-                    {atencaoMun} c/ atenção
-                  </span></>
-                )}
-              </span>
-              <div className="ml-auto flex items-center gap-1">
-                {idsSemV.length > 0 && (
-                  <button
-                    onClick={() => marcarLote(idsSemV, true)}
-                    className="h-7 px-2 rounded text-[11px] border hover:bg-muted"
-                    title="Selecionar pacientes sem veículo neste município"
-                  >
-                    Selecionar sem veículo
-                  </button>
-                )}
-                <button
-                  onClick={() => marcarLote(idsMun, true)}
-                  className="h-7 px-2 rounded text-[11px] border hover:bg-muted"
-                >Selecionar todos</button>
-              </div>
-            </div>
-
-            {!recolhido && (
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs">
-                  <thead className="bg-card">
-                    <tr className="text-left text-[10px] uppercase tracking-wide text-muted-foreground border-b">
-                      <th className="w-8 px-3 py-2"></th>
-                      <th className="w-16 px-2 py-2 text-center">Horário</th>
-                      <th className="px-2 py-2">Paciente</th>
-                      <th className="px-2 py-2">Unidade</th>
-                      <th className="w-24 px-2 py-2 text-center">Passageiros</th>
-                      <th className="px-2 py-2">Transporte</th>
-                      <th className="w-24 px-2 py-2">Status</th>
-                      <th className="w-32 px-2 py-2 text-right">Ações</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {mun.pacientes.map((p, idx) => {
-                      const semVeic = !p.veiculo_id && !p.veiculo_placa;
-                      const semMot = !p.motorista_id && !p.motorista_nome;
-                      const acompCount = getAcompanhantes(p).length;
-                      const pax = lugaresDeAgendamento(p);
-                      const sit = getStatusIdentificacaoAcompanhantes(p);
-                      const horario = (p.horario_procedimento ?? "").slice(0, 5);
-                      const horarioAnterior = idx > 0 ? (mun.pacientes[idx - 1].horario_procedimento ?? "").slice(0, 5) : null;
-                      const primeiroDoHorario = horario !== horarioAnterior;
-                      const dt = new Date(`${p.data_viagem}T${horario || "00:00"}:00`);
-                      const proximoMin = (dt.getTime() - agora.getTime()) / 60000;
-                      const proximo = proximoMin >= 0 && proximoMin <= 120;
-                      const expandido = expandidos.has(p.id);
-                      const cancelado = p.status === "Cancelado";
-
-                      // ids do mesmo município+horário (para checkbox por horário na primeira linha do grupo)
-                      const idsMesmoHorario = mun.pacientes
-                        .filter((x) => (x.horario_procedimento ?? "").slice(0, 5) === horario && x.status !== "Cancelado")
-                        .map((x) => x.id);
-
-                      return (
-                        <React.Fragment key={p.id}>
-                            <tr
-                              data-row-id={p.id}
-                              className={`border-t hover:bg-muted/40 cursor-pointer ${primeiroDoHorario ? "border-t-2 border-t-muted" : ""} ${cancelado ? "opacity-60" : ""}`}
-                            onClick={() => toggleExpand(p.id)}
-                          >
-                            <td className="px-3 py-2 align-middle" onClick={(e) => e.stopPropagation()}>
-                              <input
-                                type="checkbox"
-                                checked={selecionados.has(p.id)}
-                                disabled={cancelado}
-                                onChange={() => onToggleSel(p.id)}
-                              />
-                            </td>
-                            <td className="px-2 py-2 text-center align-middle" onClick={(e) => e.stopPropagation()}>
-                              {primeiroDoHorario ? (
-                                <label className="inline-flex items-center gap-1 cursor-pointer" title="Selecionar todos deste horário">
-                                  <TriCheckbox ids={idsMesmoHorario} />
-                                  <span className="font-mono font-semibold text-primary text-sm">{horario}</span>
-                                </label>
-                              ) : (
-                                <span className="font-mono text-muted-foreground text-[11px]">{horario}</span>
-                              )}
-                            </td>
-                            <td className="px-2 py-2 align-middle">
-                              <div className="font-semibold text-sm leading-tight">{p.nome_paciente}</div>
-                              <div className="text-[10px] text-muted-foreground">
-                                {p.idade !== null && <>{p.idade} anos</>}
-                                {!compacto && p.cpf && <> · <span className="font-mono">{p.cpf}</span></>}
-                                {!compacto && p.telefone && <> · {p.telefone}</>}
-                              </div>
-                            </td>
-                            <td className="px-2 py-2 align-middle max-w-[220px]">
-                              <div className="truncate text-[12px]" title={p.unidade_destino}>
-                                {p.unidade_destino}
-                              </div>
-                              {!compacto && p.procedimento && (
-                                <div className="text-[10px] text-muted-foreground italic truncate" title={p.procedimento}>
-                                  {p.procedimento}
-                                </div>
-                              )}
-                            </td>
-                            <td className="px-2 py-2 text-center align-middle">
-                              <span
-                                className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-primary/10 text-primary font-semibold"
-                                title={acompCount > 0 ? `Paciente + ${acompCount} acompanhante${acompCount === 1 ? "" : "s"}` : "Somente paciente"}
-                              >
-                                <Users className="h-3 w-3" />
-                                {pax}
-                              </span>
-                              <AlertasBadges row={p} className="mt-1 justify-center" />
-                            </td>
-                            <td className="px-2 py-2 align-middle">
-                              {semVeic ? (
-                                <span className="text-[11px] px-2 py-0.5 rounded bg-warning/20 text-warning font-semibold">Sem veículo</span>
-                              ) : (
-                                <div className="leading-tight">
-                                  <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-success">
-                                    <Truck className="h-3 w-3" />
-                                    {(p.veiculo || p.veiculo_placa) ?? ""}
-                                    {p.veiculo_placa && p.veiculo && <span className="font-mono text-muted-foreground"> · {p.veiculo_placa}</span>}
-                                  </div>
-                                  <div className="text-[10px] text-muted-foreground">
-                                    {semMot ? <span className="text-warning">Motorista pendente</span> : p.motorista_nome}
-                                  </div>
-                                </div>
-                              )}
-                              {proximo && <div className="text-[9px] text-destructive font-semibold mt-0.5">HORÁRIO PRÓXIMO</div>}
-                            </td>
-                            <td className="px-2 py-2 align-middle">
-                              <StatusBadge status={p.status} />
-                            </td>
-                            <td className="px-2 py-2 align-middle" onClick={(e) => e.stopPropagation()}>
-                              <div className="flex items-center gap-0.5 justify-end">
-                                <button
-                                  onClick={() => onDefinirTransporte(p)}
-                                  className="p-1.5 rounded hover:bg-primary/10 text-primary"
-                                  title={semVeic ? "Definir transporte" : "Editar transporte"}
-                                >
-                                  <Truck className="h-3.5 w-3.5" />
-                                </button>
-                                <button onClick={() => window.open(`/voucher/${p.id}`, "_blank")} className="p-1.5 rounded hover:bg-muted" title="Voucher">
-                                  <Printer className="h-3.5 w-3.5" />
-                                </button>
-                                <button onClick={() => onEditar(p)} className="p-1.5 rounded hover:bg-muted text-primary" title="Editar">
-                                  <Pencil className="h-3.5 w-3.5" />
-                                </button>
-                                {!cancelado && (
-                                  <button onClick={() => onCancelar(p)} className="p-1.5 rounded hover:bg-destructive/10 text-destructive" title="Cancelar">
-                                    <X className="h-3.5 w-3.5" />
-                                  </button>
-                                )}
-                              </div>
-                            </td>
-                          </tr>
-                          {expandido && (
-                            <tr key={`${p.id}-detalhes`} className="bg-muted/20 border-t">
-                              <td></td>
-                              <td colSpan={7} className="px-4 py-3">
-                                <div className="space-y-3 text-[11px]">
-                                  {/* 1. Atenções para o transporte */}
-                                  <section className="rounded-lg border bg-card p-3">
-                                    <div className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground mb-2">
-                                      Atenções para o transporte
-                                    </div>
-                                    {temAtencaoOperacional(p) ? (
-                                      <AlertasBadges row={p} size="md" />
-                                    ) : (
-                                      <span className="text-muted-foreground">Nenhuma atenção operacional registrada.</span>
-                                    )}
-                                  </section>
-
-                                  {/* 2. Comorbidades e cuidados — sempre separados */}
-                                  <section className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                    <div className="rounded-lg border border-alerta-comorbidade/40 bg-alerta-comorbidade/10 p-3">
-                                      <div className="text-[10px] font-bold uppercase tracking-wide mb-1">Comorbidades informadas</div>
-                                      {temComorbidade(p)
-                                        ? <div className="whitespace-pre-wrap break-words">{getComorbidades(p)}</div>
-                                        : <div className="text-muted-foreground">Nenhuma comorbidade informada.</div>}
-                                    </div>
-                                    <div className="rounded-lg border border-alerta-cuidado/40 bg-alerta-cuidado/10 p-3">
-                                      <div className="text-[10px] font-bold uppercase tracking-wide mb-1">Cuidados relevantes para o transporte</div>
-                                      {temCuidadosEspeciais(p)
-                                        ? <div className="whitespace-pre-wrap break-words">{getObservacaoTransporte(p)}</div>
-                                        : <div className="text-muted-foreground">Nenhum cuidado especial informado.</div>}
-                                    </div>
-                                  </section>
-                                  {!temComorbidade(p) && !temCuidadosEspeciais(p) && (
-                                    <div className="text-muted-foreground">Nenhuma comorbidade ou cuidado especial informado.</div>
-                                  )}
-
-                                  {/* 3. Observações gerais do agendamento */}
-                                  <section className="rounded-lg border bg-card p-3">
-                                    <div className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground mb-1">Observações do agendamento</div>
-                                    <div className="whitespace-pre-wrap break-words">
-                                      {p.observacoes?.trim() || <span className="text-muted-foreground">Sem observações.</span>}
-                                    </div>
-                                  </section>
-
-                                  {/* 4. Necessidades operacionais */}
-                                  <section className="rounded-lg border bg-card p-3">
-                                    <div className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground mb-2">Necessidades operacionais</div>
-                                    <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-1">
-                                      <div><span className="text-muted-foreground">Maqueiro:</span> <strong>{temMaqueiro(p) ? "Sim" : "Não"}</strong></div>
-                                      <div><span className="text-muted-foreground">Necessidade de veículo:</span> <strong>{RESTRICAO_VEICULO_LABEL[getRestricaoVeiculo(p)]}</strong></div>
-                                      <div><span className="text-muted-foreground">Passageiros:</span> <strong>{pax}</strong></div>
-                                      <div><span className="text-muted-foreground">Acompanhantes:</span> <strong>{acompCount}</strong></div>
-                                      <div className="col-span-2"><span className="text-muted-foreground">Identificação dos acompanhantes:</span> {sit.label}</div>
-                                      <div><span className="text-muted-foreground">Local de embarque:</span> {p.local_saida || "—"}</div>
-                                      <div><span className="text-muted-foreground">Saída:</span> {p.horario_saida?.slice(0, 5) || "—"}</div>
-                                      <div><span className="text-muted-foreground">Retorno:</span> {p.horario_retorno_previsto?.slice(0, 5) || "—"}</div>
-                                      <div><span className="text-muted-foreground">Veículo atual:</span> {(p.veiculo || p.veiculo_placa) ?? "—"}</div>
-                                      <div><span className="text-muted-foreground">Motorista atual:</span> {p.motorista_nome || "—"}</div>
-                                    </div>
-                                  </section>
-
-                                  {/* Dados cadastrais */}
-                                  <section className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-1">
-                                    <div><span className="text-muted-foreground">CPF:</span> <span className="font-mono">{p.cpf}</span></div>
-                                    {p.cns && <div><span className="text-muted-foreground">CNS:</span> <span className="font-mono">{p.cns}</span></div>}
-                                    {p.telefone && <div><span className="text-muted-foreground">Telefone:</span> {p.telefone}</div>}
-                                    {p.cep && <div><span className="text-muted-foreground">CEP:</span> {p.cep}</div>}
-                                    <div className="col-span-2"><span className="text-muted-foreground">Procedimento:</span> {p.procedimento}</div>
-                                    {(p.logradouro || p.bairro || p.cidade) && (
-                                      <div className="col-span-full">
-                                        <span className="text-muted-foreground">Endereço:</span>{" "}
-                                        {[p.logradouro, p.numero, p.bairro, p.cidade, p.estado].filter(Boolean).join(", ")}
-                                      </div>
-                                    )}
-                                  </section>
-                                </div>
-                              </td>
-                            </tr>
-                          )}
-                        </React.Fragment>
-
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
 
 
 
@@ -1528,4 +1178,416 @@ function Lbl({ label, children, full }: { label: string; children: React.ReactNo
 function formatBR(iso: string) {
   const [y, m, d] = iso.split("-");
   return `${d}/${m}/${y}`;
+}
+
+/**
+ * Componente de Navegação entre Datas
+ */
+function DateNavigator({ data, onDateChange, agendamentos }: { 
+  data: string; 
+  onDateChange: (d: string) => void;
+  agendamentos: Agendamento[];
+}) {
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Datas únicas que possuem agendamentos
+  const datasComAgendamentos = useMemo(() => {
+    const set = new Set(agendamentos.map(a => a.data_viagem));
+    return Array.from(set).sort();
+  }, [agendamentos]);
+
+  // Resumo para uma data específica
+  const getResumoData = (d: string) => {
+    const list = agendamentos.filter(a => a.data_viagem === d && a.status !== "Cancelado");
+    const pax = list.reduce((s, a) => s + lugaresDeAgendamento(a), 0);
+    const alocados = list.filter(a => a.veiculo_id || a.veiculo_placa).length;
+    const pendentes = list.length - alocados;
+    return { total: list.length, pax, alocados, pendentes };
+  };
+
+  const currentResumo = getResumoData(data);
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center gap-2">
+          <Calendar className="h-5 w-5 text-primary" />
+          <h2 className="text-xl font-bold tracking-tight">
+            {format(parseISO(data), "EEEE, d 'de' MMMM", { locale: ptBR })}
+          </h2>
+          <div className="flex items-center border rounded-lg bg-card overflow-hidden ml-4">
+            <button 
+              onClick={() => onDateChange(format(subDays(parseISO(data), 1), "yyyy-MM-dd"))}
+              className="p-2 hover:bg-muted border-r transition-colors"
+              title="Data Anterior"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <button 
+              onClick={() => onDateChange(new Date().toISOString().slice(0, 10))}
+              className="px-3 py-1.5 text-xs font-semibold hover:bg-muted transition-colors border-r"
+            >
+              Hoje
+            </button>
+            <button 
+              onClick={() => onDateChange(format(addDays(parseISO(data), 1), "yyyy-MM-dd"))}
+              className="p-2 hover:bg-muted transition-colors"
+              title="Próxima Data"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+          
+          <button
+            onClick={() => setCalendarOpen(!calendarOpen)}
+            className={cn(
+              "h-9 px-3 rounded-md border text-xs font-semibold flex items-center gap-2 hover:bg-muted transition-colors ml-2",
+              calendarOpen ? "bg-muted" : "bg-card"
+            )}
+          >
+            <Calendar className="h-3.5 w-3.5" />
+            Ver calendário de datas
+          </button>
+        </div>
+
+        <div className="hidden md:flex items-center gap-6 text-xs text-muted-foreground bg-card border rounded-xl px-4 py-2">
+          <div className="flex flex-col">
+            <span className="font-bold text-foreground text-sm">{currentResumo.total}</span>
+            <span>agendamentos</span>
+          </div>
+          <div className="w-px h-8 bg-border" />
+          <div className="flex flex-col">
+            <span className="font-bold text-primary text-sm">{currentResumo.pax}</span>
+            <span>passageiros</span>
+          </div>
+          <div className="w-px h-8 bg-border" />
+          <div className="flex flex-col">
+            <span className="font-bold text-warning text-sm">{currentResumo.pendentes}</span>
+            <span>pendentes</span>
+          </div>
+          <div className="w-px h-8 bg-border" />
+          <div className="flex flex-col">
+            <span className="font-bold text-success text-sm">{currentResumo.alocados}</span>
+            <span>alocados</span>
+          </div>
+        </div>
+      </div>
+
+      {calendarOpen && (
+        <div className="relative animate-in fade-in slide-in-from-top-4 duration-300">
+          <div 
+            ref={scrollRef}
+            className="flex gap-3 overflow-x-auto pb-4 pt-1 px-1 scrollbar-hide"
+          >
+            {datasComAgendamentos.map((d) => {
+              const res = getResumoData(d);
+              const ativo = d === data;
+              return (
+                <button
+                  key={d}
+                  onClick={() => onDateChange(d)}
+                  className={cn(
+                    "flex-shrink-0 w-32 p-3 rounded-xl border text-left transition-all",
+                    ativo 
+                      ? "ring-2 ring-primary border-primary bg-primary/5 shadow-md" 
+                      : "bg-card hover:border-primary/40"
+                  )}
+                >
+                  <div className="text-[10px] font-bold uppercase text-muted-foreground mb-1">
+                    {format(parseISO(d), "EEE", { locale: ptBR })}
+                  </div>
+                  <div className="text-lg font-bold mb-2">
+                    {format(parseISO(d), "dd/MM")}
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[10px]">
+                      <span>Pend:</span>
+                      <span className={res.pendentes > 0 ? "font-bold text-warning" : "text-muted-foreground"}>
+                        {res.pendentes}
+                      </span>
+                    </div>
+                    <div className="w-full h-1 bg-muted rounded-full overflow-hidden">
+                      <div 
+                        className="h-full bg-success" 
+                        style={{ width: `${(res.alocados / Math.max(1, res.total)) * 100}%` }} 
+                      />
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Tabela Plana Única por Data
+ */
+function DataFlatTable({ 
+  rows, 
+  originalRows,
+  selecionados, 
+  onToggleSel, 
+  setSelecionados,
+  onEditar,
+  onDefinirTransporte,
+  onCancelar,
+  filtros 
+}: { 
+  rows: Agendamento[]; 
+  originalRows: Agendamento[];
+  selecionados: Set<string>; 
+  onToggleSel: (id: string) => void;
+  setSelecionados: React.Dispatch<React.SetStateAction<Set<string>>>;
+  onEditar: (r: Agendamento) => void;
+  onDefinirTransporte: (r: Agendamento) => void;
+  onCancelar: (r: Agendamento) => void;
+  filtros: {
+    mun: { value: Set<string>; setter: (s: Set<string>) => void };
+    hor: { value: Set<string>; setter: (s: Set<string>) => void };
+    uni: { value: Set<string>; setter: (s: Set<string>) => void };
+    sit: { value: Set<string>; setter: (s: Set<string>) => void };
+  }
+}) {
+  // Opções para os filtros baseadas na data atual (rows da data)
+  const optionsMun = useMemo(() => Array.from(new Set(originalRows.map(r => r.municipio_destino || ""))), [originalRows]);
+  const optionsHor = useMemo(() => Array.from(new Set(originalRows.map(r => (r.horario_procedimento || "").slice(0, 5)))), [originalRows]);
+  const optionsUni = useMemo(() => Array.from(new Set(originalRows.map(r => r.unidade_destino || ""))), [originalRows]);
+  
+  const optionsSit = [
+    { label: "Sem veículo", value: "sem_veiculo" },
+    { label: "Sem motorista", value: "sem_motorista" },
+    { label: "Completo", value: "completo" },
+  ];
+
+  function toggleAll() {
+    if (selecionados.size === rows.length) {
+      setSelecionados(new Set());
+    } else {
+      setSelecionados(new Set(rows.map(r => r.id)));
+    }
+  }
+
+  const allSelected = rows.length > 0 && selecionados.size === rows.length;
+  const someSelected = selecionados.size > 0 && selecionados.size < rows.length;
+
+  if (originalRows.length === 0) {
+    return (
+      <div className="rounded-2xl border-2 border-dashed p-12 text-center bg-muted/5">
+        <Calendar className="h-8 w-8 text-muted-foreground mx-auto mb-4" />
+        <p className="text-muted-foreground">Nenhum agendamento para esta data.</p>
+      </div>
+    );
+  }
+
+  if (rows.length === 0) {
+    return (
+      <div className="rounded-2xl border-2 border-dashed p-12 text-center bg-muted/5">
+        <Filter className="h-8 w-8 text-muted-foreground mx-auto mb-4" />
+        <p className="text-muted-foreground">Nenhum resultado para os filtros selecionados.</p>
+        <button 
+          onClick={() => {
+            filtros.mun.setter(new Set());
+            filtros.hor.setter(new Set());
+            filtros.uni.setter(new Set());
+            filtros.sit.setter(new Set());
+          }}
+          className="mt-4 text-primary font-semibold hover:underline"
+        >
+          Limpar todos os filtros de coluna
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="rounded-2xl border bg-card shadow-sm overflow-hidden">
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs border-collapse">
+          <thead className="bg-muted/30 border-b">
+            <tr className="text-left text-[10px] uppercase tracking-wider text-muted-foreground font-bold">
+              <th className="w-10 px-4 py-3">
+                <input 
+                  type="checkbox" 
+                  checked={allSelected} 
+                  ref={el => { if (el) el.indeterminate = someSelected; }}
+                  onChange={toggleAll}
+                  className="rounded border-input"
+                />
+              </th>
+              <th className="w-24 px-2 py-3">
+                <div className="flex items-center gap-1">
+                  Horário
+                  <ExcelColumnFilter 
+                    label="Horário"
+                    options={optionsHor}
+                    selectedValues={filtros.hor.value}
+                    onApply={filtros.hor.setter}
+                    onClear={() => filtros.hor.setter(new Set())}
+                  />
+                </div>
+              </th>
+              <th className="px-2 py-3">Paciente</th>
+              <th className="w-32 px-2 py-3">
+                <div className="flex items-center gap-1">
+                  Município
+                  <ExcelColumnFilter 
+                    label="Município"
+                    options={optionsMun}
+                    selectedValues={filtros.mun.value}
+                    onApply={filtros.mun.setter}
+                    onClear={() => filtros.mun.setter(new Set())}
+                  />
+                </div>
+              </th>
+              <th className="w-40 px-2 py-3">
+                <div className="flex items-center gap-1">
+                  Unidade
+                  <ExcelColumnFilter 
+                    label="Unidade"
+                    options={optionsUni}
+                    selectedValues={filtros.uni.value}
+                    onApply={filtros.uni.setter}
+                    onClear={() => filtros.uni.setter(new Set())}
+                  />
+                </div>
+              </th>
+              <th className="w-20 px-2 py-3 text-center">Pax</th>
+              <th className="w-40 px-2 py-3">Atenção</th>
+              <th className="w-48 px-2 py-3">Transporte</th>
+              <th className="w-32 px-2 py-3">
+                <div className="flex items-center gap-1">
+                  Situação
+                  <ExcelColumnFilter 
+                    label="Situação"
+                    options={optionsSit.map(o => o.label)}
+                    selectedValues={new Set(Array.from(filtros.sit.value).map(v => optionsSit.find(o => o.value === v)?.label || ""))}
+                    onApply={(labels) => {
+                      const values = new Set(Array.from(labels).map(l => optionsSit.find(o => o.label === l)?.value || "").filter(Boolean));
+                      filtros.sit.setter(values);
+                    }}
+                    onClear={() => filtros.sit.setter(new Set())}
+                  />
+                </div>
+              </th>
+              <th className="w-16 px-4 py-3 text-right">Ações</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {rows.map((r) => {
+              const temTransporte = !!(r.veiculo_id || r.veiculo_placa);
+              const pax = lugaresDeAgendamento(r);
+              const cancelado = r.status === "Cancelado";
+              
+              return (
+                <tr 
+                  key={r.id} 
+                  data-row-id={r.id}
+                  className={cn(
+                    "hover:bg-muted/30 transition-colors",
+                    cancelado && "opacity-50 grayscale bg-muted/10",
+                    selecionados.has(r.id) && "bg-primary/5"
+                  )}
+                >
+                  <td className="px-4 py-3">
+                    <input 
+                      type="checkbox" 
+                      checked={selecionados.has(r.id)} 
+                      onChange={() => onToggleSel(r.id)}
+                      className="rounded border-input"
+                      disabled={cancelado}
+                    />
+                  </td>
+                  <td className="px-2 py-3 font-mono font-medium">
+                    {(r.horario_procedimento || "").slice(0, 5)}
+                  </td>
+                  <td className="px-2 py-3">
+                    <div className="flex flex-col">
+                      <span className="font-semibold text-foreground">{r.nome_paciente}</span>
+                      <span className="text-[10px] text-muted-foreground truncate max-w-[150px]">{r.procedimento}</span>
+                    </div>
+                  </td>
+                  <td className="px-2 py-3 text-muted-foreground uppercase text-[10px] font-bold">
+                    {r.municipio_destino}
+                  </td>
+                  <td className="px-2 py-3 text-muted-foreground truncate max-w-[160px]">
+                    {r.unidade_destino}
+                  </td>
+                  <td className="px-2 py-3 text-center">
+                    <span className={cn(
+                      "inline-flex items-center justify-center min-w-5 h-5 px-1 rounded bg-muted text-[10px] font-bold",
+                      pax > 1 && "bg-primary/10 text-primary border border-primary/20"
+                    )}>
+                      {pax}
+                    </span>
+                  </td>
+                  <td className="px-2 py-3">
+                    {temAtencaoOperacional(r) && <AlertasBadges row={r} size="xs" />}
+                  </td>
+                  <td className="px-2 py-3">
+                    {temTransporte ? (
+                      <div className="flex flex-col gap-0.5">
+                        <div className="flex items-center gap-1.5 text-success font-medium">
+                          <Truck className="h-3 w-3" />
+                          <span className="truncate max-w-[120px]">{r.veiculo || r.veiculo_placa}</span>
+                        </div>
+                        {r.motorista_nome && (
+                          <div className="flex items-center gap-1.5 text-muted-foreground text-[10px]">
+                            <Users className="h-3 w-3" />
+                            <span className="truncate max-w-[120px]">{r.motorista_nome}</span>
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <span className="text-warning text-[10px] font-bold uppercase flex items-center gap-1">
+                        <AlertTriangle className="h-3 w-3" /> Sem veículo
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-2 py-3">
+                    {!temTransporte ? (
+                      <span className="px-2 py-0.5 rounded-full bg-warning/10 text-warning text-[9px] font-bold uppercase border border-warning/20">Aguardando</span>
+                    ) : (!!(r.motorista_id || r.motorista_nome) ? (
+                      <span className="px-2 py-0.5 rounded-full bg-success/10 text-success text-[9px] font-bold uppercase border border-success/20">Completo</span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-full bg-info/10 text-info text-[9px] font-bold uppercase border border-info/20">Sem Motorista</span>
+                    ))}
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <div className="flex items-center justify-end gap-1">
+                      <button 
+                        onClick={() => onDefinirTransporte(r)}
+                        className="p-1.5 hover:bg-muted rounded text-primary transition-colors"
+                        title="Definir Transporte"
+                      >
+                        <Truck className="h-4 w-4" />
+                      </button>
+                      <button 
+                        onClick={() => onEditar(r)}
+                        className="p-1.5 hover:bg-muted rounded text-muted-foreground transition-colors"
+                        title="Editar Agendamento"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      <button 
+                        onClick={() => onCancelar(r)}
+                        className="p-1.5 hover:bg-muted rounded text-destructive transition-colors"
+                        title="Cancelar"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
 }
