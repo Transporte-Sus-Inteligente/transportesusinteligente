@@ -19,23 +19,33 @@ import { listarMotoristas } from "@/lib/motoristas";
 import { exportarExcel, gerarRelatorioPDF } from "@/lib/exporters";
 import { PageHeader } from "@/components/AppShell";
 import { StatusBadge } from "@/components/StatusBadge";
-import { Download, Pencil, X, Save, Printer, Truck, FileDown, CalendarPlus, AlertTriangle, Info, Lock, Users, ChevronDown, ChevronRight, SlidersHorizontal, Clock, Car } from "lucide-react";
+import { 
+  Download, Pencil, X, Save, Printer, Truck, FileDown, 
+  CalendarPlus, AlertTriangle, Info, Lock, Users, 
+  ChevronDown, ChevronRight, SlidersHorizontal, Clock, 
+  Car, Calendar, ChevronLeft, Search, Filter, MoreHorizontal,
+  HeartPulse, Stethoscope, ClipboardList, Upload
+} from "lucide-react";
 import { UnidadeCombobox, MunicipioCombobox } from "@/components/UnidadeCombobox";
 import { localizarViagemPorHorarioPaciente, viagensDoVeiculoNaData, type ViagemExistente } from "@/lib/viagens";
 import { detectarProximidade, MOTIVO_LABEL, type AgendamentoProximo } from "@/lib/proximidade";
 import { useAuth } from "@/lib/auth";
 import { LoteTransporteDialog } from "@/components/LoteTransporteDialog";
 import { ImportarAgendamentosDialog } from "@/components/ImportarAgendamentosDialog";
-import { Upload, Stethoscope, HeartPulse, ClipboardList } from "lucide-react";
 import {
   temMaqueiro, temCuidadosEspeciais, temRestricaoVeiculo, temComorbidade,
   temAtencaoOperacional, getObservacaoTransporte,
-  getComorbidades, temPrioridadeCarroPasseio,
+  getComorbidades, temPrioridadeCarroPasseio, obterAlertasOperacionais,
+  ALERTA_LABEL
 } from "@/lib/alertasOperacionais";
 import { AlertasBadges, AlertaBadge, BadgePrioridadeNaoAtendida } from "@/components/AlertasBadges";
 import { PlanejarPorVeiculoDialog } from "@/components/PlanejarPorVeiculoDialog";
 import { RelatorioApoioLogisticoDialog } from "@/components/RelatorioApoioLogisticoDialog";
 import { PacienteDropdown } from "@/components/PacienteDropdown";
+import { ExcelColumnFilter } from "@/components/ExcelColumnFilter";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { format, addDays, subDays, parseISO, isSameDay } from "date-fns";
+import { ptBR } from "date-fns/locale";
 
 import { aplicarRegraEmbarque, LOCAL_EMBARQUE_RESIDENCIA, saidaExigeResidencia } from "@/lib/embarque";
 
