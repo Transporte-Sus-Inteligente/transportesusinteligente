@@ -83,10 +83,18 @@ function BaseDados() {
   const qc = useQueryClient();
   const { data: rows = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
 
-  const [data, setData] = useState("");
+  const [data, setData] = useState(() => new Date().toISOString().slice(0, 10));
+  const [aba, setAba] = useState<"pendentes" | "alocados" | "todos">("pendentes");
+  
+  // Filtros tipo Excel (Sets de valores selecionados)
+  const [filtrosMun, setFiltrosMun] = useState<Set<string>>(new Set());
+  const [filtrosHor, setFiltrosHor] = useState<Set<string>>(new Set());
+  const [filtrosUni, setFiltrosUni] = useState<Set<string>>(new Set());
+  const [filtrosSit, setFiltrosSit] = useState<Set<string>>(new Set());
+
   const [importOpen, setImportOpen] = useState(false);
   const [paciente, setPaciente] = useState("");
-  const [municipio, setMunicipio] = useState("");
+  const [municipio, setMunicipio] = useState(""); // Mantido para o dropdown legado/auxiliar se necessário
   const [unidade, setUnidade] = useState("");
   const [procedimento, setProcedimento] = useState("");
   const [horarioFiltro, setHorarioFiltro] = useState("");
@@ -123,26 +131,34 @@ function BaseDados() {
   function limparSel() { setSelecionados(new Set()); }
 
   const filtered = useMemo(() => {
-    const arr = rows.filter((r) => {
+    let arr = rows.filter((r) => {
+      // 1. Data (Obrigatório por ser a única separação)
       if (data && r.data_viagem !== data) return false;
+
+      // 2. Abas (Pendentes / Alocados / Todos)
+      const temTransporte = !!(r.veiculo_id || r.veiculo_placa);
+      if (aba === "pendentes" && temTransporte) return false;
+      if (aba === "alocados" && !temTransporte) return false;
+
+      // 3. Filtros Excel (Sets)
+      if (filtrosMun.size > 0 && !filtrosMun.has(r.municipio_destino || "")) return false;
+      if (filtrosHor.size > 0 && !filtrosHor.has((r.horario_procedimento || "").slice(0, 5))) return false;
+      if (filtrosUni.size > 0 && !filtrosUni.has(r.unidade_destino || "")) return false;
+      
+      const situacaoAg = !temTransporte ? "sem_veiculo" : (!!(r.motorista_id || r.motorista_nome) ? "completo" : "sem_motorista");
+      if (filtrosSit.size > 0 && !filtrosSit.has(situacaoAg)) return false;
+
+      // 4. Outros filtros (Busca por paciente, etc)
       if (paciente && !(r.nome_paciente.toLowerCase().includes(paciente.toLowerCase()) || r.cpf.includes(paciente))) return false;
-      if (municipio && !r.municipio_destino.toLowerCase().includes(municipio.toLowerCase())) return false;
-      if (unidade && !r.unidade_destino.toLowerCase().includes(unidade.toLowerCase())) return false;
       if (procedimento && !r.procedimento.toLowerCase().includes(procedimento.toLowerCase())) return false;
-      if (horarioFiltro && r.horario_procedimento.slice(0, 5) !== horarioFiltro) return false;
       if (tipoFiltro && (r as { tipo_transporte?: string }).tipo_transporte !== tipoFiltro) return false;
       if (status && r.status !== status) return false;
-      const comV = !!(r.veiculo_id || r.veiculo_placa);
-      const comM = !!(r.motorista_id || r.motorista_nome);
+      
       const pax = lugaresDeAgendamento(r);
-      if (situacao === "sem_veiculo" && comV) return false;
-      if (situacao === "com_veiculo" && !comV) return false;
-      if (situacao === "sem_motorista" && comM) return false;
-      if (situacao === "completo" && !(comV && comM)) return false;
-      if (situacao === "capacidade_pendente" && comV) return false;
       if (faixaPax === "1" && pax !== 1) return false;
       if (faixaPax === "2" && pax !== 2) return false;
       if (faixaPax === "3+" && pax < 3) return false;
+      
       const rest = getRestricaoVeiculo(r);
       if (restricao && rest !== restricao) return false;
       if (maqueiroFiltro === "sim" && !temMaqueiro(r)) return false;
@@ -151,31 +167,31 @@ function BaseDados() {
       if (cuidadosFiltro === "nao" && temCuidadosEspeciais(r)) return false;
       if (atencaoFiltro === "sim" && !temAtencaoOperacional(r)) return false;
       if (atencaoFiltro === "nao" && temAtencaoOperacional(r)) return false;
+      
       return true;
     });
+
     function prioridadeAtencao(r: Agendamento): number {
       if (temRestricaoVeiculo(r)) return 0;
       if (temMaqueiro(r)) return 1;
       if (temCuidadosEspeciais(r)) return 2;
       return 9;
     }
+
     return [...arr].sort((a, b) => {
-      const pa = prioridadeMunicipio(a.municipio_destino ?? "");
-      const pb = prioridadeMunicipio(b.municipio_destino ?? "");
-      if (pa !== pb) return pa - pb;
       if (atencoesPrimeiro) {
         const aa = prioridadeAtencao(a);
         const ab = prioridadeAtencao(b);
         if (aa !== ab) return aa - ab;
       }
       return (
-        (a.municipio_destino ?? "").localeCompare(b.municipio_destino ?? "", "pt-BR") ||
         (a.horario_procedimento ?? "").localeCompare(b.horario_procedimento ?? "") ||
+        (a.municipio_destino ?? "").localeCompare(b.municipio_destino ?? "", "pt-BR") ||
         (a.unidade_destino ?? "").localeCompare(b.unidade_destino ?? "", "pt-BR") ||
         (a.nome_paciente ?? "").localeCompare(b.nome_paciente ?? "", "pt-BR")
       );
     });
-  }, [rows, data, paciente, municipio, unidade, procedimento, horarioFiltro, tipoFiltro, status, situacao, faixaPax, restricao, maqueiroFiltro, cuidadosFiltro, atencaoFiltro, atencoesPrimeiro]);
+  }, [rows, data, aba, filtrosMun, filtrosHor, filtrosUni, filtrosSit, paciente, procedimento, tipoFiltro, status, faixaPax, restricao, maqueiroFiltro, cuidadosFiltro, atencaoFiltro, atencoesPrimeiro]);
 
   const kpis = useMemo(() => {
     const ativos = filtered.filter((r) => r.status !== "Cancelado");
