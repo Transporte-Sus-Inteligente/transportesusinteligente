@@ -1179,3 +1179,415 @@ function formatBR(iso: string) {
   const [y, m, d] = iso.split("-");
   return `${d}/${m}/${y}`;
 }
+
+/**
+ * Componente de Navegação entre Datas
+ */
+function DateNavigator({ data, onDateChange, agendamentos }: { 
+  data: string; 
+  onDateChange: (d: string) => void;
+  agendamentos: Agendamento[];
+}) {
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Datas únicas que possuem agendamentos
+  const datasComAgendamentos = useMemo(() => {
+    const set = new Set(agendamentos.map(a => a.data_viagem));
+    return Array.from(set).sort();
+  }, [agendamentos]);
+
+  // Resumo para uma data específica
+  const getResumoData = (d: string) => {
+    const list = agendamentos.filter(a => a.data_viagem === d && a.status !== "Cancelado");
+    const pax = list.reduce((s, a) => s + lugaresDeAgendamento(a), 0);
+    const alocados = list.filter(a => a.veiculo_id || a.veiculo_placa).length;
+    const pendentes = list.length - alocados;
+    return { total: list.length, pax, alocados, pendentes };
+  };
+
+  const currentResumo = getResumoData(data);
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center gap-2">
+          <Calendar className="h-5 w-5 text-primary" />
+          <h2 className="text-xl font-bold tracking-tight">
+            {format(parseISO(data), "EEEE, d 'de' MMMM", { locale: ptBR })}
+          </h2>
+          <div className="flex items-center border rounded-lg bg-card overflow-hidden ml-4">
+            <button 
+              onClick={() => onDateChange(format(subDays(parseISO(data), 1), "yyyy-MM-dd"))}
+              className="p-2 hover:bg-muted border-r transition-colors"
+              title="Data Anterior"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <button 
+              onClick={() => onDateChange(new Date().toISOString().slice(0, 10))}
+              className="px-3 py-1.5 text-xs font-semibold hover:bg-muted transition-colors border-r"
+            >
+              Hoje
+            </button>
+            <button 
+              onClick={() => onDateChange(format(addDays(parseISO(data), 1), "yyyy-MM-dd"))}
+              className="p-2 hover:bg-muted transition-colors"
+              title="Próxima Data"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+          
+          <button
+            onClick={() => setCalendarOpen(!calendarOpen)}
+            className={cn(
+              "h-9 px-3 rounded-md border text-xs font-semibold flex items-center gap-2 hover:bg-muted transition-colors ml-2",
+              calendarOpen ? "bg-muted" : "bg-card"
+            )}
+          >
+            <Calendar className="h-3.5 w-3.5" />
+            Ver calendário de datas
+          </button>
+        </div>
+
+        <div className="hidden md:flex items-center gap-6 text-xs text-muted-foreground bg-card border rounded-xl px-4 py-2">
+          <div className="flex flex-col">
+            <span className="font-bold text-foreground text-sm">{currentResumo.total}</span>
+            <span>agendamentos</span>
+          </div>
+          <div className="w-px h-8 bg-border" />
+          <div className="flex flex-col">
+            <span className="font-bold text-primary text-sm">{currentResumo.pax}</span>
+            <span>passageiros</span>
+          </div>
+          <div className="w-px h-8 bg-border" />
+          <div className="flex flex-col">
+            <span className="font-bold text-warning text-sm">{currentResumo.pendentes}</span>
+            <span>pendentes</span>
+          </div>
+          <div className="w-px h-8 bg-border" />
+          <div className="flex flex-col">
+            <span className="font-bold text-success text-sm">{currentResumo.alocados}</span>
+            <span>alocados</span>
+          </div>
+        </div>
+      </div>
+
+      {calendarOpen && (
+        <div className="relative animate-in fade-in slide-in-from-top-4 duration-300">
+          <div 
+            ref={scrollRef}
+            className="flex gap-3 overflow-x-auto pb-4 pt-1 px-1 scrollbar-hide"
+          >
+            {datasComAgendamentos.map((d) => {
+              const res = getResumoData(d);
+              const ativo = d === data;
+              return (
+                <button
+                  key={d}
+                  onClick={() => onDateChange(d)}
+                  className={cn(
+                    "flex-shrink-0 w-32 p-3 rounded-xl border text-left transition-all",
+                    ativo 
+                      ? "ring-2 ring-primary border-primary bg-primary/5 shadow-md" 
+                      : "bg-card hover:border-primary/40"
+                  )}
+                >
+                  <div className="text-[10px] font-bold uppercase text-muted-foreground mb-1">
+                    {format(parseISO(d), "EEE", { locale: ptBR })}
+                  </div>
+                  <div className="text-lg font-bold mb-2">
+                    {format(parseISO(d), "dd/MM")}
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[10px]">
+                      <span>Pend:</span>
+                      <span className={res.pendentes > 0 ? "font-bold text-warning" : "text-muted-foreground"}>
+                        {res.pendentes}
+                      </span>
+                    </div>
+                    <div className="w-full h-1 bg-muted rounded-full overflow-hidden">
+                      <div 
+                        className="h-full bg-success" 
+                        style={{ width: `${(res.alocados / Math.max(1, res.total)) * 100}%` }} 
+                      />
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Tabela Plana Única por Data
+ */
+function DataFlatTable({ 
+  rows, 
+  originalRows,
+  selecionados, 
+  onToggleSel, 
+  setSelecionados,
+  onEditar,
+  onDefinirTransporte,
+  onCancelar,
+  filtros 
+}: { 
+  rows: Agendamento[]; 
+  originalRows: Agendamento[];
+  selecionados: Set<string>; 
+  onToggleSel: (id: string) => void;
+  setSelecionados: React.Dispatch<React.SetStateAction<Set<string>>>;
+  onEditar: (r: Agendamento) => void;
+  onDefinirTransporte: (r: Agendamento) => void;
+  onCancelar: (r: Agendamento) => void;
+  filtros: {
+    mun: { value: Set<string>; setter: (s: Set<string>) => void };
+    hor: { value: Set<string>; setter: (s: Set<string>) => void };
+    uni: { value: Set<string>; setter: (s: Set<string>) => void };
+    sit: { value: Set<string>; setter: (s: Set<string>) => void };
+  }
+}) {
+  // Opções para os filtros baseadas na data atual (rows da data)
+  const optionsMun = useMemo(() => Array.from(new Set(originalRows.map(r => r.municipio_destino || ""))), [originalRows]);
+  const optionsHor = useMemo(() => Array.from(new Set(originalRows.map(r => (r.horario_procedimento || "").slice(0, 5)))), [originalRows]);
+  const optionsUni = useMemo(() => Array.from(new Set(originalRows.map(r => r.unidade_destino || ""))), [originalRows]);
+  
+  const optionsSit = [
+    { label: "Sem veículo", value: "sem_veiculo" },
+    { label: "Sem motorista", value: "sem_motorista" },
+    { label: "Completo", value: "completo" },
+  ];
+
+  function toggleAll() {
+    if (selecionados.size === rows.length) {
+      setSelecionados(new Set());
+    } else {
+      setSelecionados(new Set(rows.map(r => r.id)));
+    }
+  }
+
+  const allSelected = rows.length > 0 && selecionados.size === rows.length;
+  const someSelected = selecionados.size > 0 && selecionados.size < rows.length;
+
+  if (originalRows.length === 0) {
+    return (
+      <div className="rounded-2xl border-2 border-dashed p-12 text-center bg-muted/5">
+        <Calendar className="h-8 w-8 text-muted-foreground mx-auto mb-4" />
+        <p className="text-muted-foreground">Nenhum agendamento para esta data.</p>
+      </div>
+    );
+  }
+
+  if (rows.length === 0) {
+    return (
+      <div className="rounded-2xl border-2 border-dashed p-12 text-center bg-muted/5">
+        <Filter className="h-8 w-8 text-muted-foreground mx-auto mb-4" />
+        <p className="text-muted-foreground">Nenhum resultado para os filtros selecionados.</p>
+        <button 
+          onClick={() => {
+            filtros.mun.setter(new Set());
+            filtros.hor.setter(new Set());
+            filtros.uni.setter(new Set());
+            filtros.sit.setter(new Set());
+          }}
+          className="mt-4 text-primary font-semibold hover:underline"
+        >
+          Limpar todos os filtros de coluna
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="rounded-2xl border bg-card shadow-sm overflow-hidden">
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs border-collapse">
+          <thead className="bg-muted/30 border-b">
+            <tr className="text-left text-[10px] uppercase tracking-wider text-muted-foreground font-bold">
+              <th className="w-10 px-4 py-3">
+                <input 
+                  type="checkbox" 
+                  checked={allSelected} 
+                  ref={el => { if (el) el.indeterminate = someSelected; }}
+                  onChange={toggleAll}
+                  className="rounded border-input"
+                />
+              </th>
+              <th className="w-24 px-2 py-3">
+                <div className="flex items-center gap-1">
+                  Horário
+                  <ExcelColumnFilter 
+                    label="Horário"
+                    options={optionsHor}
+                    selectedValues={filtros.hor.value}
+                    onApply={filtros.hor.setter}
+                    onClear={() => filtros.hor.setter(new Set())}
+                  />
+                </div>
+              </th>
+              <th className="px-2 py-3">Paciente</th>
+              <th className="w-32 px-2 py-3">
+                <div className="flex items-center gap-1">
+                  Município
+                  <ExcelColumnFilter 
+                    label="Município"
+                    options={optionsMun}
+                    selectedValues={filtros.mun.value}
+                    onApply={filtros.mun.setter}
+                    onClear={() => filtros.mun.setter(new Set())}
+                  />
+                </div>
+              </th>
+              <th className="w-40 px-2 py-3">
+                <div className="flex items-center gap-1">
+                  Unidade
+                  <ExcelColumnFilter 
+                    label="Unidade"
+                    options={optionsUni}
+                    selectedValues={filtros.uni.value}
+                    onApply={filtros.uni.setter}
+                    onClear={() => filtros.uni.setter(new Set())}
+                  />
+                </div>
+              </th>
+              <th className="w-20 px-2 py-3 text-center">Pax</th>
+              <th className="w-40 px-2 py-3">Atenção</th>
+              <th className="w-48 px-2 py-3">Transporte</th>
+              <th className="w-32 px-2 py-3">
+                <div className="flex items-center gap-1">
+                  Situação
+                  <ExcelColumnFilter 
+                    label="Situação"
+                    options={optionsSit.map(o => o.label)}
+                    selectedValues={new Set(Array.from(filtros.sit.value).map(v => optionsSit.find(o => o.value === v)?.label || ""))}
+                    onApply={(labels) => {
+                      const values = new Set(Array.from(labels).map(l => optionsSit.find(o => o.label === l)?.value || "").filter(Boolean));
+                      filtros.sit.setter(values);
+                    }}
+                    onClear={() => filtros.sit.setter(new Set())}
+                  />
+                </div>
+              </th>
+              <th className="w-16 px-4 py-3 text-right">Ações</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {rows.map((r) => {
+              const temTransporte = !!(r.veiculo_id || r.veiculo_placa);
+              const pax = lugaresDeAgendamento(r);
+              const cancelado = r.status === "Cancelado";
+              
+              return (
+                <tr 
+                  key={r.id} 
+                  data-row-id={r.id}
+                  className={cn(
+                    "hover:bg-muted/30 transition-colors",
+                    cancelado && "opacity-50 grayscale bg-muted/10",
+                    selecionados.has(r.id) && "bg-primary/5"
+                  )}
+                >
+                  <td className="px-4 py-3">
+                    <input 
+                      type="checkbox" 
+                      checked={selecionados.has(r.id)} 
+                      onChange={() => onToggleSel(r.id)}
+                      className="rounded border-input"
+                      disabled={cancelado}
+                    />
+                  </td>
+                  <td className="px-2 py-3 font-mono font-medium">
+                    {(r.horario_procedimento || "").slice(0, 5)}
+                  </td>
+                  <td className="px-2 py-3">
+                    <div className="flex flex-col">
+                      <span className="font-semibold text-foreground">{r.nome_paciente}</span>
+                      <span className="text-[10px] text-muted-foreground truncate max-w-[150px]">{r.procedimento}</span>
+                    </div>
+                  </td>
+                  <td className="px-2 py-3 text-muted-foreground uppercase text-[10px] font-bold">
+                    {r.municipio_destino}
+                  </td>
+                  <td className="px-2 py-3 text-muted-foreground truncate max-w-[160px]">
+                    {r.unidade_destino}
+                  </td>
+                  <td className="px-2 py-3 text-center">
+                    <span className={cn(
+                      "inline-flex items-center justify-center min-w-5 h-5 px-1 rounded bg-muted text-[10px] font-bold",
+                      pax > 1 && "bg-primary/10 text-primary border border-primary/20"
+                    )}>
+                      {pax}
+                    </span>
+                  </td>
+                  <td className="px-2 py-3">
+                    {temAtencaoOperacional(r) && <AlertasBadges row={r} size="xs" />}
+                  </td>
+                  <td className="px-2 py-3">
+                    {temTransporte ? (
+                      <div className="flex flex-col gap-0.5">
+                        <div className="flex items-center gap-1.5 text-success font-medium">
+                          <Truck className="h-3 w-3" />
+                          <span className="truncate max-w-[120px]">{r.veiculo || r.veiculo_placa}</span>
+                        </div>
+                        {r.motorista_nome && (
+                          <div className="flex items-center gap-1.5 text-muted-foreground text-[10px]">
+                            <Users className="h-3 w-3" />
+                            <span className="truncate max-w-[120px]">{r.motorista_nome}</span>
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <span className="text-warning text-[10px] font-bold uppercase flex items-center gap-1">
+                        <AlertTriangle className="h-3 w-3" /> Sem veículo
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-2 py-3">
+                    {!temTransporte ? (
+                      <span className="px-2 py-0.5 rounded-full bg-warning/10 text-warning text-[9px] font-bold uppercase border border-warning/20">Aguardando</span>
+                    ) : (!!(r.motorista_id || r.motorista_nome) ? (
+                      <span className="px-2 py-0.5 rounded-full bg-success/10 text-success text-[9px] font-bold uppercase border border-success/20">Completo</span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-full bg-info/10 text-info text-[9px] font-bold uppercase border border-info/20">Sem Motorista</span>
+                    ))}
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <div className="flex items-center justify-end gap-1">
+                      <button 
+                        onClick={() => onDefinirTransporte(r)}
+                        className="p-1.5 hover:bg-muted rounded text-primary transition-colors"
+                        title="Definir Transporte"
+                      >
+                        <Truck className="h-4 w-4" />
+                      </button>
+                      <button 
+                        onClick={() => onEditar(r)}
+                        className="p-1.5 hover:bg-muted rounded text-muted-foreground transition-colors"
+                        title="Editar Agendamento"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      <button 
+                        onClick={() => onCancelar(r)}
+                        className="p-1.5 hover:bg-muted rounded text-destructive transition-colors"
+                        title="Cancelar"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
