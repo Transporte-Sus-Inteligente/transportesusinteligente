@@ -35,6 +35,7 @@ import {
 import { AlertasBadges, AlertaBadge, BadgePrioridadeNaoAtendida } from "@/components/AlertasBadges";
 import { PlanejarPorVeiculoDialog } from "@/components/PlanejarPorVeiculoDialog";
 import { RelatorioApoioLogisticoDialog } from "@/components/RelatorioApoioLogisticoDialog";
+import { PacienteDropdown } from "@/components/PacienteDropdown";
 
 import { aplicarRegraEmbarque, LOCAL_EMBARQUE_RESIDENCIA, saidaExigeResidencia } from "@/lib/embarque";
 
@@ -288,7 +289,22 @@ function BaseDados() {
         </div>
 
         {/* Filtros compactos */}
-        <div className="rounded-xl border bg-card p-3 space-y-2">
+        <div className="rounded-xl border bg-card p-3 space-y-3">
+          <div className="flex flex-wrap gap-2 items-center">
+            <PacienteDropdown
+              pacientes={filtered}
+              selecionados={selecionados}
+              onToggle={toggleSel}
+              onLimpar={limparSel}
+              onSelecionarVisiveis={(ids) => {
+                setSelecionados(s => {
+                  const n = new Set(s);
+                  for (const id of ids) n.add(id);
+                  return n;
+                });
+              }}
+            />
+          </div>
           <div className="flex flex-wrap gap-2 items-center">
             <input type="date" value={data} onChange={(e) => setData(e.target.value)} className="filter" />
             <input placeholder="Município" value={municipio} onChange={(e) => setMunicipio(e.target.value)} className="filter" />
@@ -652,9 +668,9 @@ function GruposLogistica({ rows, compacto, onDefinirTransporte, onEditar, onCanc
 
                       return (
                         <React.Fragment key={p.id}>
-                          <tr
-
-                            className={`border-t hover:bg-muted/40 cursor-pointer ${primeiroDoHorario ? "border-t-2 border-t-muted" : ""} ${cancelado ? "opacity-60" : ""}`}
+                            <tr
+                              data-row-id={p.id}
+                              className={`border-t hover:bg-muted/40 cursor-pointer ${primeiroDoHorario ? "border-t-2 border-t-muted" : ""} ${cancelado ? "opacity-60" : ""}`}
                             onClick={() => toggleExpand(p.id)}
                           >
                             <td className="px-3 py-2 align-middle" onClick={(e) => e.stopPropagation()}>
