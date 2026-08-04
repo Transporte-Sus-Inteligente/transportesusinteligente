@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useEffect } from "react";
-import { Check, ChevronsUpDown, Search, X, Users, AlertTriangle, Maqueiro, HeartPulse, Stethoscope, Car, Info, ChevronDown, ChevronRight } from "lucide-react";
+import { Check, ChevronsUpDown, Search, X, Users, AlertTriangle, HeartPulse, Stethoscope, Car, Info, ChevronDown, ChevronRight, Clock } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
@@ -222,7 +222,7 @@ export function PacienteDropdown({
                           <div className="flex flex-wrap gap-1 mt-1">
                             {alertas.map(a => (
                               <Badge key={a} variant="outline" className="h-5 text-[9px] px-1.5 border-warning/50 text-warning bg-warning/5 uppercase font-bold">
-                                {a === 'maqueiro' && <Maqueiro className="h-2.5 w-2.5 mr-1" />}
+                                {a === 'maqueiro' && <HeartPulse className="h-2.5 w-2.5 mr-1" />}
                                 {a === 'comorbidade' && <HeartPulse className="h-2.5 w-2.5 mr-1" />}
                                 {a === 'cuidados_especiais' && <Stethoscope className="h-2.5 w-2.5 mr-1" />}
                                 {a === 'restricao_veiculo' && <Car className="h-2.5 w-2.5 mr-1" />}
