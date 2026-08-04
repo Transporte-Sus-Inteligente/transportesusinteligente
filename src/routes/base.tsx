@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState, useRef } from "react";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import {
   atualizarAgendamento, cancelarAgendamento, listarAgendamentos,
