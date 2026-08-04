@@ -420,7 +420,89 @@ function BaseDados() {
         />
       </div>
 
-      {/* Barra fixa inferior... (Mantida no lugar) */}
+      {/* Barra fixa inferior de seleção em lote */}
+      {selecionados.size > 0 && (() => {
+        const sel = filtered.filter((r) => selecionados.has(r.id));
+        const acomp = sel.reduce((s, p) => s + getAcompanhantes(p).length, 0);
+        const pax = sel.reduce((s, p) => s + lugaresDeAgendamento(p), 0);
+        const muns = new Set(sel.map((p) => p.municipio_destino)).size;
+        const horarios = new Set(sel.map((p) => (p.horario_procedimento ?? "").slice(0, 5))).size;
+        const unis = new Set(sel.map((p) => `${p.municipio_destino}|${p.unidade_destino}`)).size;
+        const jaCom = sel.filter((p) => p.veiculo_id || p.veiculo_placa).length;
+        return (
+          <div className="fixed bottom-0 left-0 right-0 z-30 border-t bg-card/95 backdrop-blur shadow-lg px-4 py-3 flex flex-wrap items-center gap-3">
+            <Users className="h-4 w-4 text-primary" />
+            <span className="text-sm font-semibold">
+              {sel.length} paciente(s) · {acomp} acomp. · <span className="text-primary">{pax} passageiros</span>
+            </span>
+            <span className="text-xs text-muted-foreground">
+              {muns} município(s) · {horarios} horário(s) · {unis} unidade(s)
+            </span>
+            {jaCom > 0 && (
+              <span className="text-xs inline-flex items-center gap-1 px-2 py-0.5 rounded bg-warning/15 text-warning font-semibold">
+                <AlertTriangle className="h-3 w-3" /> {jaCom} já com veículo — será solicitada confirmação
+              </span>
+            )}
+            {avisoPrune > 0 && (
+              <span className="text-xs text-muted-foreground italic">
+                ({avisoPrune} removido(s) da seleção pelo filtro)
+              </span>
+            )}
+            <div className="ml-auto flex gap-2">
+              <button onClick={limparSel} className="h-9 px-3 rounded border text-xs">Limpar seleção</button>
+              <button
+                onClick={() => setLoteOpen(true)}
+                className="h-9 px-4 rounded bg-primary text-primary-foreground text-sm font-semibold inline-flex items-center gap-2 hover:opacity-90"
+              >
+                <Truck className="h-4 w-4" /> Definir transporte em lote
+              </button>
+            </div>
+          </div>
+        );
+      })()}
+
+      {editing && <EditDialog row={editing} onClose={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["agendamentos"] }); }} />}
+      {transp && <TransporteDialog row={transp} onClose={() => { setTransp(null); qc.invalidateQueries({ queryKey: ["agendamentos"] }); }} />}
+      {loteOpen && (
+        <LoteTransporteDialog
+          pacientes={filtered.filter((r) => selecionados.has(r.id))}
+          onClose={() => setLoteOpen(false)}
+          onDone={() => { limparSel(); qc.invalidateQueries({ queryKey: ["agendamentos"] }); }}
+        />
+      )}
+      {planejarPorVeiculoOpen && (
+        <PlanejarPorVeiculoDialog
+          dataInicial={planejarSeed?.data ?? data ?? undefined}
+          veiculoInicialId={planejarSeed?.veiculoId ?? undefined}
+          motoristaInicialId={planejarSeed?.motoristaId ?? undefined}
+          preSelecionados={planejarSeed?.ids}
+          onAbrirRelatorio={() => { setPlanejarPorVeiculoOpen(false); setApoioOpen(true); }}
+          onClose={() => { setPlanejarPorVeiculoOpen(false); setPlanejarSeed(null); }}
+          onDone={() => { setPlanejarPorVeiculoOpen(false); setPlanejarSeed(null); qc.invalidateQueries({ queryKey: ["agendamentos"] }); }}
+        />
+      )}
+      {apoioOpen && (
+        <RelatorioApoioLogisticoDialog
+          dataInicial={data || undefined}
+          selecionados={Array.from(selecionados)}
+          onClose={() => setApoioOpen(false)}
+        />
+      )}
+
+      <ImportarAgendamentosDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        onImportado={() => qc.invalidateQueries({ queryKey: ["agendamentos"] })}
+      />
+
+      <style>{`
+        .filter { height:2.25rem; padding:0 0.625rem; border:1px solid var(--color-border); border-radius:0.375rem; font-size:0.8125rem; background:var(--color-background); outline:none; }
+        .filter:focus { border-color: var(--color-primary); box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-primary) 15%, transparent); }
+      `}</style>
+    </>
+  );
+}
+
 
 
 
