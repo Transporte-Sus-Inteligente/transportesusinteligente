@@ -259,6 +259,7 @@ function BaseDados() {
             </button>
 
             <button onClick={() => setImportOpen(true)} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border text-sm font-semibold hover:bg-muted">
+<ImportarAgendamentosDialog open={importOpen} onOpenChange={setImportOpen} onImportado={() => { qc.invalidateQueries({ queryKey: ["agendamentos"] }); setImportOpen(false); }} />
               <Upload className="h-4 w-4" /> Importar
             </button>
             <button onClick={() => exportarExcel(filtered)} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-success text-success-foreground text-sm font-semibold hover:opacity-90">
