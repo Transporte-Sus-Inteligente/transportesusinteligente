@@ -102,6 +102,8 @@ function NovoAgendamento() {
   });
   const [saving, setSaving] = useState(false);
   const [novoPaciente, setNovoPaciente] = useState<PacienteInsert | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const qc = useQueryClient();
   // No modo "anexar a viagem existente" o bloco não faz sentido — forçar único.
   const modoEfetivo: "unico" | "bloco" = temContextoViagem ? "unico" : modo;
 
