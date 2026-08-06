@@ -153,9 +153,25 @@ function BaseDados() {
       if (filtrosMun.size > 0 && !filtrosMun.has(r.municipio_destino || "")) return false;
       if (filtrosHor.size > 0 && !filtrosHor.has((r.horario_procedimento || "").slice(0, 5))) return false;
       if (filtrosUni.size > 0 && !filtrosUni.has(r.unidade_destino || "")) return false;
+      if (filtrosBai.size > 0 && !filtrosBai.has(r.bairro || "Não informado")) return false;
       
       const situacaoAg = !temTransporte ? "sem_veiculo" : (!!(r.motorista_id || r.motorista_nome) ? "completo" : "sem_motorista");
       if (filtrosSit.size > 0 && !filtrosSit.has(situacaoAg)) return false;
+
+      const alocado = temTransporte && !!(r.motorista_id || r.motorista_nome);
+      if (filtrosSit.size > 0) {
+        // Mapeamento para as novas situações solicitadas
+        const matched = Array.from(filtrosSit).some(val => {
+          if (val === "em_aberto") return !alocado;
+          if (val === "sem_veiculo") return !temTransporte;
+          if (val === "sem_motorista") return !r.motorista_id && !r.motorista_nome;
+          if (val === "somente_veiculo") return temTransporte && !r.motorista_id && !r.motorista_nome;
+          if (val === "somente_motorista") return !temTransporte && (!!r.motorista_id || !!r.motorista_nome);
+          if (val === "alocado") return alocado;
+          return true; // "todos" ou outros
+        });
+        if (!matched) return false;
+      }
 
       // 4. Outros filtros (Busca por paciente, etc)
       if (paciente && !(r.nome_paciente.toLowerCase().includes(paciente.toLowerCase()) || r.cpf.includes(paciente))) return false;
