@@ -442,6 +442,7 @@ function BaseDados() {
             hor: { value: filtrosHor, setter: setFiltrosHor },
             uni: { value: filtrosUni, setter: setFiltrosUni },
             sit: { value: filtrosSit, setter: setFiltrosSit },
+            bai: { value: filtrosBai, setter: setFiltrosBai }
           }}
         />
       </div>
