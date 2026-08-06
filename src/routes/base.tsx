@@ -1513,10 +1513,58 @@ function DataFlatTable({
                     {(r.horario_procedimento || "").slice(0, 5)}
                   </td>
                   <td className="px-2 py-3">
-                    <div className="flex flex-col">
-                      <span className="font-semibold text-foreground">{r.nome_paciente}</span>
-                      <span className="text-[10px] text-muted-foreground truncate max-w-[150px]">{r.procedimento}</span>
-                    </div>
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <div className="flex flex-col cursor-help">
+                            <span className="font-semibold text-foreground flex items-center gap-1">
+                              {r.nome_paciente}
+                              {temAtencaoOperacional(r) && <AlertCircle className="h-3 w-3 text-warning" />}
+                            </span>
+                            <span className="text-[10px] text-muted-foreground truncate max-w-[150px]">{r.procedimento}</span>
+                          </div>
+                        </TooltipTrigger>
+                        <TooltipContent className="max-w-xs p-3 space-y-2 bg-card text-foreground border shadow-lg" side="right">
+                          <h4 className="font-bold text-xs border-b pb-1">Informações importantes</h4>
+                          {(!temComorbidade(r) && !temCuidadosEspeciais(r) && !r.observacoes && !temNecessidadeVeiculo(r) && !temMaqueiro(r)) ? (
+                            <p className="text-[11px] text-muted-foreground">Nenhuma comorbidade ou observação relevante informada.</p>
+                          ) : (
+                            <>
+                              {temComorbidade(r) && (
+                                <div>
+                                  <span className="block text-[10px] font-bold text-muted-foreground uppercase">Comorbidades do paciente</span>
+                                  <p className="text-[11px] leading-tight">{getComorbidades(r)}</p>
+                                </div>
+                              )}
+                              {temCuidadosEspeciais(r) && (
+                                <div>
+                                  <span className="block text-[10px] font-bold text-muted-foreground uppercase">Cuidados para o transporte</span>
+                                  <p className="text-[11px] leading-tight">{getObservacaoTransporte(r)}</p>
+                                </div>
+                              )}
+                              {r.observacoes && (
+                                <div>
+                                  <span className="block text-[10px] font-bold text-muted-foreground uppercase">Observações do agendamento</span>
+                                  <p className="text-[11px] leading-tight">{r.observacoes}</p>
+                                </div>
+                              )}
+                              {(temNecessidadeVeiculo(r) || temMaqueiro(r)) && (
+                                <div>
+                                  <span className="block text-[10px] font-bold text-muted-foreground uppercase">Necessidades operacionais</span>
+                                  <div className="flex flex-wrap gap-1 mt-1">
+                                    {temMaqueiro(r) && <span className="bg-alerta-maqueiro/20 text-alerta-maqueiro text-[9px] px-1 rounded border border-alerta-maqueiro/30">Maqueiro</span>}
+                                    {temNecessidadeVeiculo(r) && <span className="bg-primary/10 text-primary text-[9px] px-1 rounded border border-primary/20">{RESTRICAO_VEICULO_LABEL[getRestricaoVeiculo(r)]}</span>}
+                                  </div>
+                                </div>
+                              )}
+                            </>
+                          )}
+                        </TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+                  </td>
+                  <td className="px-2 py-3 text-muted-foreground uppercase text-[10px] font-bold">
+                    {r.bairro || "Não informado"}
                   </td>
                   <td className="px-2 py-3 text-muted-foreground uppercase text-[10px] font-bold">
                     {r.municipio_destino}
