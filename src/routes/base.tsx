@@ -1382,7 +1382,51 @@ function DataFlatTable({
 }) {
   // Opções para os filtros baseadas na data atual (rows da data)
   const optionsMun = useMemo(() => Array.from(new Set(originalRows.map(r => r.municipio_destino || ""))), [originalRows]);
-  const optionsHor = useMemo(() => Array.from(new Set(originalRows.map(r => (r.horario_procedimento || "").slice(0, 5)))), [originalRows]);
+  const optionsHor = useMemo(() => {
+    const rawHours = Array.from(new Set(originalRows.map(r => (r.horario_procedimento || "").slice(0, 5)))).sort();
+    
+    const antes05 = rawHours.filter(h => h < "05:00");
+    const turno1 = rawHours.filter(h => h >= "05:00" && h <= "11:55");
+    const turno2 = rawHours.filter(h => h >= "12:00" && h <= "18:00");
+    const turno3 = rawHours.filter(h => h > "18:00");
+
+    const result: string[] = [];
+    if (antes05.length > 0) {
+      result.push("Antes das 05:00");
+      result.push(...antes05);
+    }
+    if (turno1.length > 0) {
+      result.push("Turno 01 — 05:00 às 11:55");
+      result.push(...turno1);
+    }
+    if (turno2.length > 0) {
+      result.push("Turno 02 — 12:00 às 18:00");
+      result.push(...turno2);
+    }
+    if (turno3.length > 0) {
+      result.push("Turno 03 — 18:01 às 23:59");
+      result.push(...turno3);
+    }
+    return result;
+  }, [originalRows]);
+
+  const onApplyHor = (values: Set<string>) => {
+    const finalValues = new Set<string>();
+    values.forEach(v => {
+      if (v === "Antes das 05:00") {
+        optionsHor.filter(h => !h.includes("Turno") && !h.includes("Antes") && h < "05:00").forEach(h => finalValues.add(h));
+      } else if (v === "Turno 01 — 05:00 às 11:55") {
+        optionsHor.filter(h => !h.includes("Turno") && !h.includes("Antes") && h >= "05:00" && h <= "11:55").forEach(h => finalValues.add(h));
+      } else if (v === "Turno 02 — 12:00 às 18:00") {
+        optionsHor.filter(h => !h.includes("Turno") && !h.includes("Antes") && h >= "12:00" && h <= "18:00").forEach(h => finalValues.add(h));
+      } else if (v === "Turno 03 — 18:01 às 23:59") {
+        optionsHor.filter(h => !h.includes("Turno") && !h.includes("Antes") && h > "18:00").forEach(h => finalValues.add(h));
+      } else if (!v.includes("Turno") && !v.includes("Antes")) {
+        finalValues.add(v);
+      }
+    });
+    filtros.hor.setter(finalValues);
+  };
   const optionsUni = useMemo(() => {
     // Filtro de unidades dependente do município selecionado
     if (filtros.mun.value.size > 0) {
@@ -1465,8 +1509,29 @@ function DataFlatTable({
                     label="Horário"
                     options={optionsHor}
                     selectedValues={filtros.hor.value}
-                    onApply={filtros.hor.setter}
+                    onApply={onApplyHor}
                     onClear={() => filtros.hor.setter(new Set())}
+                    renderItem={(opt, toggle, isSelected) => {
+                      const isTurno = opt.startsWith("Turno") || opt.startsWith("Antes");
+                      return (
+                        <button
+                          key={opt}
+                          onClick={toggle}
+                          className={cn(
+                            "w-full flex items-center gap-2 px-2 py-1.5 text-xs hover:bg-muted rounded-sm text-left",
+                            isTurno ? "font-bold bg-muted/50 my-1" : "pl-6"
+                          )}
+                        >
+                          <div className={cn(
+                            "w-4 h-4 rounded border flex items-center justify-center",
+                            isSelected ? "bg-primary border-primary text-primary-foreground" : "border-input"
+                          )}>
+                            {isSelected && <Check className="h-3 w-3" />}
+                          </div>
+                          <span className="truncate">{opt}</span>
+                        </button>
+                      );
+                    }}
                   />
                 </div>
               </th>

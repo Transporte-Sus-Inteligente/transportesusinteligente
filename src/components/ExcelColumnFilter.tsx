@@ -111,19 +111,24 @@ export function ExcelColumnFilter({
             </div>
           ) : (
             filteredOptions.map((opt) => (
-              <button
-                key={opt}
-                onClick={() => toggleValue(opt)}
-                className="w-full flex items-center gap-2 px-2 py-1.5 text-xs hover:bg-muted rounded-sm text-left"
-              >
-                <div className={cn(
-                  "w-4 h-4 rounded border flex items-center justify-center",
-                  tempSelected.has(opt) ? "bg-primary border-primary text-primary-foreground" : "border-input"
-                )}>
-                  {tempSelected.has(opt) && <Check className="h-3 w-3" />}
-                </div>
-                <span className="truncate">{opt || "—"}</span>
-              </button>
+              <React.Fragment key={opt}>
+                {renderItem ? (
+                  renderItem(opt, () => toggleValue(opt), tempSelected.has(opt))
+                ) : (
+                  <button
+                    onClick={() => toggleValue(opt)}
+                    className="w-full flex items-center gap-2 px-2 py-1.5 text-xs hover:bg-muted rounded-sm text-left"
+                  >
+                    <div className={cn(
+                      "w-4 h-4 rounded border flex items-center justify-center",
+                      tempSelected.has(opt) ? "bg-primary border-primary text-primary-foreground" : "border-input"
+                    )}>
+                      {tempSelected.has(opt) && <Check className="h-3 w-3" />}
+                    </div>
+                    <span className="truncate">{opt || "—"}</span>
+                  </button>
+                )}
+              </React.Fragment>
             ))
           )}
         </div>
