@@ -216,7 +216,7 @@ function BaseDados() {
         (a.nome_paciente ?? "").localeCompare(b.nome_paciente ?? "", "pt-BR")
       );
     });
-  }, [rows, data, aba, filtrosMun, filtrosHor, filtrosUni, filtrosSit, paciente, procedimento, tipoFiltro, status, faixaPax, restricao, maqueiroFiltro, cuidadosFiltro, atencaoFiltro, atencoesPrimeiro]);
+  }, [rows, data, aba, filtrosMun, filtrosHor, filtrosUni, filtrosSit, filtrosBai, paciente, procedimento, tipoFiltro, status, faixaPax, restricao, maqueiroFiltro, cuidadosFiltro, atencaoFiltro, atencoesPrimeiro]);
 
   const kpis = useMemo(() => {
     const ativos = filtered.filter((r) => r.status !== "Cancelado");
