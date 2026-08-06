@@ -285,7 +285,26 @@ function NovoAgendamento() {
 
   return (
     <>
-      <PageHeader title="Novo Agendamento" description="Busque um paciente cadastrado e adicione uma ou mais datas." />
+      <PageHeader 
+        title="Novo Agendamento" 
+        description="Busque um paciente cadastrado e adicione uma ou mais datas." 
+        actions={
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setImportOpen(true)}
+              className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border text-sm font-semibold hover:bg-muted"
+            >
+              <Upload className="h-4 w-4" /> Importar planilha
+            </button>
+          </div>
+        }
+      />
+      <ImportarAgendamentosDialog 
+        open={importOpen} 
+        onOpenChange={setImportOpen} 
+        onImportado={() => qc.invalidateQueries({ queryKey: ["agendamentos"] })} 
+      />
       <form onSubmit={onSubmit} className="p-8 space-y-6 max-w-5xl">
         {temContextoViagem && (
           <div className="rounded-xl border border-info/40 bg-info/5 p-4 text-sm flex items-start gap-3">
