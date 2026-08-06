@@ -1621,7 +1621,7 @@ function DataFlatTable({
                       disabled={cancelado}
                     />
                   </td>
-                  <td className="px-2 py-3 font-mono font-medium">
+                  <td className="px-2 py-3 font-mono font-medium text-primary">
                     {(r.horario_procedimento || "").slice(0, 5)}
                   </td>
                   <td className="px-2 py-3">
