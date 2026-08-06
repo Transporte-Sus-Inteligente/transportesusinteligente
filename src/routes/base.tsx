@@ -117,6 +117,7 @@ function BaseDados() {
   const [atencaoFiltro, setAtencaoFiltro] = useState<"" | "sim" | "nao">("");
   const [atencoesPrimeiro, setAtencoesPrimeiro] = useState(false);
   const [modoCompacto, setModoCompacto] = useState(true);
+  const [dataAtualizada, setDataAtualizada] = useState(0); // Força refresh visual se necessário
   const [maisFiltros, setMaisFiltros] = useState(false);
   const [editing, setEditing] = useState<Agendamento | null>(null);
   const [transp, setTransp] = useState<Agendamento | null>(null);
