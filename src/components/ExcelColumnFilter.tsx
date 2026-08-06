@@ -22,6 +22,7 @@ export function ExcelColumnFilter({
   selectedValues,
   onApply,
   onClear,
+  renderItem,
 }: ExcelColumnFilterProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
