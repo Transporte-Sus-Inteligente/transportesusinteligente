@@ -1628,45 +1628,53 @@ function DataFlatTable({
                           <div className="flex flex-col cursor-help">
                             <span className="font-semibold text-foreground flex items-center gap-1">
                               {r.nome_paciente}
-                              {temAtencaoOperacional(r) && <AlertCircle className="h-3 w-3 text-warning" />}
+                              {temAtencaoOperacional(r) && <AlertCircle className="h-3 w-3 text-warning shrink-0" />}
                             </span>
-                            <span className="text-[10px] text-muted-foreground truncate max-w-[150px]">{r.procedimento}</span>
+                            <span className="text-[10px] text-muted-foreground truncate max-w-[120px]">{r.procedimento}</span>
                           </div>
                         </TooltipTrigger>
-                        <TooltipContent className="max-w-xs p-3 space-y-2 bg-card text-foreground border shadow-lg" side="right">
-                          <h4 className="font-bold text-xs border-b pb-1">Informações importantes</h4>
+                        <TooltipContent className="max-w-xs p-3 space-y-3 bg-card text-foreground border shadow-lg" side="right" sideOffset={10}>
+                          <h4 className="font-bold text-xs border-b pb-1 text-primary">Informações importantes</h4>
                           {(!temComorbidade(r) && !temCuidadosEspeciais(r) && !r.observacoes && !temNecessidadeVeiculo(r) && !temMaqueiro(r)) ? (
-                            <p className="text-[11px] text-muted-foreground">Nenhuma comorbidade ou observação relevante informada.</p>
+                            <p className="text-[11px] text-muted-foreground italic">Nenhuma comorbidade ou observação relevante informada.</p>
                           ) : (
-                            <>
+                            <div className="space-y-3">
                               {temComorbidade(r) && (
                                 <div>
-                                  <span className="block text-[10px] font-bold text-muted-foreground uppercase">Comorbidades do paciente</span>
-                                  <p className="text-[11px] leading-tight">{getComorbidades(r)}</p>
+                                  <span className="block text-[10px] font-bold text-muted-foreground uppercase tracking-tight">Comorbidades do paciente</span>
+                                  <p className="text-[11px] leading-tight mt-0.5 whitespace-pre-wrap">{getComorbidades(r)}</p>
                                 </div>
                               )}
                               {temCuidadosEspeciais(r) && (
                                 <div>
-                                  <span className="block text-[10px] font-bold text-muted-foreground uppercase">Cuidados para o transporte</span>
-                                  <p className="text-[11px] leading-tight">{getObservacaoTransporte(r)}</p>
+                                  <span className="block text-[10px] font-bold text-muted-foreground uppercase tracking-tight">Cuidados para o transporte</span>
+                                  <p className="text-[11px] leading-tight mt-0.5 whitespace-pre-wrap">{getObservacaoTransporte(r)}</p>
                                 </div>
                               )}
                               {r.observacoes && (
                                 <div>
-                                  <span className="block text-[10px] font-bold text-muted-foreground uppercase">Observações do agendamento</span>
-                                  <p className="text-[11px] leading-tight">{r.observacoes}</p>
+                                  <span className="block text-[10px] font-bold text-muted-foreground uppercase tracking-tight">Observações do agendamento</span>
+                                  <p className="text-[11px] leading-tight mt-0.5 whitespace-pre-wrap">{r.observacoes}</p>
                                 </div>
                               )}
                               {(temNecessidadeVeiculo(r) || temMaqueiro(r)) && (
                                 <div>
-                                  <span className="block text-[10px] font-bold text-muted-foreground uppercase">Necessidades operacionais</span>
+                                  <span className="block text-[10px] font-bold text-muted-foreground uppercase tracking-tight">Necessidades operacionais</span>
                                   <div className="flex flex-wrap gap-1 mt-1">
-                                    {temMaqueiro(r) && <span className="bg-alerta-maqueiro/20 text-alerta-maqueiro text-[9px] px-1 rounded border border-alerta-maqueiro/30">Maqueiro</span>}
-                                    {temNecessidadeVeiculo(r) && <span className="bg-primary/10 text-primary text-[9px] px-1 rounded border border-primary/20">{RESTRICAO_VEICULO_LABEL[getRestricaoVeiculo(r)]}</span>}
+                                    {temMaqueiro(r) && (
+                                      <span className="bg-alerta-maqueiro/15 text-alerta-maqueiro text-[9px] px-1.5 py-0.5 rounded font-bold border border-alerta-maqueiro/20">
+                                        Maqueiro
+                                      </span>
+                                    )}
+                                    {temNecessidadeVeiculo(r) && (
+                                      <span className="bg-primary/10 text-primary text-[9px] px-1.5 py-0.5 rounded font-bold border border-primary/20">
+                                        {RESTRICAO_VEICULO_LABEL[getRestricaoVeiculo(r)]}
+                                      </span>
+                                    )}
                                   </div>
                                 </div>
                               )}
-                            </>
+                            </div>
                           )}
                         </TooltipContent>
                       </Tooltip>
