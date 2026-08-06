@@ -155,18 +155,79 @@ function parseExcelDate(v: any): string | null {
 }
 
 function parseExcelTime(v: any): string | null {
-  if (!v) return null;
-  if (typeof v === 'number') {
-    const totalMinutes = Math.round(v * 24 * 60);
-    const h = Math.floor(totalMinutes / 60) % 24;
-    const m = totalMinutes % 60;
-    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  if (v === null || v === undefined || v === "") return null;
+
+  const fmt = (h: number, m: number): string | null => {
+    if (!Number.isFinite(h) || !Number.isFinite(m)) return null;
+    if (h < 0 || h > 23 || m < 0 || m > 59) return null;
+    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+  };
+
+  // Excel com cellDates: true entrega células de hora como Date
+  if (v instanceof Date && !isNaN(v.getTime())) {
+    return fmt(v.getHours(), v.getMinutes());
   }
-  const s = String(v).trim();
-  const m = s.match(/^(\d{1,2})[:h.](\d{2})/i);
-  if (m) return `${m[1].padStart(2, '0')}:${m[2]}`;
+
+  if (typeof v === "number") {
+    // Fração do dia (0.29166 = 07:00)
+    if (v > 0 && v < 1) {
+      const total = Math.round(v * 24 * 60);
+      return fmt(Math.floor(total / 60) % 24, total % 60);
+    }
+    // Serial de data+hora do Excel (ex.: 45678.29166)
+    if (v >= 1) {
+      const frac = v - Math.floor(v);
+      if (frac > 0) {
+        const total = Math.round(frac * 24 * 60);
+        return fmt(Math.floor(total / 60) % 24, total % 60);
+      }
+      // Números inteiros: 7 => 07:00 | 700/0700 => 07:00 | 1430 => 14:30
+      if (v <= 24) return fmt(v % 24, 0);
+      if (v <= 2359) return fmt(Math.floor(v / 100), v % 100);
+    }
+    return null;
+  }
+
+  let s = String(v).trim();
+  if (!s) return null;
+
+  // Data ISO ou texto de Date ("1899-12-30T07:00:00", "Sat Dec 30 1899 07:00:00 GMT-0300")
+  const iso = s.match(/T(\d{1,2}):(\d{2})/);
+  if (iso) return fmt(Number(iso[1]), Number(iso[2]));
+
+  const ampm = /p\.?m\.?/i.test(s) ? "pm" : /a\.?m\.?/i.test(s) ? "am" : null;
+  s = s.replace(/[aApP]\.?[mM]\.?/g, "").trim();
+
+  // "07:00", "07h00", "07.00", "07 00", "7-00"
+  const sep = s.match(/(\d{1,2})\s*[:hH.,\-\s]\s*(\d{1,2})/);
+  if (sep) {
+    let h = Number(sep[1]);
+    const m = Number(sep[2]);
+    if (ampm === "pm" && h < 12) h += 12;
+    if (ampm === "am" && h === 12) h = 0;
+    return fmt(h, m);
+  }
+
+  // Somente dígitos: "7", "07", "700", "0700", "1430"
+  const digits = s.match(/^(\d{1,4})h?$/i);
+  if (digits) {
+    const n = Number(digits[1]);
+    let h: number;
+    let m = 0;
+    if (digits[1].length <= 2) {
+      h = n;
+    } else {
+      h = Math.floor(n / 100);
+      m = n % 100;
+    }
+    if (ampm === "pm" && h < 12) h += 12;
+    if (ampm === "am" && h === 12) h = 0;
+    return fmt(h, m);
+  }
+
   return null;
 }
+
 
 function parseMaqueiro(v: any): boolean {
   if (!v) return false;
