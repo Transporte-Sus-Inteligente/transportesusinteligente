@@ -25,7 +25,7 @@ import {
   CalendarPlus, AlertTriangle, Info, Lock, Users, 
   ChevronDown, ChevronRight, SlidersHorizontal, Clock, 
   Car, Calendar, ChevronLeft, Search, Filter, MoreHorizontal,
-  HeartPulse, Stethoscope, ClipboardList, Upload
+  HeartPulse, Stethoscope, ClipboardList, Upload, AlertCircle, Check
 } from "lucide-react";
 import { UnidadeCombobox, MunicipioCombobox } from "@/components/UnidadeCombobox";
 import { localizarViagemPorHorarioPaciente, viagensDoVeiculoNaData, type ViagemExistente } from "@/lib/viagens";
@@ -37,6 +37,7 @@ import {
   temMaqueiro, temCuidadosEspeciais, temRestricaoVeiculo, temComorbidade,
   temAtencaoOperacional, getObservacaoTransporte,
   getComorbidades, temPrioridadeCarroPasseio, obterAlertasOperacionais,
+  temNecessidadeVeiculo,
   ALERTA_LABEL
 } from "@/lib/alertasOperacionais";
 import { AlertasBadges, AlertaBadge, BadgePrioridadeNaoAtendida } from "@/components/AlertasBadges";
@@ -45,6 +46,12 @@ import { RelatorioApoioLogisticoDialog } from "@/components/RelatorioApoioLogist
 import { PacienteDropdown } from "@/components/PacienteDropdown";
 import { ExcelColumnFilter } from "@/components/ExcelColumnFilter";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { format, addDays, subDays, parseISO, isSameDay } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
@@ -92,6 +99,7 @@ function BaseDados() {
   const [filtrosHor, setFiltrosHor] = useState<Set<string>>(new Set());
   const [filtrosUni, setFiltrosUni] = useState<Set<string>>(new Set());
   const [filtrosSit, setFiltrosSit] = useState<Set<string>>(new Set());
+  const [filtrosBai, setFiltrosBai] = useState<Set<string>>(new Set());
 
   const [importOpen, setImportOpen] = useState(false);
   const [paciente, setPaciente] = useState("");
@@ -109,6 +117,7 @@ function BaseDados() {
   const [atencaoFiltro, setAtencaoFiltro] = useState<"" | "sim" | "nao">("");
   const [atencoesPrimeiro, setAtencoesPrimeiro] = useState(false);
   const [modoCompacto, setModoCompacto] = useState(true);
+  const [dataAtualizada, setDataAtualizada] = useState(0); // Força refresh visual se necessário
   const [maisFiltros, setMaisFiltros] = useState(false);
   const [editing, setEditing] = useState<Agendamento | null>(null);
   const [transp, setTransp] = useState<Agendamento | null>(null);
@@ -145,9 +154,25 @@ function BaseDados() {
       if (filtrosMun.size > 0 && !filtrosMun.has(r.municipio_destino || "")) return false;
       if (filtrosHor.size > 0 && !filtrosHor.has((r.horario_procedimento || "").slice(0, 5))) return false;
       if (filtrosUni.size > 0 && !filtrosUni.has(r.unidade_destino || "")) return false;
+      if (filtrosBai.size > 0 && !filtrosBai.has(r.bairro || "Não informado")) return false;
       
       const situacaoAg = !temTransporte ? "sem_veiculo" : (!!(r.motorista_id || r.motorista_nome) ? "completo" : "sem_motorista");
       if (filtrosSit.size > 0 && !filtrosSit.has(situacaoAg)) return false;
+
+      const alocado = temTransporte && !!(r.motorista_id || r.motorista_nome);
+      if (filtrosSit.size > 0) {
+        // Mapeamento para as novas situações solicitadas
+        const matched = Array.from(filtrosSit).some(val => {
+          if (val === "em_aberto") return !alocado;
+          if (val === "sem_veiculo") return !temTransporte;
+          if (val === "sem_motorista") return !r.motorista_id && !r.motorista_nome;
+          if (val === "somente_veiculo") return temTransporte && !r.motorista_id && !r.motorista_nome;
+          if (val === "somente_motorista") return !temTransporte && (!!r.motorista_id || !!r.motorista_nome);
+          if (val === "alocado") return alocado;
+          return true; // "todos" ou outros
+        });
+        if (!matched) return false;
+      }
 
       // 4. Outros filtros (Busca por paciente, etc)
       if (paciente && !(r.nome_paciente.toLowerCase().includes(paciente.toLowerCase()) || r.cpf.includes(paciente))) return false;
@@ -187,12 +212,13 @@ function BaseDados() {
       }
       return (
         (a.horario_procedimento ?? "").localeCompare(b.horario_procedimento ?? "") ||
+        (a.bairro ?? "").localeCompare(b.bairro ?? "", "pt-BR") ||
         (a.municipio_destino ?? "").localeCompare(b.municipio_destino ?? "", "pt-BR") ||
         (a.unidade_destino ?? "").localeCompare(b.unidade_destino ?? "", "pt-BR") ||
         (a.nome_paciente ?? "").localeCompare(b.nome_paciente ?? "", "pt-BR")
       );
     });
-  }, [rows, data, aba, filtrosMun, filtrosHor, filtrosUni, filtrosSit, paciente, procedimento, tipoFiltro, status, faixaPax, restricao, maqueiroFiltro, cuidadosFiltro, atencaoFiltro, atencoesPrimeiro]);
+  }, [rows, data, aba, filtrosMun, filtrosHor, filtrosUni, filtrosSit, filtrosBai, paciente, procedimento, tipoFiltro, status, faixaPax, restricao, maqueiroFiltro, cuidadosFiltro, atencaoFiltro, atencoesPrimeiro]);
 
   const kpis = useMemo(() => {
     const ativos = filtered.filter((r) => r.status !== "Cancelado");
@@ -417,6 +443,7 @@ function BaseDados() {
             hor: { value: filtrosHor, setter: setFiltrosHor },
             uni: { value: filtrosUni, setter: setFiltrosUni },
             sit: { value: filtrosSit, setter: setFiltrosSit },
+            bai: { value: filtrosBai, setter: setFiltrosBai }
           }}
         />
       </div>
@@ -1225,7 +1252,9 @@ function DateNavigator({ data, onDateChange, agendamentos }: {
               <ChevronLeft className="h-4 w-4" />
             </button>
             <button 
-              onClick={() => onDateChange(new Date().toISOString().slice(0, 10))}
+              onClick={() => {
+                onDateChange(new Date().toISOString().slice(0, 10));
+              }}
               className="px-3 py-1.5 text-xs font-semibold hover:bg-muted transition-colors border-r"
             >
               Hoje
@@ -1351,17 +1380,74 @@ function DataFlatTable({
     hor: { value: Set<string>; setter: (s: Set<string>) => void };
     uni: { value: Set<string>; setter: (s: Set<string>) => void };
     sit: { value: Set<string>; setter: (s: Set<string>) => void };
+    bai: { value: Set<string>; setter: (s: Set<string>) => void };
   }
 }) {
   // Opções para os filtros baseadas na data atual (rows da data)
   const optionsMun = useMemo(() => Array.from(new Set(originalRows.map(r => r.municipio_destino || ""))), [originalRows]);
-  const optionsHor = useMemo(() => Array.from(new Set(originalRows.map(r => (r.horario_procedimento || "").slice(0, 5)))), [originalRows]);
-  const optionsUni = useMemo(() => Array.from(new Set(originalRows.map(r => r.unidade_destino || ""))), [originalRows]);
+  const optionsHor = useMemo(() => {
+    const rawHours = Array.from(new Set(originalRows.map(r => (r.horario_procedimento || "").slice(0, 5)))).sort();
+    
+    const antes05 = rawHours.filter(h => h < "05:00");
+    const turno1 = rawHours.filter(h => h >= "05:00" && h <= "11:55");
+    const turno2 = rawHours.filter(h => h >= "12:00" && h <= "18:00");
+    const turno3 = rawHours.filter(h => h > "18:00");
+
+    const result: string[] = [];
+    if (antes05.length > 0) {
+      result.push("Antes das 05:00");
+      result.push(...antes05);
+    }
+    if (turno1.length > 0) {
+      result.push("Turno 01 — 05:00 às 11:55");
+      result.push(...turno1);
+    }
+    if (turno2.length > 0) {
+      result.push("Turno 02 — 12:00 às 18:00");
+      result.push(...turno2);
+    }
+    if (turno3.length > 0) {
+      result.push("Turno 03 — 18:01 às 23:59");
+      result.push(...turno3);
+    }
+    return result;
+  }, [originalRows]);
+
+  const onApplyHor = (values: Set<string>) => {
+    const finalValues = new Set<string>();
+    values.forEach(v => {
+      if (v === "Antes das 05:00") {
+        optionsHor.filter(h => !h.includes("Turno") && !h.includes("Antes") && h < "05:00").forEach(h => finalValues.add(h));
+      } else if (v === "Turno 01 — 05:00 às 11:55") {
+        optionsHor.filter(h => !h.includes("Turno") && !h.includes("Antes") && h >= "05:00" && h <= "11:55").forEach(h => finalValues.add(h));
+      } else if (v === "Turno 02 — 12:00 às 18:00") {
+        optionsHor.filter(h => !h.includes("Turno") && !h.includes("Antes") && h >= "12:00" && h <= "18:00").forEach(h => finalValues.add(h));
+      } else if (v === "Turno 03 — 18:01 às 23:59") {
+        optionsHor.filter(h => !h.includes("Turno") && !h.includes("Antes") && h > "18:00").forEach(h => finalValues.add(h));
+      } else if (!v.includes("Turno") && !v.includes("Antes")) {
+        finalValues.add(v);
+      }
+    });
+    filtros.hor.setter(finalValues);
+  };
+  const optionsUni = useMemo(() => {
+    // Filtro de unidades dependente do município selecionado
+    if (filtros.mun.value.size > 0) {
+      return Array.from(new Set(originalRows.filter(r => filtros.mun.value.has(r.municipio_destino || "")).map(r => r.unidade_destino || "")));
+    }
+    return Array.from(new Set(originalRows.map(r => r.unidade_destino || "")));
+  }, [originalRows, filtros.mun.value]);
+
+  const optionsBai = useMemo(() => Array.from(new Set(originalRows.map(r => r.bairro || "Não informado"))), [originalRows]);
   
   const optionsSit = [
+    { label: "Em aberto", value: "em_aberto" },
     { label: "Sem veículo", value: "sem_veiculo" },
     { label: "Sem motorista", value: "sem_motorista" },
-    { label: "Completo", value: "completo" },
+    { label: "Somente com veículo", value: "somente_veiculo" },
+    { label: "Somente com motorista", value: "somente_motorista" },
+    { label: "Alocado", value: "alocado" },
+    { label: "Todos", value: "todos" },
   ];
 
   function toggleAll() {
@@ -1426,12 +1512,45 @@ function DataFlatTable({
                     label="Horário"
                     options={optionsHor}
                     selectedValues={filtros.hor.value}
-                    onApply={filtros.hor.setter}
+                    onApply={onApplyHor}
                     onClear={() => filtros.hor.setter(new Set())}
+                    renderItem={(opt, toggle, isSelected) => {
+                      const isTurno = opt.startsWith("Turno") || opt.startsWith("Antes");
+                      return (
+                        <button
+                          key={opt}
+                          onClick={toggle}
+                          className={cn(
+                            "w-full flex items-center gap-2 px-2 py-1.5 text-xs hover:bg-muted rounded-sm text-left",
+                            isTurno ? "font-bold bg-muted/50 my-1" : "pl-6"
+                          )}
+                        >
+                          <div className={cn(
+                            "w-4 h-4 rounded border flex items-center justify-center",
+                            isSelected ? "bg-primary border-primary text-primary-foreground" : "border-input"
+                          )}>
+                            {isSelected && <Check className="h-3 w-3" />}
+                          </div>
+                          <span className="truncate">{opt}</span>
+                        </button>
+                      );
+                    }}
                   />
                 </div>
               </th>
               <th className="px-2 py-3">Paciente</th>
+              <th className="w-32 px-2 py-3">
+                <div className="flex items-center gap-1">
+                  Bairro
+                  <ExcelColumnFilter 
+                    label="Bairro"
+                    options={optionsBai}
+                    selectedValues={filtros.bai.value}
+                    onApply={filtros.bai.setter}
+                    onClear={() => filtros.bai.setter(new Set())}
+                  />
+                </div>
+              </th>
               <th className="w-32 px-2 py-3">
                 <div className="flex items-center gap-1">
                   Município
@@ -1502,14 +1621,83 @@ function DataFlatTable({
                       disabled={cancelado}
                     />
                   </td>
-                  <td className="px-2 py-3 font-mono font-medium">
+                  <td className="px-2 py-3 font-mono font-medium text-primary">
                     {(r.horario_procedimento || "").slice(0, 5)}
                   </td>
                   <td className="px-2 py-3">
-                    <div className="flex flex-col">
-                      <span className="font-semibold text-foreground">{r.nome_paciente}</span>
-                      <span className="text-[10px] text-muted-foreground truncate max-w-[150px]">{r.procedimento}</span>
-                    </div>
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <div className="flex flex-col cursor-help">
+                            <span className="font-semibold text-foreground flex items-center gap-1 group">
+                              {r.nome_paciente}
+                              {temAtencaoOperacional(r) && <AlertCircle className="h-3 w-3 text-warning shrink-0 opacity-70 group-hover:opacity-100 transition-opacity" />}
+                            </span>
+                            <span className="text-[10px] text-muted-foreground truncate max-w-[120px]">{r.procedimento}</span>
+                          </div>
+                        </TooltipTrigger>
+                        <TooltipContent className="max-w-[280px] p-4 space-y-4 bg-card text-foreground border shadow-xl z-[100]" side="right" sideOffset={10}>
+                          <header className="flex items-center gap-2 border-b pb-2">
+                            <Info className="h-4 w-4 text-primary" />
+                            <h4 className="font-bold text-sm tracking-tight">Informações importantes</h4>
+                          </header>
+                          
+                          {(!temComorbidade(r) && !temCuidadosEspeciais(r) && !r.observacoes && !temNecessidadeVeiculo(r) && !temMaqueiro(r)) ? (
+                            <p className="text-[11px] text-muted-foreground italic text-center py-2">Nenhuma comorbidade ou observação relevante informada.</p>
+                          ) : (
+                            <div className="space-y-4">
+                              {temComorbidade(r) && (
+                                <div className="space-y-1">
+                                  <span className="block text-[10px] font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-1.5">
+                                    <div className="w-1.5 h-1.5 rounded-full bg-alerta-comorbidade" />
+                                    Comorbidades do paciente
+                                  </span>
+                                  <p className="text-[11px] leading-relaxed bg-muted/30 p-2 rounded-md border border-muted/50 whitespace-pre-wrap">{getComorbidades(r)}</p>
+                                </div>
+                              )}
+                              {temCuidadosEspeciais(r) && (
+                                <div className="space-y-1">
+                                  <span className="block text-[10px] font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-1.5">
+                                    <div className="w-1.5 h-1.5 rounded-full bg-alerta-cuidado" />
+                                    Cuidados para o transporte
+                                  </span>
+                                  <p className="text-[11px] leading-relaxed bg-muted/30 p-2 rounded-md border border-muted/50 whitespace-pre-wrap">{getObservacaoTransporte(r)}</p>
+                                </div>
+                              )}
+                              {r.observacoes && (
+                                <div className="space-y-1">
+                                  <span className="block text-[10px] font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-1.5">
+                                    <div className="w-1.5 h-1.5 rounded-full bg-primary" />
+                                    Observações do agendamento
+                                  </span>
+                                  <p className="text-[11px] leading-relaxed bg-muted/30 p-2 rounded-md border border-muted/50 whitespace-pre-wrap">{r.observacoes}</p>
+                                </div>
+                              )}
+                              {(temNecessidadeVeiculo(r) || temMaqueiro(r)) && (
+                                <div className="space-y-1">
+                                  <span className="block text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Necessidades operacionais</span>
+                                  <div className="flex flex-wrap gap-1.5 mt-1.5">
+                                    {temMaqueiro(r) && (
+                                      <span className="bg-alerta-maqueiro/15 text-alerta-maqueiro text-[9px] px-2 py-0.5 rounded-full font-bold border border-alerta-maqueiro/20">
+                                        Maqueiro
+                                      </span>
+                                    )}
+                                    {temNecessidadeVeiculo(r) && (
+                                      <span className="bg-primary/10 text-primary text-[9px] px-2 py-0.5 rounded-full font-bold border border-primary/20">
+                                        {RESTRICAO_VEICULO_LABEL[getRestricaoVeiculo(r)]}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+                  </td>
+                  <td className="px-2 py-3 text-muted-foreground uppercase text-[10px] font-bold">
+                    {r.bairro || "Não informado"}
                   </td>
                   <td className="px-2 py-3 text-muted-foreground uppercase text-[10px] font-bold">
                     {r.municipio_destino}
@@ -1526,19 +1714,19 @@ function DataFlatTable({
                     </span>
                   </td>
                   <td className="px-2 py-3">
-                    {temAtencaoOperacional(r) && <AlertasBadges row={r} size="sm" />}
+                    {temAtencaoOperacional(r) && <AlertasBadges row={r} size="sm" className="max-w-[150px]" />}
                   </td>
                   <td className="px-2 py-3">
                     {temTransporte ? (
                       <div className="flex flex-col gap-0.5">
                         <div className="flex items-center gap-1.5 text-success font-medium">
                           <Truck className="h-3 w-3" />
-                          <span className="truncate max-w-[120px]">{r.veiculo || r.veiculo_placa}</span>
+                          <span className="truncate max-w-[100px]">{r.veiculo || r.veiculo_placa}</span>
                         </div>
                         {r.motorista_nome && (
                           <div className="flex items-center gap-1.5 text-muted-foreground text-[10px]">
                             <Users className="h-3 w-3" />
-                            <span className="truncate max-w-[120px]">{r.motorista_nome}</span>
+                            <span className="truncate max-w-[100px]">{r.motorista_nome}</span>
                           </div>
                         )}
                       </div>
@@ -1550,11 +1738,11 @@ function DataFlatTable({
                   </td>
                   <td className="px-2 py-3">
                     {!temTransporte ? (
-                      <span className="px-2 py-0.5 rounded-full bg-warning/10 text-warning text-[9px] font-bold uppercase border border-warning/20">Aguardando</span>
+                      <span className="px-2 py-0.5 rounded-full bg-warning/10 text-warning text-[9px] font-bold uppercase border border-warning/20">Em aberto</span>
                     ) : (!!(r.motorista_id || r.motorista_nome) ? (
-                      <span className="px-2 py-0.5 rounded-full bg-success/10 text-success text-[9px] font-bold uppercase border border-success/20">Completo</span>
+                      <span className="px-2 py-0.5 rounded-full bg-success/10 text-success text-[9px] font-bold uppercase border border-success/20">Alocado</span>
                     ) : (
-                      <span className="px-2 py-0.5 rounded-full bg-info/10 text-info text-[9px] font-bold uppercase border border-info/20">Sem Motorista</span>
+                      <span className="px-2 py-0.5 rounded-full bg-info/10 text-info text-[9px] font-bold uppercase border border-info/20">Em aberto</span>
                     ))}
                   </td>
                   <td className="px-4 py-3 text-right">
