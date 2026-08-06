@@ -1252,7 +1252,9 @@ function DateNavigator({ data, onDateChange, agendamentos }: {
               <ChevronLeft className="h-4 w-4" />
             </button>
             <button 
-              onClick={() => onDateChange(new Date().toISOString().slice(0, 10))}
+              onClick={() => {
+                onDateChange(new Date().toISOString().slice(0, 10));
+              }}
               className="px-3 py-1.5 text-xs font-semibold hover:bg-muted transition-colors border-r"
             >
               Hoje
