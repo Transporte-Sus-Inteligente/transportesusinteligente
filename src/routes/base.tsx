@@ -25,7 +25,7 @@ import {
   CalendarPlus, AlertTriangle, Info, Lock, Users, 
   ChevronDown, ChevronRight, SlidersHorizontal, Clock, 
   Car, Calendar, ChevronLeft, Search, Filter, MoreHorizontal,
-  HeartPulse, Stethoscope, ClipboardList, Upload
+  HeartPulse, Stethoscope, ClipboardList, Upload, AlertCircle
 } from "lucide-react";
 import { UnidadeCombobox, MunicipioCombobox } from "@/components/UnidadeCombobox";
 import { localizarViagemPorHorarioPaciente, viagensDoVeiculoNaData, type ViagemExistente } from "@/lib/viagens";
@@ -45,6 +45,12 @@ import { RelatorioApoioLogisticoDialog } from "@/components/RelatorioApoioLogist
 import { PacienteDropdown } from "@/components/PacienteDropdown";
 import { ExcelColumnFilter } from "@/components/ExcelColumnFilter";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { format, addDays, subDays, parseISO, isSameDay } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
