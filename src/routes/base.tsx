@@ -1376,6 +1376,7 @@ function DataFlatTable({
     hor: { value: Set<string>; setter: (s: Set<string>) => void };
     uni: { value: Set<string>; setter: (s: Set<string>) => void };
     sit: { value: Set<string>; setter: (s: Set<string>) => void };
+    bai: { value: Set<string>; setter: (s: Set<string>) => void };
   }
 }) {
   // Opções para os filtros baseadas na data atual (rows da data)
