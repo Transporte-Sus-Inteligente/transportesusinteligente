@@ -99,6 +99,7 @@ function BaseDados() {
   const [filtrosHor, setFiltrosHor] = useState<Set<string>>(new Set());
   const [filtrosUni, setFiltrosUni] = useState<Set<string>>(new Set());
   const [filtrosSit, setFiltrosSit] = useState<Set<string>>(new Set());
+  const [filtrosBai, setFiltrosBai] = useState<Set<string>>(new Set());
 
   const [importOpen, setImportOpen] = useState(false);
   const [paciente, setPaciente] = useState("");
