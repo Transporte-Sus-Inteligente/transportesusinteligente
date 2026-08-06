@@ -1708,12 +1708,12 @@ function DataFlatTable({
                       <div className="flex flex-col gap-0.5">
                         <div className="flex items-center gap-1.5 text-success font-medium">
                           <Truck className="h-3 w-3" />
-                          <span className="truncate max-w-[120px]">{r.veiculo || r.veiculo_placa}</span>
+                          <span className="truncate max-w-[100px]">{r.veiculo || r.veiculo_placa}</span>
                         </div>
                         {r.motorista_nome && (
                           <div className="flex items-center gap-1.5 text-muted-foreground text-[10px]">
                             <Users className="h-3 w-3" />
-                            <span className="truncate max-w-[120px]">{r.motorista_nome}</span>
+                            <span className="truncate max-w-[100px]">{r.motorista_nome}</span>
                           </div>
                         )}
                       </div>
