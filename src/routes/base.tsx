@@ -1526,7 +1526,7 @@ function DataFlatTable({
                     </span>
                   </td>
                   <td className="px-2 py-3">
-                    {temAtencaoOperacional(r) && <AlertasBadges row={r} size="xs" />}
+                    {temAtencaoOperacional(r) && <AlertasBadges row={r} size="sm" />}
                   </td>
                   <td className="px-2 py-3">
                     {temTransporte ? (

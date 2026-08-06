@@ -118,7 +118,10 @@ export async function historicoPaciente(p: Pick<Paciente, "id" | "cpf">) {
   return data ?? [];
 }
 
-// ---------- Importação por planilha ----------
+// ---------- Importação de Pacientes (Planilha) ----------
+// Nota: a importação completa de Pacientes + Agendamentos centralizada em importarAgendamentos.ts
+// preserva o comportamento específico desta função para o módulo de cadastro base.
+
 
 const COL_ALIAS: Record<string, keyof PacienteInsert | "ddd"> = {
   "nome": "nome", "paciente": "nome", "nome do paciente": "nome", "nome paciente": "nome",
