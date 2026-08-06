@@ -1,0 +1,1 @@
+UPDATE public.veiculos SET capacidade = 15, updated_at = now() WHERE tipo = 'VAN';
