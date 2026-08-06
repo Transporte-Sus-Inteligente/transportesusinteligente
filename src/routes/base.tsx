@@ -211,6 +211,7 @@ function BaseDados() {
       }
       return (
         (a.horario_procedimento ?? "").localeCompare(b.horario_procedimento ?? "") ||
+        (a.bairro ?? "").localeCompare(b.bairro ?? "", "pt-BR") ||
         (a.municipio_destino ?? "").localeCompare(b.municipio_destino ?? "", "pt-BR") ||
         (a.unidade_destino ?? "").localeCompare(b.unidade_destino ?? "", "pt-BR") ||
         (a.nome_paciente ?? "").localeCompare(b.nome_paciente ?? "", "pt-BR")
