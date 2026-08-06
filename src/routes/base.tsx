@@ -1629,48 +1629,61 @@ function DataFlatTable({
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <div className="flex flex-col cursor-help">
-                            <span className="font-semibold text-foreground flex items-center gap-1">
+                            <span className="font-semibold text-foreground flex items-center gap-1 group">
                               {r.nome_paciente}
-                              {temAtencaoOperacional(r) && <AlertCircle className="h-3 w-3 text-warning shrink-0" />}
+                              {temAtencaoOperacional(r) && <AlertCircle className="h-3 w-3 text-warning shrink-0 opacity-70 group-hover:opacity-100 transition-opacity" />}
                             </span>
                             <span className="text-[10px] text-muted-foreground truncate max-w-[120px]">{r.procedimento}</span>
                           </div>
                         </TooltipTrigger>
-                        <TooltipContent className="max-w-xs p-3 space-y-3 bg-card text-foreground border shadow-lg" side="right" sideOffset={10}>
-                          <h4 className="font-bold text-xs border-b pb-1 text-primary">Informações importantes</h4>
+                        <TooltipContent className="max-w-[280px] p-4 space-y-4 bg-card text-foreground border shadow-xl z-[100]" side="right" sideOffset={10}>
+                          <header className="flex items-center gap-2 border-b pb-2">
+                            <Info className="h-4 w-4 text-primary" />
+                            <h4 className="font-bold text-sm tracking-tight">Informações importantes</h4>
+                          </header>
+                          
                           {(!temComorbidade(r) && !temCuidadosEspeciais(r) && !r.observacoes && !temNecessidadeVeiculo(r) && !temMaqueiro(r)) ? (
-                            <p className="text-[11px] text-muted-foreground italic">Nenhuma comorbidade ou observação relevante informada.</p>
+                            <p className="text-[11px] text-muted-foreground italic text-center py-2">Nenhuma comorbidade ou observação relevante informada.</p>
                           ) : (
-                            <div className="space-y-3">
+                            <div className="space-y-4">
                               {temComorbidade(r) && (
-                                <div>
-                                  <span className="block text-[10px] font-bold text-muted-foreground uppercase tracking-tight">Comorbidades do paciente</span>
-                                  <p className="text-[11px] leading-tight mt-0.5 whitespace-pre-wrap">{getComorbidades(r)}</p>
+                                <div className="space-y-1">
+                                  <span className="block text-[10px] font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-1.5">
+                                    <div className="w-1.5 h-1.5 rounded-full bg-alerta-comorbidade" />
+                                    Comorbidades do paciente
+                                  </span>
+                                  <p className="text-[11px] leading-relaxed bg-muted/30 p-2 rounded-md border border-muted/50 whitespace-pre-wrap">{getComorbidades(r)}</p>
                                 </div>
                               )}
                               {temCuidadosEspeciais(r) && (
-                                <div>
-                                  <span className="block text-[10px] font-bold text-muted-foreground uppercase tracking-tight">Cuidados para o transporte</span>
-                                  <p className="text-[11px] leading-tight mt-0.5 whitespace-pre-wrap">{getObservacaoTransporte(r)}</p>
+                                <div className="space-y-1">
+                                  <span className="block text-[10px] font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-1.5">
+                                    <div className="w-1.5 h-1.5 rounded-full bg-alerta-cuidado" />
+                                    Cuidados para o transporte
+                                  </span>
+                                  <p className="text-[11px] leading-relaxed bg-muted/30 p-2 rounded-md border border-muted/50 whitespace-pre-wrap">{getObservacaoTransporte(r)}</p>
                                 </div>
                               )}
                               {r.observacoes && (
-                                <div>
-                                  <span className="block text-[10px] font-bold text-muted-foreground uppercase tracking-tight">Observações do agendamento</span>
-                                  <p className="text-[11px] leading-tight mt-0.5 whitespace-pre-wrap">{r.observacoes}</p>
+                                <div className="space-y-1">
+                                  <span className="block text-[10px] font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-1.5">
+                                    <div className="w-1.5 h-1.5 rounded-full bg-primary" />
+                                    Observações do agendamento
+                                  </span>
+                                  <p className="text-[11px] leading-relaxed bg-muted/30 p-2 rounded-md border border-muted/50 whitespace-pre-wrap">{r.observacoes}</p>
                                 </div>
                               )}
                               {(temNecessidadeVeiculo(r) || temMaqueiro(r)) && (
-                                <div>
-                                  <span className="block text-[10px] font-bold text-muted-foreground uppercase tracking-tight">Necessidades operacionais</span>
-                                  <div className="flex flex-wrap gap-1 mt-1">
+                                <div className="space-y-1">
+                                  <span className="block text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Necessidades operacionais</span>
+                                  <div className="flex flex-wrap gap-1.5 mt-1.5">
                                     {temMaqueiro(r) && (
-                                      <span className="bg-alerta-maqueiro/15 text-alerta-maqueiro text-[9px] px-1.5 py-0.5 rounded font-bold border border-alerta-maqueiro/20">
+                                      <span className="bg-alerta-maqueiro/15 text-alerta-maqueiro text-[9px] px-2 py-0.5 rounded-full font-bold border border-alerta-maqueiro/20">
                                         Maqueiro
                                       </span>
                                     )}
                                     {temNecessidadeVeiculo(r) && (
-                                      <span className="bg-primary/10 text-primary text-[9px] px-1.5 py-0.5 rounded font-bold border border-primary/20">
+                                      <span className="bg-primary/10 text-primary text-[9px] px-2 py-0.5 rounded-full font-bold border border-primary/20">
                                         {RESTRICAO_VEICULO_LABEL[getRestricaoVeiculo(r)]}
                                       </span>
                                     )}
