@@ -3,371 +3,406 @@ import type { Database } from "@/integrations/supabase/types";
 import * as XLSX from "xlsx";
 import { normalizarCPF, validarCPF } from "@/lib/pacientes";
 import { getUsuarioAtual } from "@/lib/agendamentos";
+import { normNome } from "@/lib/unidades";
 
 type AgendamentoInsert = Database["public"]["Tables"]["agendamentos"]["Insert"];
 
-const COL_ALIAS: Record<string, string> = {
-  "cpf": "cpf",
-  "nome": "nome", "paciente": "nome", "nome do paciente": "nome",
-  "data": "data", "data do agendamento": "data", "data agendamento": "data", "data viagem": "data", "data da viagem": "data",
-  "horario": "horario", "horário": "horario", "horario procedimento": "horario",
-  "horário procedimento": "horario", "horario do procedimento": "horario", "hora": "horario",
-  "horario do atendimento": "horario", "horário do atendimento": "horario",
-  "horario atendimento": "horario", "horário atendimento": "horario",
-  "hora do atendimento": "horario", "hora atendimento": "horario",
-  "municipio": "municipio", "município": "municipio",
-  "municipio destino": "municipio", "município destino": "municipio",
-  "municipio de destino": "municipio", "município de destino": "municipio",
-  "municipio de realizacao": "municipio", "município de realização": "municipio",
-  "municipio realizacao": "municipio", "município realização": "municipio",
-  "municipio do atendimento": "municipio", "município do atendimento": "municipio",
-  "municipio atendimento": "municipio", "município atendimento": "municipio",
-  "municipio do procedimento": "municipio", "município do procedimento": "municipio",
-  "cidade": "municipio", "cidade destino": "municipio", "cidade de destino": "municipio",
-  "cidade do atendimento": "municipio", "cidade atendimento": "municipio",
-  "cidade de realizacao": "municipio", "cidade de realização": "municipio",
-  "destino": "municipio",
-  "unidade": "unidade", "unidade destino": "unidade",
-  "unidade de realizacao": "unidade", "unidade de realização": "unidade",
-  "unidade do atendimento": "unidade", "unidade atendimento": "unidade",
-  "local do atendimento": "unidade", "local de atendimento": "unidade",
-  "procedimento": "procedimento", "exame": "procedimento",
-  "unidade solicitante": "unidade_solicitante", "solicitante": "unidade_solicitante",
-  "observacao": "observacoes", "observação": "observacoes", "observacoes": "observacoes", "observações": "observacoes", "obs": "observacoes",
-  "status": "status",
-  "horario saida": "horario_saida", "horário saída": "horario_saida", "hora saida": "horario_saida",
-  "horario retorno": "horario_retorno", "horário retorno": "horario_retorno",
-  "tipo": "tipo_transporte", "tipo transporte": "tipo_transporte", "tipo de transporte": "tipo_transporte",
+export const CAMPOS_SISTEMA = [
+  { key: "nome", label: "Nome do paciente", required: true },
+  { key: "cpf", label: "CPF", required: true },
+  { key: "cns", label: "Cartão SUS", required: false },
+  { key: "telefone", label: "Telefone", required: false },
+  { key: "data_nascimento", label: "Data de nascimento", required: false },
+  { key: "cep", label: "CEP", required: false },
+  { key: "logradouro", label: "Logradouro", required: false },
+  { key: "numero", label: "Número", required: false },
+  { key: "complemento", label: "Complemento", required: false },
+  { key: "bairro", label: "Bairro", required: false },
+  { key: "cidade", label: "Cidade", required: false },
+  { key: "comorbidades_paciente", label: "Comorbidades do paciente", required: false },
+  { key: "data_viagem", label: "Data do agendamento", required: true },
+  { key: "horario_procedimento", label: "Horário do agendamento", required: true },
+  { key: "quantidade_acompanhantes", label: "Quantidade de acompanhantes", required: false },
+  { key: "procedimento", label: "Procedimento", required: true },
+  { key: "municipio_destino", label: "Município de realização", required: true },
+  { key: "unidade_destino", label: "Unidade de realização", required: true },
+  { key: "observacoes", label: "Observações desta data", required: false },
+  { key: "restricao_veiculo", label: "Necessidade de veículo", required: false },
+  { key: "necessita_maqueiro", label: "Necessita de maqueiro", required: false },
+  { key: "observacoes_transporte", label: "Cuidados para o transporte", required: false },
+];
 
+const SUGGESTIONS: Record<string, string[]> = {
+  nome: ["nome", "paciente", "nome do paciente", "nome paciente"],
+  cpf: ["cpf", "documento"],
+  cns: ["cns", "cartao sus", "cartão sus", "sus"],
+  telefone: ["telefone", "celular", "contato"],
+  data_nascimento: ["data de nascimento", "nascimento", "dn", "data nascimento"],
+  cep: ["cep"],
+  logradouro: ["logradouro", "endereco", "endereço", "rua"],
+  numero: ["numero", "número", "nº"],
+  complemento: ["complemento"],
+  bairro: ["bairro"],
+  cidade: ["cidade"],
+  comorbidades_paciente: ["comorbidades", "comorbidades do paciente"],
+  data_viagem: ["data", "data do agendamento", "data agendamento", "data viagem"],
+  horario_procedimento: ["horario", "horário", "hora", "horario agendamento"],
+  quantidade_acompanhantes: ["acompanhantes", "quantidade de acompanhantes", "acompanhante"],
+  procedimento: ["procedimento", "exame", "consulta"],
+  municipio_destino: ["municipio", "município", "municipio de realizacao", "municipio destino"],
+  unidade_destino: ["unidade", "unidade de realizacao", "local", "unidade destino"],
+  observacoes: ["observacoes", "observações", "obs"],
+  restricao_veiculo: ["veiculo", "necessidade de veículo", "tipo de veículo"],
+  necessita_maqueiro: ["maqueiro", "necessita de maqueiro"],
+  observacoes_transporte: ["cuidados", "comorbidades ou cuidados relevantes para o transporte", "cuidados transporte"],
 };
 
-function normHeader(h: string) {
-  return String(h ?? "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-}
-function resolveHeader(h: string): string | null {
-  const n = normHeader(h);
-  return COL_ALIAS[n] ?? null;
+export function sugerirMapeamento(headers: string[]): Record<string, string> {
+  const mapping: Record<string, string> = {};
+  const normalizedHeaders = headers.map(h => ({
+    raw: h,
+    norm: h.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim()
+  }));
+
+  for (const field of CAMPOS_SISTEMA) {
+    const suggestions = SUGGESTIONS[field.key] || [];
+    const found = normalizedHeaders.find(h => suggestions.includes(h.norm));
+    if (found) mapping[field.key] = found.raw;
+  }
+  return mapping;
 }
 
-function parseData(v: unknown): string | null {
-  if (v == null || v === "") return null;
-  if (v instanceof Date) {
-    const y = v.getFullYear();
-    const m = String(v.getMonth() + 1).padStart(2, "0");
-    const d = String(v.getDate()).padStart(2, "0");
-    return `${y}-${m}-${d}`;
-  }
-  if (typeof v === "number") {
-    const d = XLSX.SSF?.parse_date_code?.(v);
-    if (d) return `${d.y}-${String(d.m).padStart(2, "0")}-${String(d.d).padStart(2, "0")}`;
+export type LinhaValidada = {
+  id: string;
+  linhaOrigem: number;
+  dadosOriginais: Record<string, any>;
+  paciente: {
+    nome: string;
+    cpf: string;
+    cns?: string;
+    telefone?: string;
+    data_nascimento?: string;
+    cep?: string;
+    logradouro?: string;
+    numero?: string;
+    complemento?: string;
+    bairro?: string;
+    cidade?: string;
+    comorbidades?: string;
+  };
+  agendamento: {
+    data_viagem: string;
+    horario_procedimento: string;
+    acompanhantes: number;
+    procedimento: string;
+    municipio_destino: string;
+    unidade_destino: string;
+    observacoes?: string;
+    restricao_veiculo: string;
+    necessita_maqueiro: boolean;
+    observacoes_transporte?: string;
+  };
+  status: "valido" | "erro" | "aviso";
+  mensagens: string[];
+  pacienteStatus: "novo" | "existente" | "divergente" | "invalido";
+  agendamentoStatus: "novo" | "duplicado_banco" | "duplicado_arquivo";
+};
+
+export async function baixarModeloImportacao() {
+  const headers = CAMPOS_SISTEMA.map(c => c.label);
+  const exemplo = [
+    "João da Silva", "123.456.789-01", "700000000000000", "(24) 99999-0000", "15/03/1970",
+    "27170-000", "Rua das Flores", "123", "", "Centro", "Piraí", "Hipertensão",
+    "15/08/2026", "08:30", "1", "Consulta Cardiologia", "Piraí", "Hospital Municipal",
+    "Jejum de 8h", "Carro de passeio", "Não", "Dificuldade de locomoção"
+  ];
+  
+  const ws = XLSX.utils.aoa_to_sheet([headers, exemplo]);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Importação");
+
+  const instructions = [
+    ["Campo", "Obrigatório", "Formato / Valores aceitos"],
+    ["Nome do paciente", "Sim", "Texto livre"],
+    ["CPF", "Sim", "11 dígitos (com ou sem máscara)"],
+    ["Data", "Sim", "DD/MM/AAAA"],
+    ["Horário", "Sim", "HH:MM"],
+    ["Necessidade de veículo", "Não", "Carro de passeio, Ambulância, Passeio ou ambulância"],
+    ["Necessita de maqueiro", "Não", "Sim, Não, S, N, 1, 0"],
+    ["Quantidade acompanhantes", "Não", "Número (0, 1, 2...)"]
+  ];
+  const wsInst = XLSX.utils.aoa_to_sheet(instructions);
+  XLSX.utils.book_append_sheet(wb, wsInst, "Instruções");
+
+  XLSX.writeFile(wb, "modelo_importacao_transporte.xlsx");
+}
+
+function parseExcelDate(v: any): string | null {
+  if (!v) return null;
+  if (v instanceof Date) return v.toISOString().split('T')[0];
+  if (typeof v === 'number') {
+    const d = XLSX.SSF.parse_date_code(v);
+    return `${d.y}-${String(d.m).padStart(2, '0')}-${String(d.d).padStart(2, '0')}`;
   }
   const s = String(v).trim();
   const m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/);
   if (m) {
-    let yy = m[3]; if (yy.length === 2) yy = (Number(yy) > 30 ? "19" : "20") + yy;
-    return `${yy}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
-  }
-  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
-  return null;
-}
-
-function parseHora(v: unknown): string | null {
-  if (v == null || v === "") return null;
-  if (v instanceof Date) {
-    const hh = v.getHours(), mm = v.getMinutes();
-    if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return null;
-    return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:00`;
-  }
-  if (typeof v === "number" && isFinite(v)) {
-    const frac = v - Math.floor(v);
-    const base = frac === 0 && v < 1 ? v : frac;
-    const total = Math.round(base * 24 * 60);
-    const hh = Math.floor(total / 60) % 24;
-    const mm = ((total % 60) + 60) % 60;
-    return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:00`;
-  }
-  const s = String(v).trim().replace(/\s+/g, "");
-  if (!s) return null;
-  const m = s.match(/^(\d{1,2})[:h.](\d{1,2})(?::(\d{1,2}))?/i);
-  if (m) {
-    const hh = Number(m[1]), mm = Number(m[2]);
-    if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return null;
-    return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:${(m[3] ?? "00").padStart(2, "0")}`;
-  }
-  const only = s.match(/^(\d{1,2})h?$/i);
-  if (only) {
-    const hh = Number(only[1]);
-    if (hh >= 0 && hh <= 23) return `${String(hh).padStart(2, "0")}:00:00`;
+    let y = m[3];
+    if (y.length === 2) y = (Number(y) > 30 ? "19" : "20") + y;
+    return `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
   }
   return null;
 }
 
-export type LinhaPrevia = {
-  linha: number;
-  cpf: string;
-  nome_arquivo?: string;
-  dados: Partial<AgendamentoInsert>;
-  status: "novo" | "duplicado" | "paciente_nao_cadastrado" | "invalido";
-  motivo?: string;
-};
+function parseExcelTime(v: any): string | null {
+  if (!v) return null;
+  if (typeof v === 'number') {
+    const totalMinutes = Math.round(v * 24 * 60);
+    const h = Math.floor(totalMinutes / 60) % 24;
+    const m = totalMinutes % 60;
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  }
+  const s = String(v).trim();
+  const m = s.match(/^(\d{1,2})[:h.](\d{2})/i);
+  if (m) return `${m[1].padStart(2, '0')}:${m[2]}`;
+  return null;
+}
 
-export type PreviaImportacao = {
-  total: number;
-  novos: LinhaPrevia[];
-  duplicados: LinhaPrevia[];
-  pacientes_nao_cadastrados: LinhaPrevia[];
-  invalidos: LinhaPrevia[];
-};
+function parseMaqueiro(v: any): boolean {
+  if (!v) return false;
+  const s = String(v).trim().toLowerCase();
+  return ["sim", "s", "1", "true", "x"].includes(s);
+}
 
-export async function gerarPreviaAgendamentos(file: File): Promise<PreviaImportacao> {
+function parseRestricao(v: any): string {
+  const s = String(v || "").toLowerCase();
+  if (s.includes("ambulancia")) return "ambulancia";
+  if (s.includes("passeio") && s.includes("ambulancia")) return "carro_passeio_ou_ambulancia";
+  if (s.includes("passeio") || s.includes("carro")) return "carro_passeio";
+  return "sem_restricao";
+}
+
+export async function processarArquivoImportacao(
+  file: File, 
+  mapping: Record<string, string>
+): Promise<LinhaValidada[]> {
   const buf = await file.arrayBuffer();
   const wb = XLSX.read(buf, { type: "array", cellDates: true });
   const ws = wb.Sheets[wb.SheetNames[0]];
-  const json: Record<string, unknown>[] = XLSX.utils.sheet_to_json(ws, { defval: "", raw: true });
+  const rows = XLSX.utils.sheet_to_json<Record<string, any>>(ws, { defval: "" });
 
-  const linhas: LinhaPrevia[] = [];
+  const validadas: LinhaValidada[] = [];
+  const cpfsParaBusca = new Set<string>();
 
-  for (let i = 0; i < json.length; i++) {
-    const row = json[i];
-    const linha = i + 2;
-    const raw: Record<string, unknown> = {};
-    for (const k of Object.keys(row)) {
-      const key = resolveHeader(k);
-      if (!key) continue;
-      const v = row[k];
-      if (v === "" || v == null) continue;
-      raw[key] = v;
-    }
+  const preProcessadas = rows.map((row, idx) => {
+    const get = (key: string) => row[mapping[key]] ?? "";
+    const cpf = normalizarCPF(String(get("cpf")));
+    if (cpf) cpfsParaBusca.add(cpf);
 
-    const cpfRaw = raw.cpf;
-    let cpfDigits = normalizarCPF(String(cpfRaw ?? ""));
-    // Excel pode ter lido como número e removido zeros à esquerda
-    if (typeof cpfRaw === "number" && cpfDigits.length > 0 && cpfDigits.length < 11) {
-      cpfDigits = cpfDigits.padStart(11, "0");
-    }
-    const cpf = cpfDigits;
-    const nome_arquivo = raw.nome ? String(raw.nome).trim() : undefined;
-
-    if (!cpf || cpf.length !== 11) {
-      linhas.push({ linha, cpf, nome_arquivo, dados: {}, status: "invalido", motivo: "CPF ausente ou formato inválido" });
-      continue;
-    }
-
-
-    const data = parseData(raw.data);
-    const horario = parseHora(raw.horario);
-    const municipio = raw.municipio ? String(raw.municipio).trim() : "";
-    const unidade = raw.unidade ? String(raw.unidade).trim() : "";
-    const procedimento = raw.procedimento ? String(raw.procedimento).trim() : "";
-
-    if (!data) {
-      linhas.push({ linha, cpf, nome_arquivo, dados: {}, status: "invalido", motivo: "Data inválida" });
-      continue;
-    }
-    if (!horario) {
-      linhas.push({ linha, cpf, nome_arquivo, dados: {}, status: "invalido", motivo: "Horário inválido" });
-      continue;
-    }
-    if (!municipio || !unidade || !procedimento) {
-      linhas.push({
-        linha, cpf, nome_arquivo, dados: {}, status: "invalido",
-        motivo: !municipio ? "Município ausente" : !unidade ? "Unidade ausente" : "Procedimento ausente",
-      });
-      continue;
-    }
-
-    const dados: Partial<AgendamentoInsert> = {
-      cpf,
-      data_viagem: data,
-      horario_procedimento: horario,
-      municipio_destino: municipio,
-      unidade_destino: unidade,
-      procedimento,
-      unidade_solicitante: raw.unidade_solicitante ? String(raw.unidade_solicitante).trim() : unidade,
-      observacoes: raw.observacoes ? String(raw.observacoes).trim() : "Aguardando logística",
-      tipo_transporte: (raw.tipo_transporte ? String(raw.tipo_transporte).trim().toLowerCase() : "intermunicipal"),
-      status: (raw.status ? String(raw.status).trim() : "Agendado") as never,
-      horario_saida: parseHora(raw.horario_saida) ?? null,
-      horario_retorno_previsto: parseHora(raw.horario_retorno) ?? null,
+    return {
+      linhaOrigem: idx + 2,
+      dadosOriginais: row,
+      paciente: {
+        nome: String(get("nome")).trim(),
+        cpf,
+        cns: String(get("cns")).trim() || undefined,
+        telefone: String(get("telefone")).trim() || undefined,
+        data_nascimento: parseExcelDate(get("data_nascimento")) || undefined,
+        cep: String(get("cep")).trim() || undefined,
+        logradouro: String(get("logradouro")).trim() || undefined,
+        numero: String(get("numero")).trim() || undefined,
+        complemento: String(get("complemento")).trim() || undefined,
+        bairro: String(get("bairro")).trim() || undefined,
+        cidade: String(get("cidade")).trim() || undefined,
+        comorbidades: String(get("comorbidades_paciente")).trim() || undefined,
+      },
+      agendamento: {
+        data_viagem: parseExcelDate(get("data_viagem")) || "",
+        horario_procedimento: parseExcelTime(get("horario_procedimento")) || "",
+        acompanhantes: Number(get("quantidade_acompanhantes")) || 0,
+        procedimento: String(get("procedimento")).trim(),
+        municipio_destino: String(get("municipio_destino")).trim(),
+        unidade_destino: String(get("unidade_destino")).trim(),
+        observacoes: String(get("observacoes")).trim() || undefined,
+        restricao_veiculo: parseRestricao(get("restricao_veiculo")),
+        necessita_maqueiro: parseMaqueiro(get("necessita_maqueiro")),
+        observacoes_transporte: String(get("observacoes_transporte")).trim() || undefined,
+      }
     };
+  });
 
-    linhas.push({ linha, cpf, nome_arquivo, dados, status: "novo" });
+  // 1. Busca pacientes existentes
+  const pacientesBanco = new Map<string, any>();
+  if (cpfsParaBusca.size > 0) {
+    const { data } = await supabase.from("pacientes").select("*").in("cpf", Array.from(cpfsParaBusca));
+    data?.forEach(p => pacientesBanco.set(p.cpf, p));
   }
 
-  // Buscar pacientes por CPF em lote — comparar por CPF normalizado (11 dígitos)
-  // aceitando registros antigos com pontuação/espaços.
-  const cpfs = Array.from(new Set(linhas.filter((l) => l.status === "novo").map((l) => l.cpf)));
-  const pacFull = new Map<string, Record<string, unknown>>();
-  const CHUNK = 200;
-  for (let i = 0; i < cpfs.length; i += CHUNK) {
-    const slice = cpfs.slice(i, i + CHUNK);
-    const formatted = slice.map((c) => `${c.slice(0,3)}.${c.slice(3,6)}.${c.slice(6,9)}-${c.slice(9)}`);
-    const variants = Array.from(new Set([...slice, ...formatted]));
-    const { data, error } = await supabase.from("pacientes").select("*").in("cpf", variants);
-    if (error) throw error;
-    for (const p of data ?? []) {
-      const norm = String((p as { cpf: string }).cpf ?? "").replace(/\D/g, "");
-      if (norm.length === 11) pacFull.set(norm, p as Record<string, unknown>);
-    }
-  }
-
-
-  // Marcar não cadastrados e preencher paciente_id + dados cadastrais
-  for (const l of linhas) {
-    if (l.status !== "novo") continue;
-    const p = pacFull.get(l.cpf);
-    if (!p) {
-      l.status = "paciente_nao_cadastrado";
-      l.motivo = "Paciente não cadastrado";
-      continue;
-    }
-    l.dados.paciente_id = p.id as string;
-    l.dados.nome_paciente = (p.nome as string) ?? "";
-    l.dados.cns = (p.cns as string) ?? null;
-    l.dados.telefone = (p.telefone as string) ?? "";
-    l.dados.data_nascimento = (p.data_nascimento as string) ?? null;
-    l.dados.cep = (p.cep as string) ?? null;
-    l.dados.logradouro = (p.logradouro as string) ?? null;
-    l.dados.numero = (p.numero as string) ?? null;
-    l.dados.bairro = (p.bairro as string) ?? null;
-    l.dados.cidade = (p.cidade as string) ?? null;
-    l.dados.estado = (p.estado as string) ?? null;
-    l.dados.complemento = (p.complemento as string) ?? null;
-    l.dados.comorbidades = (p.comorbidades as string) ?? null;
-    // Explicitamente NÃO atribuir veículo, motorista, acompanhantes
-    l.dados.veiculo_id = null;
-    l.dados.motorista_id = null;
-    l.dados.motorista_nome = null;
-    l.dados.motorista_telefone = null;
-    l.dados.veiculo = null;
-    l.dados.veiculo_placa = null;
-    l.dados.local_saida = null;
-    l.dados.acompanhantes = [];
-    l.dados.necessita_acompanhante = false;
-    l.dados.nome_acompanhante = null;
-  }
-
-  // Detectar duplicados no banco
-  const novos = linhas.filter((l) => l.status === "novo");
-  const chaves = novos.map((l) => ({
-    cpf: l.cpf,
-    data: l.dados.data_viagem!,
-    unidade: l.dados.unidade_destino!,
-    horario: l.dados.horario_procedimento!,
-  }));
-  if (chaves.length) {
-    const { data: existentes, error } = await supabase
+  // 2. Busca agendamentos para duplicidade
+  const agendamentosExistentes = new Set<string>();
+  if (cpfsParaBusca.size > 0) {
+    const { data } = await supabase
       .from("agendamentos")
-      .select("cpf,data_viagem,unidade_destino,horario_procedimento,procedimento,status")
-      .in("cpf", Array.from(new Set(chaves.map((c) => c.cpf))))
+      .select("cpf, data_viagem, horario_procedimento, unidade_destino, procedimento")
+      .in("cpf", Array.from(cpfsParaBusca))
       .neq("status", "Cancelado");
-    if (error) throw error;
-    const set = new Set(
-      (existentes ?? []).map((e) => `${e.cpf}|${e.data_viagem}|${e.unidade_destino}|${e.horario_procedimento}`)
-    );
-    for (const l of novos) {
-      const k = `${l.cpf}|${l.dados.data_viagem}|${l.dados.unidade_destino}|${l.dados.horario_procedimento}`;
-      if (set.has(k)) {
-        l.status = "duplicado";
-        l.motivo = "Agendamento já existente";
+    data?.forEach(a => {
+      const key = `${a.cpf}|${a.data_viagem}|${a.horario_procedimento?.slice(0,5)}|${normNome(a.unidade_destino)}|${normNome(a.procedimento)}`;
+      agendamentosExistentes.add(key);
+    });
+  }
+
+  const vistosNoArquivo = new Set<string>();
+
+  for (const item of preProcessadas) {
+    const mensagens: string[] = [];
+    let pStatus: LinhaValidada["pacienteStatus"] = "novo";
+    let aStatus: LinhaValidada["agendamentoStatus"] = "novo";
+
+    // Validação Paciente
+    if (!item.paciente.nome) mensagens.push("Nome do paciente é obrigatório.");
+    if (!item.paciente.cpf) {
+      mensagens.push("CPF é obrigatório.");
+      pStatus = "invalido";
+    } else if (!validarCPF(item.paciente.cpf)) {
+      mensagens.push("CPF inválido.");
+      pStatus = "invalido";
+    } else {
+      const existente = pacientesBanco.get(item.paciente.cpf);
+      if (existente) {
+        if (normNome(existente.nome) !== normNome(item.paciente.nome)) {
+          mensagens.push(`Divergência: Nome no banco é "${existente.nome}".`);
+          pStatus = "divergente";
+        } else {
+          pStatus = "existente";
+        }
       }
     }
+
+    // Validação Agendamento
+    if (!item.agendamento.data_viagem) mensagens.push("Data do agendamento inválida ou ausente.");
+    if (!item.agendamento.horario_procedimento) mensagens.push("Horário inválido ou ausente.");
+    if (!item.agendamento.procedimento) mensagens.push("Procedimento é obrigatório.");
+    if (!item.agendamento.municipio_destino) mensagens.push("Município de destino é obrigatório.");
+    if (!item.agendamento.unidade_destino) mensagens.push("Unidade de saúde é obrigatória.");
+
+    if (item.paciente.cpf && item.agendamento.data_viagem && item.agendamento.horario_procedimento) {
+      const key = `${item.paciente.cpf}|${item.agendamento.data_viagem}|${item.agendamento.horario_procedimento}|${normNome(item.agendamento.unidade_destino)}|${normNome(item.agendamento.procedimento)}`;
+      if (agendamentosExistentes.has(key)) {
+        mensagens.push("Agendamento já existe no sistema.");
+        aStatus = "duplicado_banco";
+      } else if (vistosNoArquivo.has(key)) {
+        mensagens.push("Agendamento duplicado dentro da planilha.");
+        aStatus = "duplicado_arquivo";
+      } else {
+        vistosNoArquivo.add(key);
+      }
+    }
+
+    validadas.push({
+      id: crypto.randomUUID(),
+      ...item,
+      status: mensagens.some(m => m.includes("obrigatório") || m.includes("inválido")) ? "erro" : mensagens.length > 0 ? "aviso" : "valido",
+      mensagens,
+      pacienteStatus: pStatus,
+      agendamentoStatus: aStatus,
+    });
   }
 
-  // Duplicados internos ao arquivo
-  const vistos = new Set<string>();
-  for (const l of linhas) {
-    if (l.status !== "novo") continue;
-    const k = `${l.cpf}|${l.dados.data_viagem}|${l.dados.unidade_destino}|${l.dados.horario_procedimento}`;
-    if (vistos.has(k)) { l.status = "duplicado"; l.motivo = "Duplicado dentro do arquivo"; }
-    else vistos.add(k);
-  }
-
-  return {
-    total: linhas.length,
-    novos: linhas.filter((l) => l.status === "novo"),
-    duplicados: linhas.filter((l) => l.status === "duplicado"),
-    pacientes_nao_cadastrados: linhas.filter((l) => l.status === "paciente_nao_cadastrado"),
-    invalidos: linhas.filter((l) => l.status === "invalido"),
-  };
+  return validadas;
 }
 
-export type RelatorioAgendamentos = {
-  criados: number;
-  duplicados_evitados: number;
-  pacientes_nao_cadastrados: number;
-  invalidos: number;
-  sem_veiculo: number;
-  sem_motorista: number;
-  sem_acompanhantes: number;
-  erros: { linha: number; cpf: string; motivo: string }[];
-};
-
-export async function importarAgendamentos(previa: PreviaImportacao): Promise<RelatorioAgendamentos> {
+export async function executarImportacaoFinal(linhas: LinhaValidada[]) {
   const usuario = await getUsuarioAtual();
   const { data: userData } = await supabase.auth.getUser();
   const userId = userData.user?.id ?? null;
 
-  const rel: RelatorioAgendamentos = {
-    criados: 0,
-    duplicados_evitados: previa.duplicados.length,
-    pacientes_nao_cadastrados: previa.pacientes_nao_cadastrados.length,
-    invalidos: previa.invalidos.length,
-    sem_veiculo: 0,
-    sem_motorista: 0,
-    sem_acompanhantes: 0,
-    erros: [],
-  };
+  let criados = 0;
+  let pacientesNovos = 0;
+  const erros: any[] = [];
 
-  for (const l of previa.novos) {
+  for (const linha of linhas) {
+    if (linha.status === "erro" || linha.agendamentoStatus !== "novo") continue;
+
     try {
-      const payload = {
-        ...(l.dados as AgendamentoInsert),
-        criado_por: usuario,
-        atualizado_por: usuario,
-        criado_por_user_id: userId,
-      };
-      const { error } = await supabase.from("agendamentos").insert(payload);
-      if (error) {
-        if (error.code === "23505") { rel.duplicados_evitados++; continue; }
-        throw error;
+      // 1. Garantir Paciente
+      let pacienteId: string;
+      const { data: pExistente } = await supabase.from("pacientes").select("id").eq("cpf", linha.paciente.cpf).maybeSingle();
+      
+      if (pExistente) {
+        pacienteId = pExistente.id;
+      } else {
+        const { data: pNovo, error: pErr } = await supabase.from("pacientes").insert({
+          nome: linha.paciente.nome,
+          cpf: linha.paciente.cpf,
+          cns: linha.paciente.cns,
+          telefone: linha.paciente.telefone,
+          data_nascimento: linha.paciente.data_nascimento,
+          cep: linha.paciente.cep,
+          logradouro: linha.paciente.logradouro,
+          numero: linha.paciente.numero,
+          complemento: linha.paciente.complemento,
+          bairro: linha.paciente.bairro,
+          cidade: linha.paciente.cidade,
+          comorbidades: linha.paciente.comorbidades,
+          criado_por_user_id: userId
+        }).select().single();
+        if (pErr) throw pErr;
+        pacienteId = pNovo.id;
+        pacientesNovos++;
       }
-      rel.criados++;
-      rel.sem_veiculo++;
-      rel.sem_motorista++;
-      rel.sem_acompanhantes++;
-    } catch (e) {
-      rel.erros.push({ linha: l.linha, cpf: l.cpf, motivo: (e as Error).message });
+
+      // 2. Criar Agendamento
+      const acomp = Array.from({ length: linha.agendamento.acompanhantes }, () => ({
+        nome: "", cpf: "", telefone: "", vinculo: "", observacao: ""
+      }));
+
+      const { error: aErr } = await supabase.from("agendamentos").insert({
+        paciente_id: pacienteId,
+        nome_paciente: linha.paciente.nome,
+        cpf: linha.paciente.cpf,
+        telefone: linha.paciente.telefone || "",
+        data_viagem: linha.agendamento.data_viagem,
+        horario_procedimento: `${linha.agendamento.horario_procedimento}:00`,
+        procedimento: linha.agendamento.procedimento,
+        municipio_destino: linha.agendamento.municipio_destino,
+        unidade_destino: linha.agendamento.unidade_destino,
+        unidade_solicitante: "Importação",
+        acompanhantes: acomp as any,
+        necessita_acompanhante: linha.agendamento.acompanhantes > 0,
+        observacoes: linha.agendamento.observacoes,
+        restricao_veiculo: linha.agendamento.restricao_veiculo,
+        necessita_maqueiro: linha.agendamento.necessita_maqueiro,
+        observacoes_comorbidades_transporte: linha.agendamento.observacoes_transporte,
+        status: "Agendado",
+        criado_por: usuario,
+        criado_por_user_id: userId
+      });
+
+      if (aErr) throw aErr;
+      criados++;
+    } catch (e: any) {
+      erros.push({ linha: linha.linhaOrigem, erro: e.message });
     }
   }
 
-  return rel;
+  return { criados, pacientesNovos, erros };
 }
 
-export function baixarInconsistencias(previa: PreviaImportacao) {
-  const rows = [
-    ...previa.pacientes_nao_cadastrados.map((l) => ({
-      linha: l.linha, nome: l.nome_arquivo ?? "", cpf: l.cpf, motivo: l.motivo ?? "Paciente não cadastrado",
-    })),
-    ...previa.invalidos.map((l) => ({
-      linha: l.linha, nome: l.nome_arquivo ?? "", cpf: l.cpf, motivo: l.motivo ?? "Linha inválida",
-    })),
-    ...previa.duplicados.map((l) => ({
-      linha: l.linha, nome: l.nome_arquivo ?? "", cpf: l.cpf, motivo: l.motivo ?? "Duplicidade",
-    })),
-  ];
-  const ws = XLSX.utils.json_to_sheet(rows);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "Inconsistências");
-  XLSX.writeFile(wb, "inconsistencias-agendamentos.xlsx");
-}
+export function gerarRelatorioFinal(linhas: LinhaValidada[], resultado: any) {
+  const data = linhas.map(l => ({
+    Linha: l.linhaOrigem,
+    Paciente: l.paciente.nome,
+    CPF: l.paciente.cpf,
+    Data: l.agendamento.data_viagem,
+    Horário: l.agendamento.horario_procedimento,
+    Status: l.status,
+    Mensagens: l.mensagens.join("; "),
+    Resultado: l.status === "erro" ? "Não importado" : "Processado"
+  }));
 
-export function baixarModeloAgendamentos() {
-  const headers = ["CPF", "Nome", "Data", "Horário", "Município", "Unidade", "Procedimento", "Unidade Solicitante", "Observação"];
-  const exemplo = ["12345678909", "João da Silva", "15/03/2026", "08:30", "Volta Redonda", "Hospital São João Batista", "Consulta cardiologia", "UBS Centro", ""];
-  const ws = XLSX.utils.aoa_to_sheet([headers, exemplo]);
-  ws["!cols"] = headers.map(() => ({ wch: 22 }));
+  const ws = XLSX.utils.json_to_sheet(data);
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "Agendamentos");
-  XLSX.writeFile(wb, "modelo-agendamentos.xlsx");
+  XLSX.utils.book_append_sheet(wb, ws, "Relatório");
+  XLSX.writeFile(wb, "relatorio_importacao.xlsx");
 }

@@ -17,8 +17,10 @@ import { ocupacaoDaViagem, viagemDoVeiculoNoPeriodo, localizarViagemPorHorarioPa
 import { detectarProximidade } from "@/lib/proximidade";
 import { PageHeader } from "@/components/AppShell";
 import { useAuth } from "@/lib/auth";
-import { Save, Plus, Trash2, Search, UserPlus, Check, AlertTriangle, Truck, MapPin } from "lucide-react";
+import { Save, Plus, Trash2, Search, UserPlus, Check, AlertTriangle, Truck, MapPin, Upload } from "lucide-react";
 import { UnidadeCombobox, MunicipioCombobox } from "@/components/UnidadeCombobox";
+import { ImportarAgendamentosDialog } from "@/components/ImportarAgendamentosDialog";
+import { useQueryClient } from "@tanstack/react-query";
 
 const optStr = (s: unknown) => (typeof s === "string" && s ? s : undefined);
 
@@ -100,6 +102,8 @@ function NovoAgendamento() {
   });
   const [saving, setSaving] = useState(false);
   const [novoPaciente, setNovoPaciente] = useState<PacienteInsert | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const qc = useQueryClient();
   // No modo "anexar a viagem existente" o bloco não faz sentido — forçar único.
   const modoEfetivo: "unico" | "bloco" = temContextoViagem ? "unico" : modo;
 
@@ -281,7 +285,26 @@ function NovoAgendamento() {
 
   return (
     <>
-      <PageHeader title="Novo Agendamento" description="Busque um paciente cadastrado e adicione uma ou mais datas." />
+      <PageHeader 
+        title="Novo Agendamento" 
+        description="Busque um paciente cadastrado e adicione uma ou mais datas." 
+        actions={
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setImportOpen(true)}
+              className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border text-sm font-semibold hover:bg-muted"
+            >
+              <Upload className="h-4 w-4" /> Importar planilha
+            </button>
+          </div>
+        }
+      />
+      <ImportarAgendamentosDialog 
+        open={importOpen} 
+        onOpenChange={setImportOpen} 
+        onImportado={() => qc.invalidateQueries({ queryKey: ["agendamentos"] })} 
+      />
       <form onSubmit={onSubmit} className="p-8 space-y-6 max-w-5xl">
         {temContextoViagem && (
           <div className="rounded-xl border border-info/40 bg-info/5 p-4 text-sm flex items-start gap-3">

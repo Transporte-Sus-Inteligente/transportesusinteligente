@@ -54,7 +54,7 @@ export async function criarUnidade(input: UnidadeInsert): Promise<Unidade> {
   return data;
 }
 
-function normNome(v?: string | null): string {
+export function normNome(v?: string | null): string {
   return (v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toUpperCase();
 }
 
