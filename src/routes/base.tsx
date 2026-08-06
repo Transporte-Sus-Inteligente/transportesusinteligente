@@ -1725,11 +1725,11 @@ function DataFlatTable({
                   </td>
                   <td className="px-2 py-3">
                     {!temTransporte ? (
-                      <span className="px-2 py-0.5 rounded-full bg-warning/10 text-warning text-[9px] font-bold uppercase border border-warning/20">Aguardando</span>
+                      <span className="px-2 py-0.5 rounded-full bg-warning/10 text-warning text-[9px] font-bold uppercase border border-warning/20">Em aberto</span>
                     ) : (!!(r.motorista_id || r.motorista_nome) ? (
-                      <span className="px-2 py-0.5 rounded-full bg-success/10 text-success text-[9px] font-bold uppercase border border-success/20">Completo</span>
+                      <span className="px-2 py-0.5 rounded-full bg-success/10 text-success text-[9px] font-bold uppercase border border-success/20">Alocado</span>
                     ) : (
-                      <span className="px-2 py-0.5 rounded-full bg-info/10 text-info text-[9px] font-bold uppercase border border-info/20">Sem Motorista</span>
+                      <span className="px-2 py-0.5 rounded-full bg-info/10 text-info text-[9px] font-bold uppercase border border-info/20">Em aberto</span>
                     ))}
                   </td>
                   <td className="px-4 py-3 text-right">
