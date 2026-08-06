@@ -37,6 +37,7 @@ import {
   temMaqueiro, temCuidadosEspeciais, temRestricaoVeiculo, temComorbidade,
   temAtencaoOperacional, getObservacaoTransporte,
   getComorbidades, temPrioridadeCarroPasseio, obterAlertasOperacionais,
+  temNecessidadeVeiculo,
   ALERTA_LABEL
 } from "@/lib/alertasOperacionais";
 import { AlertasBadges, AlertaBadge, BadgePrioridadeNaoAtendida } from "@/components/AlertasBadges";
