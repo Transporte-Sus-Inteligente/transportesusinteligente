@@ -1471,7 +1471,18 @@ function DataFlatTable({
                 </div>
               </th>
               <th className="px-2 py-3">Paciente</th>
-              <th className="w-24 px-2 py-3">Bairro</th>
+              <th className="w-32 px-2 py-3">
+                <div className="flex items-center gap-1">
+                  Bairro
+                  <ExcelColumnFilter 
+                    label="Bairro"
+                    options={optionsBai}
+                    selectedValues={filtros.bai.value}
+                    onApply={filtros.bai.setter}
+                    onClear={() => filtros.bai.setter(new Set())}
+                  />
+                </div>
+              </th>
               <th className="w-32 px-2 py-3">
                 <div className="flex items-center gap-1">
                   Município
