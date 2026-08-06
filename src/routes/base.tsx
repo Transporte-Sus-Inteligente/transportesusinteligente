@@ -1383,12 +1383,24 @@ function DataFlatTable({
   // Opções para os filtros baseadas na data atual (rows da data)
   const optionsMun = useMemo(() => Array.from(new Set(originalRows.map(r => r.municipio_destino || ""))), [originalRows]);
   const optionsHor = useMemo(() => Array.from(new Set(originalRows.map(r => (r.horario_procedimento || "").slice(0, 5)))), [originalRows]);
-  const optionsUni = useMemo(() => Array.from(new Set(originalRows.map(r => r.unidade_destino || ""))), [originalRows]);
+  const optionsUni = useMemo(() => {
+    // Filtro de unidades dependente do município selecionado
+    if (filtros.mun.value.size > 0) {
+      return Array.from(new Set(originalRows.filter(r => filtros.mun.value.has(r.municipio_destino || "")).map(r => r.unidade_destino || "")));
+    }
+    return Array.from(new Set(originalRows.map(r => r.unidade_destino || "")));
+  }, [originalRows, filtros.mun.value]);
+
+  const optionsBai = useMemo(() => Array.from(new Set(originalRows.map(r => r.bairro || "Não informado"))), [originalRows]);
   
   const optionsSit = [
+    { label: "Em aberto", value: "em_aberto" },
     { label: "Sem veículo", value: "sem_veiculo" },
     { label: "Sem motorista", value: "sem_motorista" },
-    { label: "Completo", value: "completo" },
+    { label: "Somente com veículo", value: "somente_veiculo" },
+    { label: "Somente com motorista", value: "somente_motorista" },
+    { label: "Alocado", value: "alocado" },
+    { label: "Todos", value: "todos" },
   ];
 
   function toggleAll() {
