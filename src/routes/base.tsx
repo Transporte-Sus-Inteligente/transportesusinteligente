@@ -1432,6 +1432,7 @@ function DataFlatTable({
                 </div>
               </th>
               <th className="px-2 py-3">Paciente</th>
+              <th className="w-24 px-2 py-3">Bairro</th>
               <th className="w-32 px-2 py-3">
                 <div className="flex items-center gap-1">
                   Município
