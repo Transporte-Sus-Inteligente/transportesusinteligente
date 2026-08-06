@@ -165,18 +165,20 @@ export async function criarAgendamento(input: AgendamentoInsert) {
     criado_por_user_id: userId,
   };
 
-  // dedup por CPF + data + unidade + horário
+  // dedup por CPF + data + unidade + horário (normalizado para HH:mm)
+  const norm = (v: string) => (v.length >= 5 ? v.slice(0, 5) : v);
   const { data: dup } = await supabase
     .from("agendamentos")
     .select("id")
     .eq("cpf", payload.cpf!)
     .eq("data_viagem", payload.data_viagem!)
     .eq("unidade_destino", payload.unidade_destino!)
-    .eq("horario_procedimento", payload.horario_procedimento!)
+    .eq("horario_procedimento", norm(payload.horario_procedimento!))
     .neq("status", "Cancelado");
   if (dup && dup.length > 0) {
     throw new Error("Já existe um agendamento ativo para este CPF nesse horário/unidade.");
   }
+
 
   const { data, error } = await supabase
     .from("agendamentos")
