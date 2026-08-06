@@ -13,6 +13,7 @@ interface ExcelColumnFilterProps {
   selectedValues: Set<string>;
   onApply: (values: Set<string>) => void;
   onClear: () => void;
+  renderItem?: (opt: string, toggle: () => void, isSelected: boolean) => React.ReactNode;
 }
 
 export function ExcelColumnFilter({
