@@ -10,7 +10,8 @@ import {
   listarVeiculos, lugaresDeAgendamento, getRestricaoVeiculo,
   intersecaoRestricoesObrigatorias, veiculoCompativelComRestricao,
   veiculoBloqueadoPorRestricao, isCarroPasseio, restricaoEhPrioridade,
-  RESTRICAO_VEICULO_LABEL, type Veiculo,
+  motoristaEhObrigatorio, RESTRICAO_VEICULO_LABEL, TIPO_LABEL,
+  type Veiculo, type TipoVeiculo,
 } from "@/lib/veiculos";
 import { listarMotoristas } from "@/lib/motoristas";
 import {
