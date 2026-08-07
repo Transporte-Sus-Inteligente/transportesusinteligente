@@ -1,15 +1,17 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { supabase } from "@/integrations/supabase/client";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { Json } from "@/integrations/supabase/types";
 import { normalizarCEP } from "./cep";
 
 export const buscarCepLocal = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((data) => z.object({ cep: z.string() }).parse(data))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const cepNorm = normalizarCEP(data.cep);
     if (cepNorm.length !== 8) return null;
 
-    const { data: registro, error } = await supabase
+    const { data: registro, error } = await context.supabase
       .from("ceps_referencia")
       .select("*")
       .eq("cep", cepNorm)
@@ -20,9 +22,10 @@ export const buscarCepLocal = createServerFn({ method: "GET" })
   });
 
 export const listarImportacoesCep = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((v: unknown) => v)
-  .handler(async () => {
-    const { data, error } = await supabase
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase
       .from("ceps_importacoes")
       .select(`
         *,
@@ -40,63 +43,44 @@ export const listarImportacoesCep = createServerFn({ method: "GET" })
     }));
   });
 
-export const upsertCepsReferencia = createServerFn({ method: "POST" })
-  .inputValidator((data) => z.array(z.object({
-    cep: z.string(),
-    logradouro: z.string().optional().nullable(),
-    bairro: z.string().optional().nullable(),
-    municipio: z.string().optional().nullable(),
-    uf: z.string().optional().nullable(),
-    codigo_ibge: z.string().optional().nullable(),
-    fonte_consulta: z.string().optional().nullable(),
-  })).parse(data))
-  .handler(async ({ data }) => {
-    const { data: result, error } = await supabase
-      .from("ceps_referencia")
-      .upsert(
-        data.map(d => ({
-          ...d,
-          cep: normalizarCEP(d.cep),
-          updated_at: new Date().toISOString()
-        })),
-        { onConflict: "cep" }
-      );
-
-    if (error) throw new Error(error.message);
-    return result;
-  });
-
-export const registrarImportacaoCep = createServerFn({ method: "POST" })
+export const importarBaseCeps = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((data) => z.object({
     arquivo_nome: z.string(),
     total_registros: z.number(),
-    ceps_novos: z.number(),
-    ceps_atualizados: z.number(),
-    detalhes: z.any().optional(),
+    detalhes: z.record(z.string(), z.unknown()).optional(),
+    ceps: z.array(z.object({
+      cep: z.string().regex(/^\d{8}$/),
+      logradouro: z.string().optional().nullable(),
+      bairro: z.string().optional().nullable(),
+      municipio: z.string().optional().nullable(),
+      uf: z.string().optional().nullable(),
+      codigo_ibge: z.string().optional().nullable(),
+      fonte_consulta: z.string().optional().nullable(),
+    })).min(1).max(10000),
   }).parse(data))
-  .handler(async ({ data }) => {
-    const { data: user } = await supabase.auth.getUser();
-    
-    const { data: result, error } = await supabase
-      .from("ceps_importacoes")
-      .insert({
-        ...data,
-        criado_por: user?.user?.id,
-      })
-      .select()
-      .single();
+  .handler(async ({ data, context }) => {
+    const { data: result, error } = await context.supabase.rpc("importar_base_ceps", {
+      _ceps: data.ceps,
+      _arquivo_nome: data.arquivo_nome,
+      _total_registros: data.total_registros,
+      _detalhes: (data.detalhes ?? {}) as Json,
+    });
 
     if (error) throw new Error(error.message);
-    return result;
+    const importacao = result?.[0];
+    if (!importacao) throw new Error("A importação não retornou confirmação.");
+    return importacao;
   });
 
 export const corrigirPacientesPorCeps = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((data) => z.object({
     importacaoId: z.string().optional(),
   }).parse(data))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     // 1. Pegar todos os pacientes com CEP preenchido (8 dígitos)
-    const { data: pacientes, error: pError } = await supabase
+    const { data: pacientes, error: pError } = await context.supabase
       .from("pacientes")
       .select("id, nome, cep, logradouro, bairro, cidade, estado, numero, complemento");
 
@@ -105,7 +89,7 @@ export const corrigirPacientesPorCeps = createServerFn({ method: "POST" })
     const cepsPacientes = Array.from(new Set(pacientes.map(p => normalizarCEP(p.cep)).filter(c => c.length === 8)));
     
     // 2. Pegar referências para esses CEPs
-    const { data: referencias, error: rError } = await supabase
+    const { data: referencias, error: rError } = await context.supabase
       .from("ceps_referencia")
       .select("*")
       .in("cep", cepsPacientes);
@@ -116,8 +100,6 @@ export const corrigirPacientesPorCeps = createServerFn({ method: "POST" })
     const historico: any[] = [];
     const updates: any[] = [];
     let corrigidos = 0;
-
-    const { data: userData } = await supabase.auth.getUser();
 
     for (const p of pacientes) {
       const cepNorm = normalizarCEP(p.cep);
@@ -145,7 +127,7 @@ export const corrigirPacientesPorCeps = createServerFn({ method: "POST" })
             valor_novo: item.ref,
             motivo: "Correção automática via base de CEP",
             cep_utilizado: cepNorm,
-            criado_por_user_id: userData?.user?.id
+            criado_por_user_id: context.userId
           });
           p[item.campo as keyof typeof p] = item.ref as any;
           mudou = true;
@@ -171,22 +153,25 @@ export const corrigirPacientesPorCeps = createServerFn({ method: "POST" })
       // Mas upsert em tabela com muitas colunas pode dar problema se não passar tudo.
       // Vamos fazer um a um ou em blocos se for muito grande.
       for (const up of updates) {
-        await supabase.from("pacientes").update(up).eq("id", up.id);
+        const { error } = await context.supabase.from("pacientes").update(up).eq("id", up.id);
+        if (error) throw new Error(error.message);
       }
     }
 
     if (historico.length > 0) {
-      await supabase.from("paciente_enderecos_historico").insert(historico);
+      const { error } = await context.supabase.from("paciente_enderecos_historico").insert(historico);
+      if (error) throw new Error(error.message);
     }
 
     // Se veio de uma importação, atualizar contadores
     if (data.importacaoId) {
-      await supabase.from("ceps_importacoes")
+      const { error } = await context.supabase.from("ceps_importacoes")
         .update({
           pacientes_analisados: pacientes.length,
           pacientes_corrigidos: corrigidos
         })
         .eq("id", data.importacaoId);
+      if (error) throw new Error(error.message);
     }
 
     return { analisados: pacientes.length, corrigidos };
