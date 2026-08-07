@@ -156,10 +156,11 @@ function BaseDados() {
       if (filtrosUni.size > 0 && !filtrosUni.has(r.unidade_destino || "")) return false;
       if (filtrosBai.size > 0 && !filtrosBai.has(r.bairro || "Não informado")) return false;
       
-      const situacaoAg = !temTransporte ? "sem_veiculo" : (!!(r.motorista_id || r.motorista_nome) ? "completo" : "sem_motorista");
+      const exigeMot = motoristaEhObrigatorio(r.veiculo_tipo);
+      const situacaoAg = !temTransporte ? "sem_veiculo" : ((!exigeMot || !!(r.motorista_id || r.motorista_nome)) ? "completo" : "sem_motorista");
       if (filtrosSit.size > 0 && !filtrosSit.has(situacaoAg)) return false;
 
-      const alocado = temTransporte && !!(r.motorista_id || r.motorista_nome);
+      const alocado = temTransporte && (!exigeMot || !!(r.motorista_id || r.motorista_nome));
       if (filtrosSit.size > 0) {
         // Mapeamento para as novas situações solicitadas
         const matched = Array.from(filtrosSit).some(val => {
