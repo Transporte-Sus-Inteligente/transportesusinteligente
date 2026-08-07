@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
-import { LayoutDashboard, CalendarPlus, ClipboardList, Database, Printer, Heart, User, Truck, Users, LogOut, UserCircle2, Hospital, FileText, UserCog, PhoneCall, UserCheck, Building2, BarChart3, Activity, PieChart, KeyRound } from "lucide-react";
+import { LayoutDashboard, CalendarPlus, ClipboardList, Database, Printer, Heart, User, Truck, Users, LogOut, UserCircle2, Hospital, FileText, UserCog, PhoneCall, UserCheck, Building2, BarChart3, Activity, PieChart, KeyRound, MapPin } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { useAuth, setorLabel, type AppRole } from "@/lib/auth";
 
