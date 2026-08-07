@@ -13,7 +13,7 @@ import {
   listarVeiculos, calcularOcupacao, lugaresDeAgendamento, detectarConflitoHorario,
   getRestricaoVeiculo, veiculoCompativelComRestricao, tiposPermitidosPorRestricao,
   veiculoBloqueadoPorRestricao, prioridadeNaoAtendida, restricaoEhObrigatoria,
-  RESTRICAO_VEICULO_LABEL, RESTRICAO_VEICULO_BADGE,
+  RESTRICAO_VEICULO_LABEL, RESTRICAO_VEICULO_BADGE, motoristaEhObrigatorio,
   type TipoVeiculo, type RestricaoVeiculo,
 } from "@/lib/veiculos";
 import { listarMotoristas } from "@/lib/motoristas";
