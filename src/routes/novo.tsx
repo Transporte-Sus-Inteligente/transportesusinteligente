@@ -1,5 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useEnderecoAutoFill } from "@/hooks/useEnderecoAutoFill";
+import { normalizarCEP } from "@/lib/cep";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
