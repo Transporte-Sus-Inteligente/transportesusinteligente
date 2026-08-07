@@ -14,7 +14,7 @@ import {
   getRestricaoVeiculo, veiculoCompativelComRestricao, tiposPermitidosPorRestricao,
   veiculoBloqueadoPorRestricao, prioridadeNaoAtendida, restricaoEhObrigatoria,
   RESTRICAO_VEICULO_LABEL, RESTRICAO_VEICULO_BADGE, motoristaEhObrigatorio,
-  type TipoVeiculo, type RestricaoVeiculo,
+  TIPO_LABEL, type TipoVeiculo, type RestricaoVeiculo,
 } from "@/lib/veiculos";
 import { listarMotoristas } from "@/lib/motoristas";
 import { exportarExcel, gerarRelatorioPDF } from "@/lib/exporters";
