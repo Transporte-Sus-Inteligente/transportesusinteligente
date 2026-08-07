@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { FileSpreadsheet, Upload, Check, AlertCircle, Loader2 } from "lucide-react";
 import * as XLSX from "xlsx";
 import { toast } from "sonner";
-import { upsertCepsReferencia, registrarImportacaoCep, corrigirPacientesPorCeps } from "@/lib/ceps.functions";
+import { importarBaseCeps, corrigirPacientesPorCeps } from "@/lib/ceps.functions";
 
 interface ImportarCepsDialogProps {
   open: boolean;
@@ -77,26 +77,22 @@ export function ImportarCepsDialog({ open, onOpenChange, onSuccess }: ImportarCe
         throw new Error("Nenhum CEP válido encontrado na planilha. Verifique se há uma coluna 'CEP' com 8 dígitos.");
       }
 
-      // 2. Upsert na base de referência
-      await upsertCepsReferencia({ data: mapped });
-
-      // 3. Registrar a importação
-      const imp = await registrarImportacaoCep({
+      // 2. Importar e registrar em uma única operação transacional autorizada
+      const imp = await importarBaseCeps({
         data: {
           arquivo_nome: file?.name || "importacao_excel.xlsx",
           total_registros: data.length,
-          ceps_novos: mapped.length,
-          ceps_atualizados: 0,
-          detalhes: { mapped_count: mapped.length }
+          detalhes: { mapped_count: mapped.length },
+          ceps: mapped,
         }
       });
 
-      toast.success(`${mapped.length} CEPs importados com sucesso.`);
+      toast.success(`${imp.ceps_processados} CEPs importados com sucesso.`);
 
       // 4. Se solicitado, rodar a reconciliação nos pacientes
-      if (reconcileAfter && imp) {
+      if (reconcileAfter) {
         toast.info("Iniciando reconciliação automática de endereços...");
-        await corrigirPacientesPorCeps({ data: { importacaoId: imp.id } });
+        await corrigirPacientesPorCeps({ data: { importacaoId: imp.importacao_id } });
       }
 
       onSuccess();
