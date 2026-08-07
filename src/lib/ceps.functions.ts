@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { Json } from "@/integrations/supabase/types";
 import { normalizarCEP } from "./cep";
 
 export const buscarCepLocal = createServerFn({ method: "GET" })
@@ -63,7 +64,7 @@ export const importarBaseCeps = createServerFn({ method: "POST" })
       _ceps: data.ceps,
       _arquivo_nome: data.arquivo_nome,
       _total_registros: data.total_registros,
-      _detalhes: data.detalhes ?? {},
+      _detalhes: (data.detalhes ?? {}) as Json,
     });
 
     if (error) throw new Error(error.message);
