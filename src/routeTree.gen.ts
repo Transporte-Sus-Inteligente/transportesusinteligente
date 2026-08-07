@@ -20,6 +20,7 @@ import { Route as MunicipalRouteImport } from './routes/municipal'
 import { Route as MotoristasRouteImport } from './routes/motoristas'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as HemodialiseRouteImport } from './routes/hemodialise'
+import { Route as CepsRouteImport } from './routes/ceps'
 import { Route as BaseRouteImport } from './routes/base'
 import { Route as AtendimentoRouteImport } from './routes/atendimento'
 import { Route as AgendaRouteImport } from './routes/agenda'
@@ -95,6 +96,11 @@ const LoginRoute = LoginRouteImport.update({
 const HemodialiseRoute = HemodialiseRouteImport.update({
   id: '/hemodialise',
   path: '/hemodialise',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CepsRoute = CepsRouteImport.update({
+  id: '/ceps',
+  path: '/ceps',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BaseRoute = BaseRouteImport.update({
@@ -210,6 +216,7 @@ export interface FileRoutesByFullPath {
   '/agenda': typeof AgendaRoute
   '/atendimento': typeof AtendimentoRoute
   '/base': typeof BaseRoute
+  '/ceps': typeof CepsRoute
   '/hemodialise': typeof HemodialiseRouteWithChildren
   '/login': typeof LoginRoute
   '/motoristas': typeof MotoristasRoute
@@ -244,6 +251,7 @@ export interface FileRoutesByTo {
   '/agenda': typeof AgendaRoute
   '/atendimento': typeof AtendimentoRoute
   '/base': typeof BaseRoute
+  '/ceps': typeof CepsRoute
   '/login': typeof LoginRoute
   '/motoristas': typeof MotoristasRoute
   '/novo': typeof NovoRoute
@@ -277,6 +285,7 @@ export interface FileRoutesById {
   '/agenda': typeof AgendaRoute
   '/atendimento': typeof AtendimentoRoute
   '/base': typeof BaseRoute
+  '/ceps': typeof CepsRoute
   '/hemodialise': typeof HemodialiseRouteWithChildren
   '/login': typeof LoginRoute
   '/motoristas': typeof MotoristasRoute
@@ -313,6 +322,7 @@ export interface FileRouteTypes {
     | '/agenda'
     | '/atendimento'
     | '/base'
+    | '/ceps'
     | '/hemodialise'
     | '/login'
     | '/motoristas'
@@ -347,6 +357,7 @@ export interface FileRouteTypes {
     | '/agenda'
     | '/atendimento'
     | '/base'
+    | '/ceps'
     | '/login'
     | '/motoristas'
     | '/novo'
@@ -379,6 +390,7 @@ export interface FileRouteTypes {
     | '/agenda'
     | '/atendimento'
     | '/base'
+    | '/ceps'
     | '/hemodialise'
     | '/login'
     | '/motoristas'
@@ -414,6 +426,7 @@ export interface RootRouteChildren {
   AgendaRoute: typeof AgendaRoute
   AtendimentoRoute: typeof AtendimentoRoute
   BaseRoute: typeof BaseRoute
+  CepsRoute: typeof CepsRoute
   HemodialiseRoute: typeof HemodialiseRouteWithChildren
   LoginRoute: typeof LoginRoute
   MotoristasRoute: typeof MotoristasRoute
@@ -510,6 +523,13 @@ declare module '@tanstack/react-router' {
       path: '/hemodialise'
       fullPath: '/hemodialise'
       preLoaderRoute: typeof HemodialiseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ceps': {
+      id: '/ceps'
+      path: '/ceps'
+      fullPath: '/ceps'
+      preLoaderRoute: typeof CepsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/base': {
@@ -709,6 +729,7 @@ const rootRouteChildren: RootRouteChildren = {
   AgendaRoute: AgendaRoute,
   AtendimentoRoute: AtendimentoRoute,
   BaseRoute: BaseRoute,
+  CepsRoute: CepsRoute,
   HemodialiseRoute: HemodialiseRouteWithChildren,
   LoginRoute: LoginRoute,
   MotoristasRoute: MotoristasRoute,
