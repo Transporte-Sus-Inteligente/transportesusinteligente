@@ -100,10 +100,10 @@ export function HistoricoVeiculoTab({ veiculoId, veiculoNome }: { veiculoId: str
             <h4 className="text-xs font-bold uppercase text-muted-foreground flex items-center gap-2">
               <History className="h-3.5 w-3.5" /> Últimas Viagens
             </h4>
-            {historico?.viagensProgramadas.length > 0 && !disponibilidade.disponivel && (
+            {(historico?.viagensProgramadas?.length ?? 0) > 0 && !disponibilidade.disponivel && (
               <div className="bg-destructive/10 text-destructive text-[10px] font-bold px-2 py-1 rounded flex items-center gap-1 animate-pulse">
                 <AlertCircle className="h-3 w-3" />
-                {historico.viagensProgramadas.length} Viagens Futuras Afetadas
+                {historico?.viagensProgramadas?.length} Viagens Futuras Afetadas
               </div>
             )}
           </div>
@@ -111,7 +111,7 @@ export function HistoricoVeiculoTab({ veiculoId, veiculoNome }: { veiculoId: str
           <div className="rounded-xl border bg-card overflow-hidden">
             {loadingHist ? (
               <div className="p-8 text-center text-xs text-muted-foreground">Carregando viagens...</div>
-            ) : historico?.viagensRealizadas.length === 0 && historico?.viagensProgramadas.length === 0 ? (
+            ) : (historico?.viagensRealizadas?.length === 0 && historico?.viagensProgramadas?.length === 0) ? (
               <div className="p-8 text-center text-xs text-muted-foreground">Nenhuma viagem registrada.</div>
             ) : (
               <ul className="divide-y max-h-[400px] overflow-y-auto">
