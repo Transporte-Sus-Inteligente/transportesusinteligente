@@ -37,13 +37,15 @@ function CepsPage() {
   const [cepBusca, setCepBusca] = useState("");
   const [resultadoBusca, setResultadoBusca] = useState<any>(null);
 
-  const { data: importacoes = [], isLoading } = useQuery({
+  const { data: importacoesRaw = [], isLoading } = useQuery({
     queryKey: ["ceps_importacoes"],
     queryFn: () => listarImportacoesCep(),
   });
 
+  const importacoes = importacoesRaw || [];
+
   const corrigirMut = useMutation({
-    mutationFn: (importacaoId?: string) => corrigirPacientesPorCeps({ importacaoId }),
+    mutationFn: (importacaoId?: string) => corrigirPacientesPorCeps({ data: { importacaoId } }),
     onSuccess: (data) => {
       qc.invalidateQueries({ queryKey: ["ceps_importacoes"] });
       qc.invalidateQueries({ queryKey: ["pacientes"] });
@@ -58,7 +60,7 @@ function CepsPage() {
       return;
     }
     try {
-      const res = await buscarCepLocal({ cep: cepBusca });
+      const res = await buscarCepLocal({ data: { cep: cepBusca } });
       setResultadoBusca(res || "nao_encontrado");
     } catch (e) {
       toast.error("Erro ao buscar CEP");
