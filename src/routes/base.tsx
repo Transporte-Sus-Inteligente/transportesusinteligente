@@ -156,8 +156,8 @@ function BaseDados() {
       if (filtrosUni.size > 0 && !filtrosUni.has(r.unidade_destino || "")) return false;
       if (filtrosBai.size > 0 && !filtrosBai.has(r.bairro || "Não informado")) return false;
       
-      const v = rows.find(x => x.veiculo_id === r.veiculo_id || x.veiculo_placa === r.veiculo_placa);
-      const exigeMot = motoristaEhObrigatorio(v?.veiculo_tipo);
+      const v = rows.find(x => (x.veiculo_id === r.veiculo_id || (r.veiculo_placa && x.veiculo_placa === r.veiculo_placa)) && (x as any).veiculo_tipo);
+      const exigeMot = motoristaEhObrigatorio((v as any)?.veiculo_tipo);
       const situacaoAg = !temTransporte ? "sem_veiculo" : ((!exigeMot || !!(r.motorista_id || r.motorista_nome)) ? "completo" : "sem_motorista");
       if (filtrosSit.size > 0 && !filtrosSit.has(situacaoAg)) return false;
 
