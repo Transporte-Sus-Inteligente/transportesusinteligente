@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEnderecoAutoFill } from "@/hooks/useEnderecoAutoFill";
+import { normalizarCEP } from "@/lib/cep";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/AppShell";
 import { useAuth } from "@/lib/auth";
