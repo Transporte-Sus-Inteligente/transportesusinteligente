@@ -96,18 +96,47 @@ export function HistoricoVeiculoTab({ veiculoId, veiculoNome }: { veiculoId: str
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Histórico de Viagens */}
         <div className="space-y-4">
-          <h4 className="text-xs font-bold uppercase text-muted-foreground flex items-center gap-2">
-            <History className="h-3.5 w-3.5" /> Últimas Viagens
-          </h4>
+          <div className="flex items-center justify-between">
+            <h4 className="text-xs font-bold uppercase text-muted-foreground flex items-center gap-2">
+              <History className="h-3.5 w-3.5" /> Últimas Viagens
+            </h4>
+            {historico?.viagensProgramadas.length > 0 && !disponibilidade.disponivel && (
+              <div className="bg-destructive/10 text-destructive text-[10px] font-bold px-2 py-1 rounded flex items-center gap-1 animate-pulse">
+                <AlertCircle className="h-3 w-3" />
+                {historico.viagensProgramadas.length} Viagens Futuras Afetadas
+              </div>
+            )}
+          </div>
+          
           <div className="rounded-xl border bg-card overflow-hidden">
             {loadingHist ? (
               <div className="p-8 text-center text-xs text-muted-foreground">Carregando viagens...</div>
-            ) : historico?.viagensRealizadas.length === 0 ? (
+            ) : historico?.viagensRealizadas.length === 0 && historico?.viagensProgramadas.length === 0 ? (
               <div className="p-8 text-center text-xs text-muted-foreground">Nenhuma viagem registrada.</div>
             ) : (
               <ul className="divide-y max-h-[400px] overflow-y-auto">
+                {/* Viagens Programadas Afetadas */}
+                {historico?.viagensProgramadas.map((v, i) => (
+                  <li key={`prog-${i}`} className={`p-3 text-xs ${!disponibilidade.disponivel ? "bg-destructive/5 border-l-4 border-destructive" : "bg-primary/5 border-l-4 border-primary"}`}>
+                    <div className="flex justify-between mb-1">
+                      <span className="font-bold">{format(new Date(v.data_viagem + "T12:00:00"), "dd/MM/yyyy")}</span>
+                      <span className="flex items-center gap-1 font-bold"><Clock className="h-3 w-3" /> {v.horario_saida}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2 text-muted-foreground">
+                        <User className="h-3 w-3" /> {v.motorista_nome}
+                      </div>
+                      <span className="text-[10px] font-bold uppercase">{!disponibilidade.disponivel ? "Afetada" : "Programada"}</span>
+                    </div>
+                    <div className="flex items-center gap-2 text-muted-foreground mt-0.5">
+                      <MapPin className="h-3 w-3" /> {v.municipio_destino_principal}
+                    </div>
+                  </li>
+                ))}
+
+                {/* Viagens Realizadas */}
                 {historico?.viagensRealizadas.slice(0, 20).map((v, i) => (
-                  <li key={i} className="p-3 hover:bg-muted/30 text-xs">
+                  <li key={`real-${i}`} className="p-3 hover:bg-muted/30 text-xs">
                     <div className="flex justify-between mb-1">
                       <span className="font-semibold">{format(new Date(v.data_viagem + "T12:00:00"), "dd/MM/yyyy")}</span>
                       <span className="text-muted-foreground flex items-center gap-1"><Clock className="h-3 w-3" /> {v.horario_saida}</span>
