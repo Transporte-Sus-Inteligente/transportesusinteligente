@@ -316,13 +316,27 @@ function BaseDados() {
               <TabsTrigger value="pendentes" className="text-xs h-8 data-[state=active]:bg-background data-[state=active]:shadow-sm">
                 Pendentes
                 <span className="ml-2 px-1.5 py-0.5 rounded-full bg-warning/15 text-warning font-bold text-[10px]">
-                  {rows.filter(r => r.data_viagem === data && !(r.veiculo_id || r.veiculo_placa) && r.status !== "Cancelado").length}
+                  {rows.filter(r => {
+                    if (r.data_viagem !== data || r.status === "Cancelado") return false;
+                    const temTransporte = !!(r.veiculo_id || r.veiculo_placa);
+                    if (!temTransporte) return true;
+                    const exigeMot = motoristaEhObrigatorio((r as any).veiculo_tipo);
+                    const temMot = !!(r.motorista_id || r.motorista_nome);
+                    return exigeMot && !temMot;
+                  }).length}
                 </span>
               </TabsTrigger>
               <TabsTrigger value="alocados" className="text-xs h-8 data-[state=active]:bg-background data-[state=active]:shadow-sm">
                 Alocados
                 <span className="ml-2 px-1.5 py-0.5 rounded-full bg-success/15 text-success font-bold text-[10px]">
-                  {rows.filter(r => r.data_viagem === data && (r.veiculo_id || r.veiculo_placa) && r.status !== "Cancelado").length}
+                  {rows.filter(r => {
+                    if (r.data_viagem !== data || r.status === "Cancelado") return false;
+                    const temTransporte = !!(r.veiculo_id || r.veiculo_placa);
+                    if (!temTransporte) return false;
+                    const exigeMot = motoristaEhObrigatorio((r as any).veiculo_tipo);
+                    const temMot = !!(r.motorista_id || r.motorista_nome);
+                    return !exigeMot || temMot;
+                  }).length}
                 </span>
               </TabsTrigger>
               <TabsTrigger value="todos" className="text-xs h-8 data-[state=active]:bg-background data-[state=active]:shadow-sm">
