@@ -143,13 +143,23 @@ export async function listarAgendamentosPorTipo(
 ) {
   let q = supabase
     .from("agendamentos")
-    .select("*")
+    .select(`
+      *,
+      veiculos:veiculo_id (
+        tipo
+      )
+    `)
     .order("data_viagem", { ascending: true })
     .order("horario_procedimento", { ascending: true });
   if (tipo !== "todos") q = q.eq("tipo_transporte", tipo);
   const { data, error } = await q;
   if (error) throw error;
-  return data;
+  
+  // Normaliza o retorno para incluir o tipo de veículo diretamente no agendamento para facilitar o uso na UI
+  return (data ?? []).map(r => ({
+    ...r,
+    veiculo_tipo: (r.veiculos as any)?.tipo || null
+  }));
 }
 
 export async function criarAgendamento(input: AgendamentoInsert) {

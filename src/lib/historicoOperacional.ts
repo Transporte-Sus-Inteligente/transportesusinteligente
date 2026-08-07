@@ -3,7 +3,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { agruparViagens, type Viagem } from "./viagens";
 import { listarVeiculos } from "./veiculos";
 import { listarAgendamentosPorTipo } from "./agendamentos";
-import { subDays, startOfMonth, endOfMonth, startOfYear, endOfYear } from "date-fns";
+import { subDays, startOfMonth, endOfMonth, startOfYear, endOfYear, startOfDay, endOfDay, subMonths, isWithinInterval, parseISO } from "date-fns";
 
 export async function getHistoricoMotorista(motoristaId: string, filtros?: {
   inicio?: string;
@@ -37,13 +37,24 @@ export async function getHistoricoMotorista(motoristaId: string, filtros?: {
     );
   }
 
-  // Indicadores (Viagens REALIZADAS são as de data passada)
-  const hoje = new Date().toISOString().slice(0, 10);
-  const realizadas = viagens.filter(v => v.data_viagem < hoje);
-  const programadas = viagens.filter(v => v.data_viagem >= hoje);
+  // Filtra por datas se fornecidas (intervalo inclusivo)
+  let filtradas = viagens;
+  if (filtros?.inicio || filtros?.fim) {
+    filtradas = viagens.filter(v => {
+      const dv = parseISO(v.data_viagem);
+      const s = filtros.inicio ? startOfDay(parseISO(filtros.inicio)) : startOfDay(subMonths(new Date(), 12));
+      const e = filtros.fim ? endOfDay(parseISO(filtros.fim)) : endOfDay(new Date());
+      return isWithinInterval(dv, { start: s, end: e });
+    });
+  }
 
-  const veiculosIds = new Set(viagens.map(v => v.veiculo_id));
-  const municipios = new Set(viagens.flatMap(v => [
+  // Indicadores baseados nas viagens FILTRADAS
+  const hoje = new Date().toISOString().slice(0, 10);
+  const realizadas = filtradas.filter(v => v.data_viagem < hoje);
+  const programadas = filtradas.filter(v => v.data_viagem >= hoje);
+
+  const veiculosIds = new Set(filtradas.map(v => v.veiculo_id));
+  const municipios = new Set(filtradas.flatMap(v => [
     v.municipio_destino_principal,
     ...v.pacientes.map(p => p.municipio_destino)
   ].filter(Boolean)));
@@ -81,13 +92,23 @@ export async function getHistoricoVeiculo(veiculoId: string, filtros?: {
     );
   }
 
-  const hoje = new Date().toISOString().slice(0, 10);
-  const realizadas = viagens.filter(v => v.data_viagem < hoje);
-  const programadas = viagens.filter(v => v.data_viagem >= hoje);
+  let filtradas = viagens;
+  if (filtros?.inicio || filtros?.fim) {
+    filtradas = viagens.filter(v => {
+      const dv = parseISO(v.data_viagem);
+      const s = filtros.inicio ? startOfDay(parseISO(filtros.inicio)) : startOfDay(subMonths(new Date(), 12));
+      const e = filtros.fim ? endOfDay(parseISO(filtros.fim)) : endOfDay(new Date());
+      return isWithinInterval(dv, { start: s, end: e });
+    });
+  }
 
-  // Resumo de motoristas
+  const hoje = new Date().toISOString().slice(0, 10);
+  const realizadas = filtradas.filter(v => v.data_viagem < hoje);
+  const programadas = filtradas.filter(v => v.data_viagem >= hoje);
+
+  // Resumo de motoristas baseado nas viagens FILTRADAS
   const motMap = new Map<string, { nome: string; viagens: number; ultima: string }>();
-  for (const v of viagens) {
+  for (const v of filtradas) {
     const key = v.motorista_ref;
     if (!key) continue;
     const cur = motMap.get(key) || { nome: v.motorista_nome, viagens: 0, ultima: v.data_viagem };
@@ -100,10 +121,10 @@ export async function getHistoricoVeiculo(veiculoId: string, filtros?: {
     viagensRealizadas: realizadas,
     viagensProgramadas: programadas,
     resumoMotoristas: Array.from(motMap.values()).sort((a, b) => b.viagens - a.viagens),
-    totalViagens: viagens.length,
+    totalViagens: filtradas.length,
     totalMotoristas: motMap.size,
-    ultimoMotorista: viagens.length > 0 ? viagens[viagens.length - 1].motorista_nome : null,
-    ultimaUtilizacao: viagens.length > 0 ? viagens[viagens.length - 1].data_viagem : null,
+    ultimoMotorista: filtradas.length > 0 ? filtradas[filtradas.length - 1].motorista_nome : null,
+    ultimaUtilizacao: filtradas.length > 0 ? filtradas[filtradas.length - 1].data_viagem : null,
   };
 }
 

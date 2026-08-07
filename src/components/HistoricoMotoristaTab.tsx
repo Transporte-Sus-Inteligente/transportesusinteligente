@@ -1,6 +1,6 @@
-import React from "react";
+import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { format } from "date-fns";
+import { format, startOfMonth, endOfMonth, startOfYear, endOfYear, subMonths } from "date-fns";
 import { 
   Calendar, 
   MapPin, 
@@ -8,20 +8,93 @@ import {
   Truck,
   History,
   TrendingUp,
-  Briefcase
+  Filter,
+  Search
 } from "lucide-react";
 import { getHistoricoMotorista } from "@/lib/historicoOperacional";
 
 export function HistoricoMotoristaTab({ motoristaId }: { motoristaId: string }) {
+  const [inicio, setInicio] = useState(format(startOfMonth(new Date()), "yyyy-MM-dd"));
+  const [fim, setFim] = useState(format(endOfMonth(new Date()), "yyyy-MM-dd"));
+  const [municipio, setMunicipio] = useState("");
+
   const { data: historico, isLoading } = useQuery({
-    queryKey: ["motorista-historico", motoristaId],
-    queryFn: () => getHistoricoMotorista(motoristaId)
+    queryKey: ["motorista-historico", motoristaId, inicio, fim, municipio],
+    queryFn: () => getHistoricoMotorista(motoristaId, { inicio, fim, municipio })
   });
 
-  if (isLoading) return <div className="p-8 text-center text-sm text-muted-foreground">Carregando histórico...</div>;
+  const aplicarFiltroRapido = (tipo: 'mes' | 'ano' | 'tudo' | 'anterior') => {
+    const hoje = new Date();
+    if (tipo === 'mes') {
+      setInicio(format(startOfMonth(hoje), "yyyy-MM-dd"));
+      setFim(format(endOfMonth(hoje), "yyyy-MM-dd"));
+    } else if (tipo === 'ano') {
+      setInicio(format(startOfYear(hoje), "yyyy-MM-dd"));
+      setFim(format(endOfYear(hoje), "yyyy-MM-dd"));
+    } else if (tipo === 'anterior') {
+      const ant = subMonths(hoje, 1);
+      setInicio(format(startOfMonth(ant), "yyyy-MM-dd"));
+      setFim(format(endOfMonth(ant), "yyyy-MM-dd"));
+    } else {
+      setInicio("");
+      setFim("");
+    }
+  };
+
+  if (isLoading && !historico) return <div className="p-8 text-center text-sm text-muted-foreground">Carregando histórico...</div>;
 
   return (
     <div className="space-y-6">
+      {/* Filtros de Período */}
+      <div className="bg-card border rounded-xl p-4 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-2">
+            <Filter className="h-4 w-4 text-muted-foreground" />
+            <span className="text-xs font-bold uppercase text-muted-foreground">Filtros de Período</span>
+          </div>
+          <div className="flex gap-1">
+            <button onClick={() => aplicarFiltroRapido('anterior')} className="h-7 px-2.5 rounded border text-[10px] font-bold hover:bg-muted">MÊS ANTERIOR</button>
+            <button onClick={() => aplicarFiltroRapido('mes')} className="h-7 px-2.5 rounded border text-[10px] font-bold hover:bg-muted bg-primary/5 border-primary/20 text-primary">ESTE MÊS</button>
+            <button onClick={() => aplicarFiltroRapido('ano')} className="h-7 px-2.5 rounded border text-[10px] font-bold hover:bg-muted">ESTE ANO</button>
+            <button onClick={() => aplicarFiltroRapido('tudo')} className="h-7 px-2.5 rounded border text-[10px] font-bold hover:bg-muted">VER TUDO</button>
+          </div>
+        </div>
+        
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="space-y-1">
+            <label className="text-[10px] font-bold uppercase text-muted-foreground">Data Inicial</label>
+            <input 
+              type="date" 
+              className="w-full h-8 border rounded px-2 text-xs bg-background" 
+              value={inicio} 
+              onChange={e => setInicio(e.target.value)} 
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-[10px] font-bold uppercase text-muted-foreground">Data Final</label>
+            <input 
+              type="date" 
+              className="w-full h-8 border rounded px-2 text-xs bg-background" 
+              value={fim} 
+              onChange={e => setFim(e.target.value)} 
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-[10px] font-bold uppercase text-muted-foreground">Buscar Município</label>
+            <div className="relative">
+              <Search className="absolute left-2 top-2 h-3.5 w-3.5 text-muted-foreground" />
+              <input 
+                type="text" 
+                className="w-full h-8 border rounded pl-8 pr-2 text-xs bg-background" 
+                placeholder="Ex: Rio de Janeiro"
+                value={municipio}
+                onChange={e => setMunicipio(e.target.value)}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* KPIs */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <KPI 
@@ -58,10 +131,10 @@ export function HistoricoMotoristaTab({ motoristaId }: { motoristaId: string }) 
           </h4>
           <div className="rounded-xl border bg-card overflow-hidden">
             {historico?.viagensRealizadas.length === 0 ? (
-              <div className="p-8 text-center text-xs text-muted-foreground">Nenhuma viagem realizada.</div>
+              <div className="p-8 text-center text-xs text-muted-foreground">Nenhuma viagem realizada no período.</div>
             ) : (
               <ul className="divide-y max-h-[500px] overflow-y-auto">
-                {historico?.viagensRealizadas.slice(0, 30).map((v, i) => (
+                {historico?.viagensRealizadas.map((v, i) => (
                   <li key={i} className="p-4 hover:bg-muted/30 text-xs">
                     <div className="flex justify-between items-start mb-2">
                       <div className="font-bold text-sm">

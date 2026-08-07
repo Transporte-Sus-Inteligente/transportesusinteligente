@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { format } from "date-fns";
+import { format, startOfMonth, endOfMonth, startOfYear, endOfYear, subMonths } from "date-fns";
 import { 
   Truck, 
   Calendar, 
@@ -12,7 +12,9 @@ import {
   Plus, 
   X,
   History,
-  AlertTriangle
+  AlertTriangle,
+  Filter,
+  Search
 } from "lucide-react";
 import { 
   listarIntercorrencias, 
@@ -28,17 +30,41 @@ export function HistoricoVeiculoTab({ veiculoId, veiculoNome }: { veiculoId: str
   const qc = useQueryClient();
   const [showIntercorrenciaDialog, setShowIntercorrenciaDialog] = useState(false);
   
+  // Filtros
+  const [inicio, setInicio] = useState(format(startOfMonth(new Date()), "yyyy-MM-dd"));
+  const [fim, setFim] = useState(format(endOfMonth(new Date()), "yyyy-MM-dd"));
+  const [motoristaId, setMotoristaId] = useState("");
+  const [municipio, setMunicipio] = useState("");
+
   const { data: intercorrencias = [], isLoading: loadingInter } = useQuery({
     queryKey: ["veiculo-intercorrencias", veiculoId],
     queryFn: () => listarIntercorrencias(veiculoId)
   });
 
   const { data: historico, isLoading: loadingHist } = useQuery({
-    queryKey: ["veiculo-historico", veiculoId],
-    queryFn: () => getHistoricoVeiculo(veiculoId)
+    queryKey: ["veiculo-historico", veiculoId, inicio, fim, motoristaId, municipio],
+    queryFn: () => getHistoricoVeiculo(veiculoId, { inicio, fim, motoristaId, municipio })
   });
 
   const disponibilidade = getDisponibilidadeVeiculo(intercorrencias);
+
+  const aplicarFiltroRapido = (tipo: 'mes' | 'ano' | 'tudo' | 'anterior') => {
+    const hoje = new Date();
+    if (tipo === 'mes') {
+      setInicio(format(startOfMonth(hoje), "yyyy-MM-dd"));
+      setFim(format(endOfMonth(hoje), "yyyy-MM-dd"));
+    } else if (tipo === 'ano') {
+      setInicio(format(startOfYear(hoje), "yyyy-MM-dd"));
+      setFim(format(endOfYear(hoje), "yyyy-MM-dd"));
+    } else if (tipo === 'anterior') {
+      const ant = subMonths(hoje, 1);
+      setInicio(format(startOfMonth(ant), "yyyy-MM-dd"));
+      setFim(format(endOfMonth(ant), "yyyy-MM-dd"));
+    } else {
+      setInicio("");
+      setFim("");
+    }
+  };
 
   async function handleFinalizar(id: string) {
     const data_retorno = new Date().toISOString().slice(0, 10);
@@ -93,12 +119,62 @@ export function HistoricoVeiculoTab({ veiculoId, veiculoNome }: { veiculoId: str
         )}
       </div>
 
+      {/* Filtros de Período */}
+      <div className="bg-card border rounded-xl p-4 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-2">
+            <Filter className="h-4 w-4 text-muted-foreground" />
+            <span className="text-xs font-bold uppercase text-muted-foreground">Filtros de Período e Busca</span>
+          </div>
+          <div className="flex gap-1">
+            <button onClick={() => aplicarFiltroRapido('anterior')} className="h-7 px-2.5 rounded border text-[10px] font-bold hover:bg-muted">MÊS ANTERIOR</button>
+            <button onClick={() => aplicarFiltroRapido('mes')} className="h-7 px-2.5 rounded border text-[10px] font-bold hover:bg-muted bg-primary/5 border-primary/20 text-primary">ESTE MÊS</button>
+            <button onClick={() => aplicarFiltroRapido('ano')} className="h-7 px-2.5 rounded border text-[10px] font-bold hover:bg-muted">ESTE ANO</button>
+            <button onClick={() => aplicarFiltroRapido('tudo')} className="h-7 px-2.5 rounded border text-[10px] font-bold hover:bg-muted">VER TUDO</button>
+          </div>
+        </div>
+        
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="space-y-1">
+            <label className="text-[10px] font-bold uppercase text-muted-foreground">Data Inicial</label>
+            <input 
+              type="date" 
+              className="w-full h-8 border rounded px-2 text-xs bg-background" 
+              value={inicio} 
+              onChange={e => setInicio(e.target.value)} 
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-[10px] font-bold uppercase text-muted-foreground">Data Final</label>
+            <input 
+              type="date" 
+              className="w-full h-8 border rounded px-2 text-xs bg-background" 
+              value={fim} 
+              onChange={e => setFim(e.target.value)} 
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-[10px] font-bold uppercase text-muted-foreground">Buscar Município</label>
+            <div className="relative">
+              <Search className="absolute left-2 top-2 h-3.5 w-3.5 text-muted-foreground" />
+              <input 
+                type="text" 
+                className="w-full h-8 border rounded pl-8 pr-2 text-xs bg-background" 
+                placeholder="Ex: Rio de Janeiro"
+                value={municipio}
+                onChange={e => setMunicipio(e.target.value)}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Histórico de Viagens */}
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <h4 className="text-xs font-bold uppercase text-muted-foreground flex items-center gap-2">
-              <History className="h-3.5 w-3.5" /> Últimas Viagens
+              <History className="h-3.5 w-3.5" /> Viagens no Período
             </h4>
             {(historico?.viagensProgramadas?.length ?? 0) > 0 && !disponibilidade.disponivel && (
               <div className="bg-destructive/10 text-destructive text-[10px] font-bold px-2 py-1 rounded flex items-center gap-1 animate-pulse">
@@ -112,7 +188,7 @@ export function HistoricoVeiculoTab({ veiculoId, veiculoNome }: { veiculoId: str
             {loadingHist ? (
               <div className="p-8 text-center text-xs text-muted-foreground">Carregando viagens...</div>
             ) : (historico?.viagensRealizadas?.length === 0 && historico?.viagensProgramadas?.length === 0) ? (
-              <div className="p-8 text-center text-xs text-muted-foreground">Nenhuma viagem registrada.</div>
+              <div className="p-8 text-center text-xs text-muted-foreground">Nenhuma viagem registrada no período.</div>
             ) : (
               <ul className="divide-y max-h-[400px] overflow-y-auto">
                 {/* Viagens Programadas Afetadas */}
@@ -135,7 +211,7 @@ export function HistoricoVeiculoTab({ veiculoId, veiculoNome }: { veiculoId: str
                 ))}
 
                 {/* Viagens Realizadas */}
-                {historico?.viagensRealizadas.slice(0, 20).map((v, i) => (
+                {historico?.viagensRealizadas.map((v, i) => (
                   <li key={`real-${i}`} className="p-3 hover:bg-muted/30 text-xs">
                     <div className="flex justify-between mb-1">
                       <span className="font-semibold">{format(new Date(v.data_viagem + "T12:00:00"), "dd/MM/yyyy")}</span>

@@ -37,6 +37,14 @@ export const TIPO_LABEL: Record<TipoVeiculo, string> = {
 
 export const TIPOS: TipoVeiculo[] = ["VAN", "CARRO_PASSEIO", "AMBULANCIA", "ONIBUS", "MICRO_ONIBUS", "CARRO_ASSISTENCIA", "CARRO_SUBSTITUTO"];
 
+/** Regra central de obrigatoriedade de motorista da Secretaria.
+ *  Ônibus e Micro-ônibus utilizam motorista externo fornecido com o veículo. */
+export function motoristaEhObrigatorio(tipo: string | null | undefined): boolean {
+  const t = String(tipo ?? "") as TipoVeiculo;
+  if (t === "ONIBUS" || t === "MICRO_ONIBUS") return false;
+  return true;
+}
+
 /** Tipos considerados "carro de passeio" para fins de restrição operacional.
  *  Ambulância/van/micro/ônibus NÃO entram, mesmo com poucos lugares. */
 export const TIPOS_CARRO_PASSEIO: TipoVeiculo[] = ["CARRO_PASSEIO", "CARRO_ASSISTENCIA", "CARRO_SUBSTITUTO"];

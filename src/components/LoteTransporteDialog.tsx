@@ -10,8 +10,8 @@ import {
 import {
   listarVeiculos, lugaresDeAgendamento,
   getRestricaoVeiculo, intersecaoRestricoesObrigatorias, veiculoCompativelComRestricao,
-  restricaoEhPrioridade, isCarroPasseio,
-  RESTRICAO_VEICULO_LABEL, type Veiculo,
+  restricaoEhPrioridade, isCarroPasseio, motoristaEhObrigatorio,
+  RESTRICAO_VEICULO_LABEL, TIPO_LABEL, type Veiculo, type TipoVeiculo,
 } from "@/lib/veiculos";
 import { aplicarRegraEmbarque, LOCAL_EMBARQUE_RESIDENCIA, saidaExigeResidencia } from "@/lib/embarque";
 import { AlertasBadges } from "@/components/AlertasBadges";
@@ -310,24 +310,38 @@ export function LoteTransporteDialog({ pacientes, onClose, onDone }: Props) {
             </select>
           </label>
 
-          <label className="block">
-            <span className="block text-xs font-medium text-muted-foreground mb-1">Motorista</span>
-            <select
-              className="lote-i"
-              value={motoristaId}
-              onChange={(e) => setMotoristaId(e.target.value)}
-            >
-              <option value="">— Sem motorista —</option>
-              {motoristas
-                .filter((m) => m.ativo)
-                .map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.nome}
-                    {m.telefone ? ` · ${m.telefone}` : ""}
-                  </option>
-                ))}
-            </select>
-          </label>
+          {motoristaEhObrigatorio(veiculo?.tipo) ? (
+            <label className="block">
+              <span className="block text-xs font-medium text-muted-foreground mb-1">Motorista</span>
+              <select
+                className="lote-i"
+                value={motoristaId}
+                onChange={(e) => setMotoristaId(e.target.value)}
+              >
+                <option value="">— Sem motorista —</option>
+                {motoristas
+                  .filter((m) => m.ativo)
+                  .map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.nome}
+                      {m.telefone ? ` · ${m.telefone}` : ""}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          ) : veiculo ? (
+            <div className="rounded-lg border border-info/40 bg-info/10 p-3 text-xs flex items-start gap-2">
+              <AlertCircle className="h-4 w-4 text-info shrink-0 mt-0.5" />
+              <span>
+                <strong>Motorista Externo:</strong> Para veículos do tipo <strong>{TIPO_LABEL[veiculo.tipo as TipoVeiculo]}</strong>, o motorista é fornecido pela empresa externa contratada. Não é necessário alocar motorista da Secretaria.
+              </span>
+            </div>
+          ) : (
+            <label className="block">
+              <span className="block text-xs font-medium text-muted-foreground mb-1">Motorista</span>
+              <select className="lote-i" disabled><option>Selecione um veículo primeiro</option></select>
+            </label>
+          )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <label className="block">
