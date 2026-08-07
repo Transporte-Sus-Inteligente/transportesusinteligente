@@ -95,9 +95,6 @@ export function HistoricoMotoristaTab({ motoristaId }: { motoristaId: string }) 
             </div>
           </div>
         </div>
-      </div>
-
-  return (
     <div className="space-y-6">
       {/* KPIs */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
