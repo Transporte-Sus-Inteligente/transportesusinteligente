@@ -116,7 +116,7 @@ export function HistoricoVeiculoTab({ veiculoId, veiculoNome }: { veiculoId: str
             ) : (
               <ul className="divide-y max-h-[400px] overflow-y-auto">
                 {/* Viagens Programadas Afetadas */}
-                {historico?.viagensProgramadas.map((v, i) => (
+                {historico?.viagensProgramadas?.map((v, i) => (
                   <li key={`prog-${i}`} className={`p-3 text-xs ${!disponibilidade.disponivel ? "bg-destructive/5 border-l-4 border-destructive" : "bg-primary/5 border-l-4 border-primary"}`}>
                     <div className="flex justify-between mb-1">
                       <span className="font-bold">{format(new Date(v.data_viagem + "T12:00:00"), "dd/MM/yyyy")}</span>
