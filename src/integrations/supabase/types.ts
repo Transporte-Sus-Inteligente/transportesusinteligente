@@ -1164,6 +1164,20 @@ export type Database = {
         }
         Returns: boolean
       }
+      importar_base_ceps: {
+        Args: {
+          _arquivo_nome: string
+          _ceps: Json
+          _detalhes?: Json
+          _total_registros: number
+        }
+        Returns: {
+          ceps_atualizados: number
+          ceps_novos: number
+          ceps_processados: number
+          importacao_id: string
+        }[]
+      }
       is_aprovado: { Args: { _user_id: string }; Returns: boolean }
     }
     Enums: {
