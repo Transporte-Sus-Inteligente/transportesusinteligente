@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState, useEffect } from "react";
 import { useEnderecoAutoFill } from "@/hooks/useEnderecoAutoFill";
 import { toast } from "sonner";
+import { corrigirPacientesPorCeps } from "@/lib/ceps.functions";
 import { PageHeader } from "@/components/AppShell";
 import {
   baixarModeloPlanilhaPacientes,
