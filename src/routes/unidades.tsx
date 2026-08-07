@@ -168,9 +168,33 @@ function UnidadesPage() {
 function UnidadeForm({ value, editandoId, onClose, onSaved }: { value: UnidadeInsert | Unidade; editandoId: string | null; onClose: () => void; onSaved: () => void }) {
   const [v, setV] = useState<UnidadeInsert>({ ...(value as UnidadeInsert) });
   const [saving, setSaving] = useState(false);
+  const { buscarEndereco, loading: buscandoCep } = useEnderecoAutoFill();
+
   function up<K extends keyof UnidadeInsert>(k: K, val: UnidadeInsert[K]) {
     setV((s) => ({ ...s, [k]: val }));
   }
+
+  useEffect(() => {
+    const cep = normalizarCEP(v.cep);
+    if (cep.length === 8) {
+      const timer = setTimeout(async () => {
+        const res = await buscarEndereco(cep);
+        if (res) {
+          setV(s => ({
+            ...s,
+            endereco: res.logradouro || s.endereco,
+            bairro: res.bairro || s.bairro,
+            municipio: res.cidade || s.municipio,
+            estado: res.estado || s.estado,
+          }));
+          if (res.origem === "local") {
+            toast.success("Endereço preenchido via base interna oficial.");
+          }
+        }
+      }, 500);
+      return () => clearTimeout(timer);
+    }
+  }, [v.cep]);
   async function salvar(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
