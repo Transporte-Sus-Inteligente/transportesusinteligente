@@ -232,6 +232,93 @@ export type Database = {
           },
         ]
       }
+      ceps_importacoes: {
+        Row: {
+          arquivo_nome: string | null
+          ceps_atualizados: number | null
+          ceps_novos: number | null
+          created_at: string | null
+          criado_por: string | null
+          detalhes: Json | null
+          id: string
+          pacientes_analisados: number | null
+          pacientes_corrigidos: number | null
+          total_registros: number | null
+        }
+        Insert: {
+          arquivo_nome?: string | null
+          ceps_atualizados?: number | null
+          ceps_novos?: number | null
+          created_at?: string | null
+          criado_por?: string | null
+          detalhes?: Json | null
+          id?: string
+          pacientes_analisados?: number | null
+          pacientes_corrigidos?: number | null
+          total_registros?: number | null
+        }
+        Update: {
+          arquivo_nome?: string | null
+          ceps_atualizados?: number | null
+          ceps_novos?: number | null
+          created_at?: string | null
+          criado_por?: string | null
+          detalhes?: Json | null
+          id?: string
+          pacientes_analisados?: number | null
+          pacientes_corrigidos?: number | null
+          total_registros?: number | null
+        }
+        Relationships: []
+      }
+      ceps_referencia: {
+        Row: {
+          bairro: string | null
+          cep: string
+          codigo_ibge: string | null
+          complemento_cep: string | null
+          created_at: string | null
+          fonte_consulta: string | null
+          id: string
+          importacao_id: string | null
+          logradouro: string | null
+          municipio: string | null
+          status: string | null
+          uf: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          bairro?: string | null
+          cep: string
+          codigo_ibge?: string | null
+          complemento_cep?: string | null
+          created_at?: string | null
+          fonte_consulta?: string | null
+          id?: string
+          importacao_id?: string | null
+          logradouro?: string | null
+          municipio?: string | null
+          status?: string | null
+          uf?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          bairro?: string | null
+          cep?: string
+          codigo_ibge?: string | null
+          complemento_cep?: string | null
+          created_at?: string | null
+          fonte_consulta?: string | null
+          id?: string
+          importacao_id?: string | null
+          logradouro?: string | null
+          municipio?: string | null
+          status?: string | null
+          uf?: string | null
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
       historico_alteracoes: {
         Row: {
           acao: string
@@ -405,6 +492,60 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "paciente_comorbidades_paciente_id_fkey"
+            columns: ["paciente_id"]
+            isOneToOne: false
+            referencedRelation: "pacientes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      paciente_enderecos_historico: {
+        Row: {
+          campo: string
+          cep_utilizado: string | null
+          created_at: string | null
+          criado_por_user_id: string | null
+          id: string
+          importacao_id: string | null
+          motivo: string | null
+          paciente_id: string | null
+          valor_anterior: string | null
+          valor_novo: string | null
+        }
+        Insert: {
+          campo: string
+          cep_utilizado?: string | null
+          created_at?: string | null
+          criado_por_user_id?: string | null
+          id?: string
+          importacao_id?: string | null
+          motivo?: string | null
+          paciente_id?: string | null
+          valor_anterior?: string | null
+          valor_novo?: string | null
+        }
+        Update: {
+          campo?: string
+          cep_utilizado?: string | null
+          created_at?: string | null
+          criado_por_user_id?: string | null
+          id?: string
+          importacao_id?: string | null
+          motivo?: string | null
+          paciente_id?: string | null
+          valor_anterior?: string | null
+          valor_novo?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "paciente_enderecos_historico_importacao_id_fkey"
+            columns: ["importacao_id"]
+            isOneToOne: false
+            referencedRelation: "ceps_importacoes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "paciente_enderecos_historico_paciente_id_fkey"
             columns: ["paciente_id"]
             isOneToOne: false
             referencedRelation: "pacientes"

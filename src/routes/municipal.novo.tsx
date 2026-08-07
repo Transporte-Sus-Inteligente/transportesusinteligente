@@ -39,6 +39,7 @@ const optStr = (s: unknown) => (typeof s === "string" && s ? s : undefined);
 export const Route = createFileRoute("/municipal/novo")({
   validateSearch: (s: Record<string, unknown>) => ({
     paciente: optStr(s.paciente),
+    type: optStr(s.type),
   }),
   head: () => ({
     meta: [
