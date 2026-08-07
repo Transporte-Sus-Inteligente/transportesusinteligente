@@ -142,7 +142,7 @@ function Dashboard() {
             >
               <FileDown className="h-4 w-4" /> PDF analítico
             </button>
-            <Link to="/novo" search={{}} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90">
+            <Link to="/novo" search={{ type: 'intermunicipal' }} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90">
               <CalendarPlus className="h-4 w-4" /> Novo
             </Link>
             <Link to="/agenda" className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border text-sm font-semibold hover:bg-muted">

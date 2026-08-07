@@ -176,7 +176,7 @@ export function getDisponibilidadeVeiculo(intercorrencias: VeiculoIntercorrencia
       intercorrenciaId: aberta.id
     };
   }
-  const ultima = intercorrencias.filter(i => !!i.data_retorno).sort((a, b) => b.data_retorno!.localeCompare(a.data_retorno!))[0];
+  const ultima = intercorrencias.filter(i => !!i.data_retorno).sort((a, b) => (b.data_retorno ?? "").localeCompare(a.data_retorno ?? ""))[0];
   return {
     disponivel: true,
     status: "DISPONÍVEL",
