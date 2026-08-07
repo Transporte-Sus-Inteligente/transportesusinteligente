@@ -11,7 +11,6 @@ import {
 import { 
   FileSpreadsheet, 
   Upload, 
-  CheckCircle2, 
   AlertCircle, 
   RefreshCcw, 
   Database,
@@ -37,7 +36,7 @@ function CepsPage() {
   const [cepBusca, setCepBusca] = useState("");
   const [resultadoBusca, setResultadoBusca] = useState<any>(null);
 
-  const { data: importacoesRaw = [], isLoading } = useQuery({
+  const { data: importacoesRaw, isLoading } = useQuery({
     queryKey: ["ceps_importacoes"],
     queryFn: () => listarImportacoesCep({ data: undefined }),
   });
@@ -75,7 +74,7 @@ function CepsPage() {
         actions={
           <div className="flex gap-2">
             <button
-              onClick={() => corrigirMut.mutate()}
+              onClick={() => corrigirMut.mutate(undefined)}
               disabled={corrigirMut.isPending}
               className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-info text-info-foreground text-sm font-semibold hover:opacity-90 disabled:opacity-50"
             >
@@ -94,7 +93,6 @@ function CepsPage() {
 
       <div className="p-8 space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {/* Card de Busca Rápida */}
           <div className="col-span-1 md:col-span-1 bg-card border rounded-xl p-5 space-y-4">
             <div className="flex items-center gap-2 font-semibold">
               <Search className="h-4 w-4 text-primary" />
@@ -133,7 +131,6 @@ function CepsPage() {
             )}
           </div>
 
-          {/* Card de Status */}
           <div className="col-span-1 md:col-span-2 bg-card border rounded-xl p-5 flex flex-col justify-center">
              <div className="flex items-center gap-4">
                <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center">
