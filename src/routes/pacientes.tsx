@@ -375,9 +375,33 @@ function PacientesPage() {
 
 function PacienteFormModal({ value, onClose, onSave, saving }: { value: PacienteInsert & { id?: string }; onClose: () => void; onSave: (v: PacienteInsert & { id?: string }) => void; saving: boolean }) {
   const [v, setV] = useState(value);
+  const { buscarEndereco, loading: buscandoCep } = useEnderecoAutoFill();
+
   function up<K extends keyof PacienteInsert>(k: K, val: PacienteInsert[K]) {
     setV((s) => ({ ...s, [k]: val }));
   }
+
+  useEffect(() => {
+    const cep = normalizarCEP(v.cep);
+    if (cep.length === 8) {
+      const timer = setTimeout(async () => {
+        const res = await buscarEndereco(cep);
+        if (res) {
+          setV(s => ({
+            ...s,
+            logradouro: res.logradouro || s.logradouro,
+            bairro: res.bairro || s.bairro,
+            cidade: res.cidade || s.cidade,
+            estado: res.estado || s.estado,
+          }));
+          if (res.origem === "local") {
+            toast.success("Endereço preenchido via base interna oficial.");
+          }
+        }
+      }, 500);
+      return () => clearTimeout(timer);
+    }
+  }, [v.cep]);
   return (
     <div className="fixed inset-0 bg-black/40 grid place-items-center z-50 p-4" onClick={onClose}>
       <div className="bg-card rounded-xl border shadow-2xl max-w-3xl w-full max-h-[90vh] overflow-auto" onClick={(e) => e.stopPropagation()}>
