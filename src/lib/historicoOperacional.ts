@@ -154,9 +154,14 @@ export async function registrarRetorno(id: string, patch: Partial<VeiculoInterco
   }
 
   const { data: userData } = await supabase.auth.getUser();
+  const updatePayload: any = { ...patch };
+  if (userData.user?.id) {
+    updatePayload.encerrado_por_user_id = userData.user.id;
+  }
+
   const { data, error } = await supabase
     .from("veiculo_intercorrencias")
-    .update({ ...patch, encerrado_por_user_id: userData.user?.id })
+    .update(updatePayload)
     .eq("id", id)
     .select()
     .single();
