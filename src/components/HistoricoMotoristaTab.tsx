@@ -9,8 +9,6 @@ import {
   History,
   TrendingUp,
   Filter,
-  ChevronLeft,
-  ChevronRight,
   Search
 } from "lucide-react";
 import { getHistoricoMotorista } from "@/lib/historicoOperacional";
@@ -95,7 +93,8 @@ export function HistoricoMotoristaTab({ motoristaId }: { motoristaId: string }) 
             </div>
           </div>
         </div>
-    <div className="space-y-6">
+      </div>
+
       {/* KPIs */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <KPI 
@@ -132,10 +131,10 @@ export function HistoricoMotoristaTab({ motoristaId }: { motoristaId: string }) 
           </h4>
           <div className="rounded-xl border bg-card overflow-hidden">
             {historico?.viagensRealizadas.length === 0 ? (
-              <div className="p-8 text-center text-xs text-muted-foreground">Nenhuma viagem realizada.</div>
+              <div className="p-8 text-center text-xs text-muted-foreground">Nenhuma viagem realizada no período.</div>
             ) : (
               <ul className="divide-y max-h-[500px] overflow-y-auto">
-                {historico?.viagensRealizadas.slice(0, 30).map((v, i) => (
+                {historico?.viagensRealizadas.map((v, i) => (
                   <li key={i} className="p-4 hover:bg-muted/30 text-xs">
                     <div className="flex justify-between items-start mb-2">
                       <div className="font-bold text-sm">
