@@ -3,7 +3,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { agruparViagens, type Viagem } from "./viagens";
 import { listarVeiculos } from "./veiculos";
 import { listarAgendamentosPorTipo } from "./agendamentos";
-import { subDays, startOfMonth, endOfMonth, startOfYear, endOfYear } from "date-fns";
+import { subDays, startOfMonth, endOfMonth, startOfYear, endOfYear, startOfDay, endOfDay, subMonths, isWithinInterval, parseISO } from "date-fns";
 
 export async function getHistoricoMotorista(motoristaId: string, filtros?: {
   inicio?: string;
