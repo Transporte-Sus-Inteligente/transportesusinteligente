@@ -23,11 +23,20 @@ export const listarImportacoesCep = createServerFn({ method: "GET" })
   .handler(async () => {
     const { data, error } = await supabase
       .from("ceps_importacoes")
-      .select("*")
+      .select(`
+        *,
+        profiles:criado_por (
+          nome
+        )
+      `)
       .order("created_at", { ascending: false });
 
     if (error) throw new Error(error.message);
-    return data || [];
+    
+    return (data || []).map(imp => ({
+      ...imp,
+      usuario_nome: (imp as any).profiles?.nome || "Desconhecido"
+    }));
   });
 
 export const upsertCepsReferencia = createServerFn({ method: "POST" })
