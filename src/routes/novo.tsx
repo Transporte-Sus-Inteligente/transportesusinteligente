@@ -36,6 +36,7 @@ export const Route = createFileRoute("/novo")({
     viagem_unidade: optStr(s.viagem_unidade),
     viagem_local_saida: optStr(s.viagem_local_saida),
     viagem_obs: optStr(s.viagem_obs),
+    type: optStr(s.type),
   }),
   head: () => ({
     meta: [
