@@ -886,6 +886,62 @@ export type Database = {
         }
         Relationships: []
       }
+      veiculo_intercorrencias: {
+        Row: {
+          created_at: string
+          criado_por_user_id: string | null
+          data_parada: string
+          data_retorno: string | null
+          hora_parada: string | null
+          hora_retorno: string | null
+          id: string
+          motivo: string
+          observacao: string | null
+          observacao_retorno: string | null
+          tipo: string
+          updated_at: string
+          veiculo_id: string
+        }
+        Insert: {
+          created_at?: string
+          criado_por_user_id?: string | null
+          data_parada: string
+          data_retorno?: string | null
+          hora_parada?: string | null
+          hora_retorno?: string | null
+          id?: string
+          motivo: string
+          observacao?: string | null
+          observacao_retorno?: string | null
+          tipo: string
+          updated_at?: string
+          veiculo_id: string
+        }
+        Update: {
+          created_at?: string
+          criado_por_user_id?: string | null
+          data_parada?: string
+          data_retorno?: string | null
+          hora_parada?: string | null
+          hora_retorno?: string | null
+          id?: string
+          motivo?: string
+          observacao?: string | null
+          observacao_retorno?: string | null
+          tipo?: string
+          updated_at?: string
+          veiculo_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "veiculo_intercorrencias_veiculo_id_fkey"
+            columns: ["veiculo_id"]
+            isOneToOne: false
+            referencedRelation: "veiculos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       veiculos: {
         Row: {
           ativo: boolean
