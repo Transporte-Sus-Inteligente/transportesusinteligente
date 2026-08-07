@@ -20,6 +20,7 @@ export const buscarCepLocal = createServerFn({ method: "GET" })
   });
 
 export const listarImportacoesCep = createServerFn({ method: "GET" })
+  .inputValidator((v: unknown) => v)
   .handler(async () => {
     const { data, error } = await supabase
       .from("ceps_importacoes")
