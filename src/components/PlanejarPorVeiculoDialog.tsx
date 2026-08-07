@@ -36,6 +36,20 @@ type Props = {
 };
 
 
+function VeiculoOption({ v }: { v: Veiculo }) {
+  const { data: intercorrencias = [] } = useQuery({
+    queryKey: ["veiculo-intercorrencias", v.id],
+    queryFn: () => listarIntercorrencias(v.id),
+    staleTime: 60000,
+  });
+  const disp = getDisponibilidadeVeiculo(intercorrencias);
+  return (
+    <option value={v.id} disabled={!v.ativo || !disp.disponivel}>
+      {v.nome} · {v.placa} ({v.capacidade} lug.){!v.ativo ? " [INATIVO]" : !disp.disponivel ? ` [${disp.status}]` : ""}
+    </option>
+  );
+}
+
 type FiltroVeiculo = "todos" | "sem_veiculo" | "com_veiculo";
 
 function minutos(t: string | null | undefined): number | null {
@@ -322,8 +336,8 @@ export function PlanejarPorVeiculoDialog({
                   <span className="pv-l">Veículo *</span>
                   <select className="pv-i" value={veiculoId} onChange={(e) => setVeiculoId(e.target.value)}>
                     <option value="">— Selecione —</option>
-                    {veiculos.filter((v) => v.ativo).map((v) => (
-                      <option key={v.id} value={v.id}>{v.nome} · {v.placa} ({v.capacidade} lug.)</option>
+                    {veiculos.map((v) => (
+                      <VeiculoOption key={v.id} v={v} />
                     ))}
                   </select>
                 </label>
