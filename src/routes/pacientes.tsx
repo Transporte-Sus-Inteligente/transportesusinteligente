@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useRef, useState, useEffect } from "react";
+import { useEnderecoAutoFill } from "@/hooks/useEnderecoAutoFill";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/AppShell";
 import {
