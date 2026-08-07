@@ -151,6 +151,18 @@ function PacientesPage() {
       setRelatorio(r);
       qc.invalidateQueries({ queryKey: ["pacientes"] });
       toast.success(`Importação concluída: ${r.criados} criados, ${r.atualizados} atualizados.`);
+      
+      // Reconciliação automática após importação
+      toast.info("Corrigindo endereços via base oficial…");
+      try {
+        const res = await corrigirPacientesPorCeps({ data: {} });
+        if (res.corrigidos > 0) {
+          toast.success(`${res.corrigidos} endereços foram corrigidos automaticamente.`);
+          qc.invalidateQueries({ queryKey: ["pacientes"] });
+        }
+      } catch (err) {
+        console.error("Erro na reconciliação:", err);
+      }
     } catch (err) {
       toast.error((err as Error).message);
     } finally {
