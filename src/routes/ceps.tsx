@@ -183,7 +183,7 @@ function CepsPage() {
                   importacoes.map((imp) => (
                     <tr key={imp.id} className="hover:bg-muted/30 transition-colors">
                       <td className="px-6 py-4 whitespace-nowrap font-medium">
-                        {new Date(imp.created_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}
+                        {imp.created_at ? new Date(imp.created_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—"}
                       </td>
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-2">
@@ -191,14 +191,14 @@ function CepsPage() {
                           {imp.arquivo_nome}
                         </div>
                       </td>
-                      <td className="px-6 py-4 text-right">{imp.total_registros}</td>
-                      <td className="px-6 py-4 text-right text-success font-semibold">+{imp.ceps_novos}</td>
+                      <td className="px-6 py-4 text-right">{imp.total_registros || 0}</td>
+                      <td className="px-6 py-4 text-right text-success font-semibold">+{imp.ceps_novos || 0}</td>
                       <td className="px-6 py-4 text-right">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${imp.pacientes_corrigidos > 0 ? "bg-info/10 text-info" : "bg-muted text-muted-foreground"}`}>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${(imp.pacientes_corrigidos || 0) > 0 ? "bg-info/10 text-info" : "bg-muted text-muted-foreground"}`}>
                           {imp.pacientes_corrigidos || 0} corrigidos
                         </span>
                       </td>
-                      <td className="px-6 py-4 text-muted-foreground">{imp.usuario_nome || "—"}</td>
+                      <td className="px-6 py-4 text-muted-foreground">{(imp as any).usuario_nome || "—"}</td>
                     </tr>
                   ))
                 )}
