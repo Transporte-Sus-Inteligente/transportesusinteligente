@@ -619,9 +619,33 @@ function BuscaPaciente({ onSelect, onCriarNovo }: { onSelect: (p: Paciente) => v
 function CadastroRapidoPaciente({ value, onClose, onSaved }: { value: PacienteInsert; onClose: () => void; onSaved: (p: Paciente) => void }) {
   const [v, setV] = useState(value);
   const [saving, setSaving] = useState(false);
+  const { buscarEndereco, loading: buscandoCep } = useEnderecoAutoFill();
+
   function up<K extends keyof PacienteInsert>(k: K, val: PacienteInsert[K]) {
     setV((s) => ({ ...s, [k]: val }));
   }
+
+  useEffect(() => {
+    const cep = normalizarCEP(v.cep);
+    if (cep.length === 8) {
+      const timer = setTimeout(async () => {
+        const res = await buscarEndereco(cep);
+        if (res) {
+          setV(s => ({
+            ...s,
+            logradouro: res.logradouro || s.logradouro,
+            bairro: res.bairro || s.bairro,
+            cidade: res.cidade || s.cidade,
+            estado: res.estado || s.estado,
+          }));
+          if (res.origem === "local") {
+            toast.success("Endereço preenchido via base interna oficial.");
+          }
+        }
+      }, 500);
+      return () => clearTimeout(timer);
+    }
+  }, [v.cep]);
   async function salvar(e: React.FormEvent) {
     e.preventDefault();
     const cepDigits = String(v.cep ?? "").replace(/\D/g, "");
