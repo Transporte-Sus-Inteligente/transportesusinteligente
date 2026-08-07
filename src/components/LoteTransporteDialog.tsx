@@ -11,7 +11,7 @@ import {
   listarVeiculos, lugaresDeAgendamento,
   getRestricaoVeiculo, intersecaoRestricoesObrigatorias, veiculoCompativelComRestricao,
   restricaoEhPrioridade, isCarroPasseio,
-  RESTRICAO_VEICULO_LABEL,
+  RESTRICAO_VEICULO_LABEL, type Veiculo,
 } from "@/lib/veiculos";
 import { aplicarRegraEmbarque, LOCAL_EMBARQUE_RESIDENCIA, saidaExigeResidencia } from "@/lib/embarque";
 import { AlertasBadges } from "@/components/AlertasBadges";
