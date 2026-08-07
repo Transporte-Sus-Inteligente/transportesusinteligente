@@ -9,7 +9,8 @@ import {
 } from "@/lib/motoristas";
 import { PageHeader } from "@/components/AppShell";
 import { useAuth } from "@/lib/auth";
-import { User, Plus, Pencil, Save, X, Trash2, Power, Search } from "lucide-react";
+import { User, Plus, Pencil, Save, X, Trash2, Power, Search, History } from "lucide-react";
+import { HistoricoMotoristaTab } from "@/components/HistoricoMotoristaTab";
 
 export const Route = createFileRoute("/motoristas")({
   head: () => ({
@@ -28,6 +29,7 @@ function MotoristasPage() {
   const { data: motoristas = [] } = useQuery({ queryKey: ["motoristas"], queryFn: listarMotoristas });
   const [editing, setEditing] = useState<Motorista | null>(null);
   const [creating, setCreating] = useState(false);
+  const [historicoMotorista, setHistoricoMotorista] = useState<Motorista | null>(null);
   const [busca, setBusca] = useState("");
   const [mostrarInativos, setMostrarInativos] = useState(true);
 
@@ -108,7 +110,7 @@ function MotoristasPage() {
                   <th className="text-left px-4 py-2 w-32">CNH</th>
                   <th className="text-left px-4 py-2 w-40">Telefone</th>
                   <th className="text-left px-4 py-2 w-24">Status</th>
-                  <th className="text-right px-4 py-2 w-40">Ações</th>
+                  <th className="text-right px-4 py-2 w-48">Ações</th>
                 </tr>
               </thead>
               <tbody>
@@ -129,7 +131,8 @@ function MotoristasPage() {
                     <td className="px-4 py-3 text-right">
                       {podeEditar && (
                         <div className="inline-flex gap-1">
-                          <button onClick={() => setEditing(m)} className="p-1.5 rounded hover:bg-muted" title="Editar"><Pencil className="h-3.5 w-3.5" /></button>
+                          <button onClick={() => setHistoricoMotorista(m)} className="p-1.5 rounded hover:bg-muted text-info" title="Histórico de Viagens"><History className="h-3.5 w-3.5" /></button>
+                          <button onClick={() => setEditing(m)} className="p-1.5 rounded hover:bg-muted text-primary" title="Editar"><Pencil className="h-3.5 w-3.5" /></button>
                           <button onClick={() => toggleAtivo(m)} className="p-1.5 rounded hover:bg-muted" title={m.ativo ? "Inativar" : "Reativar"}><Power className="h-3.5 w-3.5" /></button>
                           {isAdmin && (
                             <button onClick={() => excluir(m)} className="p-1.5 rounded hover:bg-destructive/10 text-destructive" title="Excluir"><Trash2 className="h-3.5 w-3.5" /></button>
@@ -144,6 +147,28 @@ function MotoristasPage() {
           </div>
         )}
       </div>
+
+      {historicoMotorista && (
+        <div className="fixed inset-0 z-50 bg-black/40 grid place-items-center p-4" onClick={() => setHistoricoMotorista(null)}>
+          <div className="bg-card rounded-xl shadow-xl max-w-4xl w-full max-h-[90vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
+            <header className="px-6 py-4 border-b flex items-center justify-between">
+              <div>
+                <h2 className="font-semibold flex items-center gap-2">
+                  <User className="h-5 w-5 text-primary" /> Histórico do Motorista: {historicoMotorista.nome}
+                </h2>
+                <p className="text-[11px] text-muted-foreground uppercase tracking-wider">{historicoMotorista.cpf ? formatarCPFMot(historicoMotorista.cpf) : "Sem CPF"}</p>
+              </div>
+              <button onClick={() => setHistoricoMotorista(null)} className="p-1 hover:bg-muted rounded"><X className="h-4 w-4" /></button>
+            </header>
+            <div className="p-6 overflow-y-auto">
+              <HistoricoMotoristaTab motoristaId={historicoMotorista.id} />
+            </div>
+            <footer className="px-6 py-3 border-t bg-muted/20 flex justify-end">
+              <button onClick={() => setHistoricoMotorista(null)} className="h-9 px-4 rounded border text-sm font-semibold">Fechar</button>
+            </footer>
+          </div>
+        </div>
+      )}
 
       {(creating || editing) && podeEditar && (
         <MotoristaDialog

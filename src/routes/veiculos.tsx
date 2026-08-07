@@ -10,7 +10,8 @@ import {
 import { listarAgendamentos } from "@/lib/agendamentos";
 import { PageHeader } from "@/components/AppShell";
 import { useAuth } from "@/lib/auth";
-import { Truck, Plus, Pencil, Save, X, Trash2, Power, Lock } from "lucide-react";
+import { Truck, Plus, Pencil, Save, X, Trash2, Power, Lock, History, ClipboardList } from "lucide-react";
+import { HistoricoVeiculoTab } from "@/components/HistoricoVeiculoTab";
 
 export const Route = createFileRoute("/veiculos")({
   head: () => ({
@@ -39,6 +40,7 @@ function VeiculosPage() {
   const { data: agendamentos = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
   const [editing, setEditing] = useState<Veiculo | null>(null);
   const [creating, setCreating] = useState(false);
+  const [historicoVeiculo, setHistoricoVeiculo] = useState<Veiculo | null>(null);
 
 
   const hoje = new Date().toISOString().slice(0, 10);
@@ -142,6 +144,9 @@ function VeiculosPage() {
                       )}
                     </div>
                     <div className="flex items-center justify-end gap-1">
+                      <button onClick={() => setHistoricoVeiculo(v)} className="inline-flex items-center justify-center h-8 w-8 rounded hover:bg-muted text-info" title="Histórico e Intercorrências">
+                        <History className="h-3.5 w-3.5" />
+                      </button>
                       <button onClick={() => setEditing(v)} className="inline-flex items-center justify-center h-8 w-8 rounded hover:bg-primary-soft text-primary" title="Editar">
                         <Pencil className="h-3.5 w-3.5" />
                       </button>
@@ -160,6 +165,28 @@ function VeiculosPage() {
         )}
       </div>
 
+
+      {historicoVeiculo && (
+        <div className="fixed inset-0 z-50 bg-black/40 grid place-items-center p-4" onClick={() => setHistoricoVeiculo(null)}>
+          <div className="bg-card rounded-xl shadow-xl max-w-4xl w-full max-h-[90vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
+            <header className="px-6 py-4 border-b flex items-center justify-between">
+              <div>
+                <h2 className="font-semibold flex items-center gap-2">
+                  <Truck className="h-5 w-5 text-primary" /> Histórico Operacional: {historicoVeiculo.nome}
+                </h2>
+                <p className="text-[11px] text-muted-foreground uppercase tracking-wider">{historicoVeiculo.placa}</p>
+              </div>
+              <button onClick={() => setHistoricoVeiculo(null)} className="p-1 hover:bg-muted rounded"><X className="h-4 w-4" /></button>
+            </header>
+            <div className="p-6 overflow-y-auto">
+              <HistoricoVeiculoTab veiculoId={historicoVeiculo.id} veiculoNome={historicoVeiculo.nome} />
+            </div>
+            <footer className="px-6 py-3 border-t bg-muted/20 flex justify-end">
+              <button onClick={() => setHistoricoVeiculo(null)} className="h-9 px-4 rounded border text-sm font-semibold">Fechar</button>
+            </footer>
+          </div>
+        </div>
+      )}
 
       {(creating || editing) && (
         <VeiculoDialog

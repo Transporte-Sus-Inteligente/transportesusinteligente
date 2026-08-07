@@ -141,7 +141,7 @@ function ViagemCard({ v }: { v: Viagem }) {
         <div className="flex items-center gap-2">
           <Link
             to="/novo"
-            search={anexarSearch}
+            search={{ ...anexarSearch, paciente: undefined }}
             className={`inline-flex items-center gap-1.5 h-9 px-3 rounded text-xs font-semibold ${lotado ? "bg-muted text-muted-foreground pointer-events-none" : "bg-primary text-primary-foreground"}`}
             title={lotado ? "Viagem lotada" : "Anexar paciente a esta viagem"}
           >
@@ -200,6 +200,7 @@ function CriarViagemDialog({ dataInicial, onClose }: { dataInicial: string; onCl
     nav({
       to: "/novo",
       search: {
+        paciente: undefined,
         viagem_data: data,
         viagem_veiculo: veiculoId,
         viagem_motorista: motoristaId,

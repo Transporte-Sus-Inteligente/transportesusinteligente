@@ -1,0 +1,162 @@
+import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
+import { agruparViagens, type Viagem } from "./viagens";
+import { listarVeiculos } from "./veiculos";
+import { listarAgendamentosPorTipo } from "./agendamentos";
+import { subDays, startOfMonth, endOfMonth, startOfYear, endOfYear } from "date-fns";
+
+export async function getHistoricoMotorista(motoristaId: string, filtros?: {
+  inicio?: string;
+  fim?: string;
+  veiculoId?: string;
+  municipio?: string;
+}) {
+  const allRows = await listarAgendamentosPorTipo("todos");
+  const veiculos = await listarVeiculos();
+  
+  // Agrupa todas as viagens do sistema primeiro
+  const todasViagens = agruparViagens(allRows, veiculos);
+  
+  // Filtra as viagens deste motorista
+  let viagens = todasViagens.filter(v => v.motorista_ref === `id:${motoristaId}`);
+  
+  // Aplica filtros adicionais
+  if (filtros?.inicio) {
+    viagens = viagens.filter(v => v.data_viagem >= filtros.inicio!);
+  }
+  if (filtros?.fim) {
+    viagens = viagens.filter(v => v.data_viagem <= filtros.fim!);
+  }
+  if (filtros?.veiculoId) {
+    viagens = viagens.filter(v => v.veiculo_id === filtros.veiculoId);
+  }
+  if (filtros?.municipio) {
+    viagens = viagens.filter(v => 
+      v.municipio_destino_principal.toLowerCase().includes(filtros.municipio!.toLowerCase()) ||
+      v.pacientes.some(p => p.municipio_destino.toLowerCase().includes(filtros.municipio!.toLowerCase()))
+    );
+  }
+
+  // Indicadores (Viagens REALIZADAS são as de data passada)
+  const hoje = new Date().toISOString().slice(0, 10);
+  const realizadas = viagens.filter(v => v.data_viagem < hoje);
+  const programadas = viagens.filter(v => v.data_viagem >= hoje);
+
+  const veiculosIds = new Set(viagens.map(v => v.veiculo_id));
+  const municipios = new Set(viagens.flatMap(v => [
+    v.municipio_destino_principal,
+    ...v.pacientes.map(p => p.municipio_destino)
+  ].filter(Boolean)));
+
+  return {
+    viagensRealizadas: realizadas,
+    viagensProgramadas: programadas,
+    totalRealizadas: realizadas.length,
+    ultimaViagem: realizadas.length > 0 ? realizadas[realizadas.length - 1].data_viagem : null,
+    totalVeiculos: veiculosIds.size,
+    totalMunicipios: municipios.size,
+  };
+}
+
+export async function getHistoricoVeiculo(veiculoId: string, filtros?: {
+  inicio?: string;
+  fim?: string;
+  motoristaId?: string;
+  municipio?: string;
+}) {
+  const allRows = await listarAgendamentosPorTipo("todos");
+  const veiculos = await listarVeiculos();
+  
+  const todasViagens = agruparViagens(allRows, veiculos);
+  
+  let viagens = todasViagens.filter(v => v.veiculo_id === veiculoId);
+  
+  if (filtros?.inicio) viagens = viagens.filter(v => v.data_viagem >= filtros.inicio!);
+  if (filtros?.fim) viagens = viagens.filter(v => v.data_viagem <= filtros.fim!);
+  if (filtros?.motoristaId) viagens = viagens.filter(v => v.motorista_ref === `id:${filtros.motoristaId}`);
+  if (filtros?.municipio) {
+    viagens = viagens.filter(v => 
+      v.municipio_destino_principal.toLowerCase().includes(filtros.municipio!.toLowerCase()) ||
+      v.pacientes.some(p => p.municipio_destino.toLowerCase().includes(filtros.municipio!.toLowerCase()))
+    );
+  }
+
+  const hoje = new Date().toISOString().slice(0, 10);
+  const realizadas = viagens.filter(v => v.data_viagem < hoje);
+  const programadas = viagens.filter(v => v.data_viagem >= hoje);
+
+  // Resumo de motoristas
+  const motMap = new Map<string, { nome: string; viagens: number; ultima: string }>();
+  for (const v of viagens) {
+    const key = v.motorista_ref;
+    if (!key) continue;
+    const cur = motMap.get(key) || { nome: v.motorista_nome, viagens: 0, ultima: v.data_viagem };
+    cur.viagens++;
+    if (v.data_viagem > cur.ultima) cur.ultima = v.data_viagem;
+    motMap.set(key, cur);
+  }
+
+  return {
+    viagensRealizadas: realizadas,
+    viagensProgramadas: programadas,
+    resumoMotoristas: Array.from(motMap.values()).sort((a, b) => b.viagens - a.viagens),
+    totalViagens: viagens.length,
+    totalMotoristas: motMap.size,
+    ultimoMotorista: viagens.length > 0 ? viagens[viagens.length - 1].motorista_nome : null,
+    ultimaUtilizacao: viagens.length > 0 ? viagens[viagens.length - 1].data_viagem : null,
+  };
+}
+
+export type VeiculoIntercorrencia = Database["public"]["Tables"]["veiculo_intercorrencias"]["Row"];
+
+export async function listarIntercorrencias(veiculoId: string) {
+  const { data, error } = await supabase
+    .from("veiculo_intercorrencias")
+    .select("*")
+    .eq("veiculo_id", veiculoId)
+    .order("data_parada", { ascending: false });
+  if (error) throw error;
+  return data;
+}
+
+export async function registrarIntercorrencia(input: Database["public"]["Tables"]["veiculo_intercorrencias"]["Insert"]) {
+  const { data: userData } = await supabase.auth.getUser();
+  const { data, error } = await supabase
+    .from("veiculo_intercorrencias")
+    .insert({ ...input, criado_por_user_id: userData.user?.id })
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function registrarRetorno(id: string, patch: Partial<VeiculoIntercorrencia>) {
+  const { data, error } = await supabase
+    .from("veiculo_intercorrencias")
+    .update(patch)
+    .eq("id", id)
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export function getDisponibilidadeVeiculo(intercorrencias: VeiculoIntercorrencia[]) {
+  const aberta = intercorrencias.find(i => !i.data_retorno);
+  if (aberta) {
+    return {
+      disponivel: false,
+      status: "INDISPONÍVEL",
+      desde: aberta.data_parada,
+      motivo: aberta.tipo,
+      detalhes: aberta.motivo,
+      intercorrenciaId: aberta.id
+    };
+  }
+  const ultima = intercorrencias.filter(i => !!i.data_retorno).sort((a, b) => b.data_retorno!.localeCompare(a.data_retorno!))[0];
+  return {
+    disponivel: true,
+    status: "DISPONÍVEL",
+    desde: ultima ? ultima.data_retorno : null,
+  };
+}

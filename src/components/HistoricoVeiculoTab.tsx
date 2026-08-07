@@ -1,0 +1,254 @@
+import React, { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { format } from "date-fns";
+import { 
+  Truck, 
+  Calendar, 
+  MapPin, 
+  AlertCircle, 
+  CheckCircle2, 
+  Clock, 
+  User, 
+  Plus, 
+  X,
+  History,
+  AlertTriangle
+} from "lucide-react";
+import { 
+  listarIntercorrencias, 
+  registrarIntercorrencia, 
+  registrarRetorno,
+  getDisponibilidadeVeiculo,
+  getHistoricoVeiculo,
+  type VeiculoIntercorrencia
+} from "@/lib/historicoOperacional";
+import { toast } from "sonner";
+
+export function HistoricoVeiculoTab({ veiculoId, veiculoNome }: { veiculoId: string; veiculoNome: string }) {
+  const qc = useQueryClient();
+  const [showIntercorrenciaDialog, setShowIntercorrenciaDialog] = useState(false);
+  
+  const { data: intercorrencias = [], isLoading: loadingInter } = useQuery({
+    queryKey: ["veiculo-intercorrencias", veiculoId],
+    queryFn: () => listarIntercorrencias(veiculoId)
+  });
+
+  const { data: historico, isLoading: loadingHist } = useQuery({
+    queryKey: ["veiculo-historico", veiculoId],
+    queryFn: () => getHistoricoVeiculo(veiculoId)
+  });
+
+  const disponibilidade = getDisponibilidadeVeiculo(intercorrencias);
+
+  async function handleFinalizar(id: string) {
+    const data_retorno = new Date().toISOString().slice(0, 10);
+    const hora_retorno = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    const obs = prompt("Observações do retorno:");
+    
+    try {
+      await registrarRetorno(id, { data_retorno, hora_retorno, observacao_retorno: obs });
+      toast.success("Veículo liberado!");
+      qc.invalidateQueries({ queryKey: ["veiculo-intercorrencias", veiculoId] });
+      qc.invalidateQueries({ queryKey: ["veiculos"] });
+    } catch (e) {
+      toast.error("Erro ao registrar retorno");
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Status de Disponibilidade */}
+      <div className={`p-4 rounded-xl border flex items-center justify-between ${disponibilidade.disponivel ? "bg-success/5 border-success/20" : "bg-destructive/5 border-destructive/20"}`}>
+        <div className="flex items-center gap-3">
+          {disponibilidade.disponivel ? (
+            <CheckCircle2 className="h-5 w-5 text-success" />
+          ) : (
+            <AlertTriangle className="h-5 w-5 text-destructive" />
+          )}
+          <div>
+            <h3 className="font-semibold text-sm">{disponibilidade.status}</h3>
+            <p className="text-xs text-muted-foreground">
+              {disponibilidade.disponivel 
+                ? (disponibilidade.desde ? `Livre desde ${format(new Date(disponibilidade.desde + "T12:00:00"), "dd/MM/yyyy")}` : "Sem histórico de paradas")
+                : `${disponibilidade.motivo}: ${disponibilidade.detalhes} (desde ${format(new Date(disponibilidade.desde + "T12:00:00"), "dd/MM/yyyy")})`
+              }
+            </p>
+          </div>
+        </div>
+        {!disponibilidade.disponivel && (
+          <button 
+            onClick={() => handleFinalizar(disponibilidade.intercorrenciaId!)}
+            className="h-8 px-3 rounded bg-primary text-primary-foreground text-xs font-semibold"
+          >
+            Registrar Retorno
+          </button>
+        )}
+        {disponibilidade.disponivel && (
+          <button 
+            onClick={() => setShowIntercorrenciaDialog(true)}
+            className="h-8 px-3 rounded border text-xs font-semibold flex items-center gap-1.5"
+          >
+            <AlertCircle className="h-3.5 w-3.5" /> Reportar Indisponibilidade
+          </button>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Histórico de Viagens */}
+        <div className="space-y-4">
+          <h4 className="text-xs font-bold uppercase text-muted-foreground flex items-center gap-2">
+            <History className="h-3.5 w-3.5" /> Últimas Viagens
+          </h4>
+          <div className="rounded-xl border bg-card overflow-hidden">
+            {loadingHist ? (
+              <div className="p-8 text-center text-xs text-muted-foreground">Carregando viagens...</div>
+            ) : historico?.viagensRealizadas.length === 0 ? (
+              <div className="p-8 text-center text-xs text-muted-foreground">Nenhuma viagem registrada.</div>
+            ) : (
+              <ul className="divide-y max-h-[400px] overflow-y-auto">
+                {historico?.viagensRealizadas.slice(0, 20).map((v, i) => (
+                  <li key={i} className="p-3 hover:bg-muted/30 text-xs">
+                    <div className="flex justify-between mb-1">
+                      <span className="font-semibold">{format(new Date(v.data_viagem + "T12:00:00"), "dd/MM/yyyy")}</span>
+                      <span className="text-muted-foreground flex items-center gap-1"><Clock className="h-3 w-3" /> {v.horario_saida}</span>
+                    </div>
+                    <div className="flex items-center gap-2 text-muted-foreground">
+                      <User className="h-3 w-3" /> {v.motorista_nome}
+                    </div>
+                    <div className="flex items-center gap-2 text-muted-foreground mt-0.5">
+                      <MapPin className="h-3 w-3" /> {v.municipio_destino_principal}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+
+        {/* Histórico de Intercorrências */}
+        <div className="space-y-4">
+          <h4 className="text-xs font-bold uppercase text-muted-foreground flex items-center gap-2">
+            <AlertTriangle className="h-3.5 w-3.5" /> Intercorrências / Manutenções
+          </h4>
+          <div className="rounded-xl border bg-card overflow-hidden">
+            {loadingInter ? (
+              <div className="p-8 text-center text-xs text-muted-foreground">Carregando...</div>
+            ) : intercorrencias.length === 0 ? (
+              <div className="p-8 text-center text-xs text-muted-foreground">Sem intercorrências registradas.</div>
+            ) : (
+              <ul className="divide-y max-h-[400px] overflow-y-auto">
+                {intercorrencias.map((item) => (
+                  <li key={item.id} className="p-3 text-xs">
+                    <div className="flex justify-between items-start mb-1">
+                      <div>
+                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase mr-2 ${item.data_retorno ? "bg-muted text-muted-foreground" : "bg-destructive text-destructive-foreground"}`}>
+                          {item.tipo}
+                        </span>
+                        <span className="font-semibold">{format(new Date(item.data_parada + "T12:00:00"), "dd/MM/yyyy")}</span>
+                      </div>
+                      {!item.data_retorno && (
+                        <span className="text-destructive animate-pulse font-bold">EM ABERTO</span>
+                      )}
+                    </div>
+                    <p className="text-muted-foreground font-medium">{item.motivo}</p>
+                    {item.observacao && <p className="text-[11px] text-muted-foreground/80 mt-1 italic">"{item.observacao}"</p>}
+                    {item.data_retorno && (
+                      <div className="mt-2 pt-2 border-t border-dashed text-[10px] text-success font-medium">
+                        Retorno: {format(new Date(item.data_retorno + "T12:00:00"), "dd/MM/yyyy")} {item.hora_retorno}
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {showIntercorrenciaDialog && (
+        <NovaIntercorrenciaDialog 
+          veiculoId={veiculoId} 
+          onClose={() => setShowIntercorrenciaDialog(false)}
+          onSaved={() => {
+            qc.invalidateQueries({ queryKey: ["veiculo-intercorrencias", veiculoId] });
+            qc.invalidateQueries({ queryKey: ["veiculos"] });
+            setShowIntercorrenciaDialog(false);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function NovaIntercorrenciaDialog({ veiculoId, onClose, onSaved }: { veiculoId: string, onClose: () => void, onSaved: () => void }) {
+  const [tipo, setTipo] = useState("MANUTENÇÃO");
+  const [motivo, setMotivo] = useState("");
+  const [obs, setObs] = useState("");
+  const [data, setData] = useState(new Date().toISOString().slice(0, 10));
+  const [saving, setSaving] = useState(false);
+
+  async function handleSubmit() {
+    if (!motivo) return toast.error("Informe o motivo");
+    setSaving(true);
+    try {
+      await registrarIntercorrencia({
+        veiculo_id: veiculoId,
+        tipo,
+        motivo,
+        observacao: obs,
+        data_parada: data,
+        hora_parada: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
+      });
+      toast.success("Indisponibilidade registrada");
+      onSaved();
+    } catch (e) {
+      toast.error("Erro ao registrar");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-[60] bg-black/50 grid place-items-center p-4">
+      <div className="bg-card w-full max-w-md rounded-xl shadow-2xl overflow-hidden">
+        <header className="px-5 py-3 border-b flex justify-between items-center">
+          <h3 className="font-bold text-sm">Reportar Indisponibilidade</h3>
+          <button onClick={onClose}><X className="h-4 w-4" /></button>
+        </header>
+        <div className="p-5 space-y-4">
+          <div className="space-y-1">
+            <label className="text-[11px] font-bold uppercase text-muted-foreground">Tipo</label>
+            <select className="w-full h-9 border rounded px-2 text-sm bg-background" value={tipo} onChange={e => setTipo(e.target.value)}>
+              <option value="MANUTENÇÃO">MANUTENÇÃO</option>
+              <option value="SINISTRO">SINISTRO / ACIDENTE</option>
+              <option value="DOCUMENTAÇÃO">DOCUMENTAÇÃO</option>
+              <option value="OUTRO">OUTRO</option>
+            </select>
+          </div>
+          <div className="space-y-1">
+            <label className="text-[11px] font-bold uppercase text-muted-foreground">Motivo / Título *</label>
+            <input className="w-full h-9 border rounded px-3 text-sm bg-background" placeholder="Ex: Troca de óleo, Pneu furado" value={motivo} onChange={e => setMotivo(e.target.value)} />
+          </div>
+          <div className="space-y-1">
+            <label className="text-[11px] font-bold uppercase text-muted-foreground">Data de Início</label>
+            <input type="date" className="w-full h-9 border rounded px-3 text-sm bg-background" value={data} onChange={e => setData(e.target.value)} />
+          </div>
+          <div className="space-y-1">
+            <label className="text-[11px] font-bold uppercase text-muted-foreground">Observações adicionais</label>
+            <textarea className="w-full min-h-[80px] border rounded p-2 text-sm bg-background" value={obs} onChange={e => setObs(e.target.value)} />
+          </div>
+        </div>
+        <footer className="px-5 py-3 border-t flex justify-end gap-2 bg-muted/20">
+          <button onClick={onClose} className="h-9 px-4 text-xs font-semibold">Cancelar</button>
+          <button 
+            onClick={handleSubmit} 
+            disabled={saving}
+            className="h-9 px-4 rounded bg-destructive text-destructive-foreground text-xs font-semibold flex items-center gap-2"
+          >
+            {saving ? "Registrando..." : "Confirmar Parada"}
+          </button>
+        </footer>
+      </div>
+    </div>
+  );
+}
