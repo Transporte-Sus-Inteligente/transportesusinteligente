@@ -39,7 +39,7 @@ function CepsPage() {
 
   const { data: importacoesRaw = [], isLoading } = useQuery({
     queryKey: ["ceps_importacoes"],
-    queryFn: () => listarImportacoesCep(),
+    queryFn: () => listarImportacoesCep({ data: undefined }),
   });
 
   const importacoes = importacoesRaw || [];
