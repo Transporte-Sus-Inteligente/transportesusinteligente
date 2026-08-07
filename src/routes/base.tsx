@@ -1048,35 +1048,44 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
         </Lbl>
 
         <fieldset disabled={bloqueado} className={bloqueado ? "opacity-70" : ""}>
-          <Lbl label="Motorista (cadastrado)">
-            <input
-              placeholder="Buscar motorista por nome ou CPF…"
-              value={buscaMot}
-              onChange={(e) => setBuscaMot(e.target.value)}
-              className="i mb-2"
-            />
-            <select className="i" value={motoristaId} onChange={(e) => setMotoristaId(e.target.value)}>
-              <option value="">— Sem motorista —</option>
-              {motoristasFiltrados.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.nome}{m.cpf ? ` · CPF ${m.cpf}` : ""}{m.ativo ? "" : " (inativo)"}
-                </option>
-              ))}
-            </select>
-            {motoristas.length === 0 && (
-              <p className="text-[11px] text-warning mt-1">Nenhum motorista cadastrado. Cadastre em <strong>Motoristas</strong>.</p>
-            )}
-            {motorista && (
-              <p className="text-[11px] text-muted-foreground mt-1">
-                Telefone: <strong>{motorista.telefone ?? "—"}</strong>{motorista.cnh ? ` · CNH: ${motorista.cnh}` : ""}
-              </p>
-            )}
-            {!motoristaId && row.motorista_nome && (
-              <p className="text-[11px] text-muted-foreground mt-1">
-                Motorista anterior (registro antigo): <strong>{row.motorista_nome}</strong>
-              </p>
-            )}
-          </Lbl>
+          {motoristaEhObrigatorio(veiculo?.tipo) ? (
+            <Lbl label="Motorista (cadastrado)">
+              <input
+                placeholder="Buscar motorista por nome ou CPF…"
+                value={buscaMot}
+                onChange={(e) => setBuscaMot(e.target.value)}
+                className="i mb-2"
+              />
+              <select className="i" value={motoristaId} onChange={(e) => setMotoristaId(e.target.value)}>
+                <option value="">— Sem motorista —</option>
+                {motoristasFiltrados.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.nome}{m.cpf ? ` · CPF ${m.cpf}` : ""}{m.ativo ? "" : " (inativo)"}
+                  </option>
+                ))}
+              </select>
+              {motoristas.length === 0 && (
+                <p className="text-[11px] text-warning mt-1">Nenhum motorista cadastrado. Cadastre em <strong>Motoristas</strong>.</p>
+              )}
+              {motorista && (
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  Telefone: <strong>{motorista.telefone ?? "—"}</strong>{motorista.cnh ? ` · CNH: ${motorista.cnh}` : ""}
+                </p>
+              )}
+              {!motoristaId && row.motorista_nome && (
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  Motorista anterior (registro antigo): <strong>{row.motorista_nome}</strong>
+                </p>
+              )}
+            </Lbl>
+          ) : veiculo ? (
+            <div className="rounded-lg border border-info/40 bg-info/10 p-3 text-xs flex items-start gap-2 mb-4">
+              <Info className="h-4 w-4 text-info shrink-0 mt-0.5" />
+              <span>
+                <strong>Motorista Externo:</strong> Para veículos do tipo <strong>{TIPO_LABEL[veiculo.tipo as TipoVeiculo]}</strong>, o motorista é fornecido pela empresa externa contratada. Não é necessário alocar motorista da Secretaria.
+              </span>
+            </div>
+          ) : null}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Lbl label="Horário de saída do veículo">
               <input type="time" className="i" value={horarioSaida} onChange={(e) => setHorarioSaida(e.target.value)} />
