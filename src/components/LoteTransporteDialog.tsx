@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { X, Save, Truck, AlertTriangle } from "lucide-react";
 import {
@@ -11,14 +11,29 @@ import {
   listarVeiculos, lugaresDeAgendamento,
   getRestricaoVeiculo, intersecaoRestricoesObrigatorias, veiculoCompativelComRestricao,
   restricaoEhPrioridade, isCarroPasseio,
-  RESTRICAO_VEICULO_LABEL,
+  RESTRICAO_VEICULO_LABEL, type Veiculo,
 } from "@/lib/veiculos";
 import { aplicarRegraEmbarque, LOCAL_EMBARQUE_RESIDENCIA, saidaExigeResidencia } from "@/lib/embarque";
 import { AlertasBadges } from "@/components/AlertasBadges";
 import { listarMotoristas } from "@/lib/motoristas";
+import { listarIntercorrencias, getDisponibilidadeVeiculo } from "@/lib/historicoOperacional";
 import { MunicipioCombobox } from "@/components/UnidadeCombobox";
 import { resumirAlertasDoLote, temAtencaoOperacional, getObservacaoTransporte, getComorbidades } from "@/lib/alertasOperacionais";
-import { HeartPulse, Stethoscope } from "lucide-react";
+import { HeartPulse, Stethoscope, AlertCircle } from "lucide-react";
+
+function VeiculoOption({ v }: { v: Veiculo }) {
+  const { data: intercorrencias = [] } = useQuery({
+    queryKey: ["veiculo-intercorrencias", v.id],
+    queryFn: () => listarIntercorrencias(v.id),
+    staleTime: 60000,
+  });
+  const disp = getDisponibilidadeVeiculo(intercorrencias);
+  return (
+    <option value={v.id} disabled={!v.ativo || !disp.disponivel}>
+      {v.nome} · {v.placa} ({v.capacidade} lug.){!v.ativo ? " [INATIVO]" : !disp.disponivel ? ` [${disp.status}]` : ""}
+    </option>
+  );
+}
 
 type Props = {
   pacientes: Agendamento[];
@@ -289,13 +304,9 @@ export function LoteTransporteDialog({ pacientes, onClose, onDone }: Props) {
               onChange={(e) => setVeiculoId(e.target.value)}
             >
               <option value="">— Selecione —</option>
-              {veiculos
-                .filter((v) => v.ativo)
-                .map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.nome} · {v.placa} ({v.capacidade} lug.)
-                  </option>
-                ))}
+              {veiculos.map((v) => (
+                <VeiculoOption key={v.id} v={v} />
+              ))}
             </select>
           </label>
 

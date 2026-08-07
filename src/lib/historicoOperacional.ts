@@ -120,6 +120,16 @@ export async function listarIntercorrencias(veiculoId: string) {
 }
 
 export async function registrarIntercorrencia(input: Database["public"]["Tables"]["veiculo_intercorrencias"]["Insert"]) {
+  const { data: intercorrencias } = await supabase
+    .from("veiculo_intercorrencias")
+    .select("id")
+    .eq("veiculo_id", input.veiculo_id)
+    .is("data_retorno", null);
+  
+  if (intercorrencias && intercorrencias.length > 0) {
+    throw new Error("Este veículo já possui uma intercorrência aberta.");
+  }
+
   const { data: userData } = await supabase.auth.getUser();
   const { data, error } = await supabase
     .from("veiculo_intercorrencias")
@@ -131,9 +141,27 @@ export async function registrarIntercorrencia(input: Database["public"]["Tables"
 }
 
 export async function registrarRetorno(id: string, patch: Partial<VeiculoIntercorrencia>) {
+  if (patch.data_retorno) {
+    const { data: inter } = await supabase
+      .from("veiculo_intercorrencias")
+      .select("data_parada")
+      .eq("id", id)
+      .single();
+    
+    if (inter && patch.data_retorno < inter.data_parada) {
+      throw new Error("A data de retorno não pode ser anterior à data de parada.");
+    }
+  }
+
+  const { data: userData } = await supabase.auth.getUser();
+  const updatePayload: any = { ...patch };
+  if (userData.user?.id) {
+    updatePayload.encerrado_por_user_id = userData.user.id;
+  }
+
   const { data, error } = await supabase
     .from("veiculo_intercorrencias")
-    .update(patch)
+    .update(updatePayload)
     .eq("id", id)
     .select()
     .single();
@@ -153,7 +181,7 @@ export function getDisponibilidadeVeiculo(intercorrencias: VeiculoIntercorrencia
       intercorrenciaId: aberta.id
     };
   }
-  const ultima = intercorrencias.filter(i => !!i.data_retorno).sort((a, b) => b.data_retorno!.localeCompare(a.data_retorno!))[0];
+  const ultima = intercorrencias.filter(i => !!i.data_retorno).sort((a, b) => (b.data_retorno ?? "").localeCompare(a.data_retorno ?? ""))[0];
   return {
     disponivel: true,
     status: "DISPONÍVEL",

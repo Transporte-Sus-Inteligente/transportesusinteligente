@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { X, Save, Truck, AlertTriangle, ArrowLeft, ArrowRight, Users, ClipboardList } from "lucide-react";
 import {
@@ -19,6 +19,7 @@ import {
 } from "@/lib/alertasOperacionais";
 import { AlertasBadges } from "@/components/AlertasBadges";
 import { aplicarRegraEmbarque, LOCAL_EMBARQUE_RESIDENCIA, saidaExigeResidencia, horaHHMM } from "@/lib/embarque";
+import { listarIntercorrencias, getDisponibilidadeVeiculo } from "@/lib/historicoOperacional";
 
 type Props = {
   dataInicial?: string;
@@ -34,6 +35,20 @@ type Props = {
   onDone?: () => void;
 };
 
+
+function VeiculoOption({ v }: { v: Veiculo }) {
+  const { data: intercorrencias = [] } = useQuery({
+    queryKey: ["veiculo-intercorrencias", v.id],
+    queryFn: () => listarIntercorrencias(v.id),
+    staleTime: 60000,
+  });
+  const disp = getDisponibilidadeVeiculo(intercorrencias);
+  return (
+    <option value={v.id} disabled={!v.ativo || !disp.disponivel}>
+      {v.nome} · {v.placa} ({v.capacidade} lug.){!v.ativo ? " [INATIVO]" : !disp.disponivel ? ` [${disp.status}]` : ""}
+    </option>
+  );
+}
 
 type FiltroVeiculo = "todos" | "sem_veiculo" | "com_veiculo";
 
@@ -321,8 +336,8 @@ export function PlanejarPorVeiculoDialog({
                   <span className="pv-l">Veículo *</span>
                   <select className="pv-i" value={veiculoId} onChange={(e) => setVeiculoId(e.target.value)}>
                     <option value="">— Selecione —</option>
-                    {veiculos.filter((v) => v.ativo).map((v) => (
-                      <option key={v.id} value={v.id}>{v.nome} · {v.placa} ({v.capacidade} lug.)</option>
+                    {veiculos.map((v) => (
+                      <VeiculoOption key={v.id} v={v} />
                     ))}
                   </select>
                 </label>
