@@ -1,6 +1,6 @@
-import React from "react";
+import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { format } from "date-fns";
+import { format, startOfMonth, endOfMonth, startOfYear, endOfYear, subMonths } from "date-fns";
 import { 
   Calendar, 
   MapPin, 
@@ -8,7 +8,10 @@ import {
   Truck,
   History,
   TrendingUp,
-  Briefcase
+  Filter,
+  ChevronLeft,
+  ChevronRight,
+  Search
 } from "lucide-react";
 import { getHistoricoMotorista } from "@/lib/historicoOperacional";
 
