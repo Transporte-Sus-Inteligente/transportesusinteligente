@@ -342,15 +342,29 @@ export function PlanejarPorVeiculoDialog({
                     ))}
                   </select>
                 </label>
-                <label className="block">
-                  <span className="pv-l">Motorista</span>
-                  <select className="pv-i" value={motoristaId} onChange={(e) => setMotoristaId(e.target.value)}>
-                    <option value="">— Sem motorista —</option>
-                    {motoristas.filter((m) => m.ativo).map((m) => (
-                      <option key={m.id} value={m.id}>{m.nome}{m.telefone ? ` · ${m.telefone}` : ""}</option>
-                    ))}
-                  </select>
-                </label>
+                {motoristaEhObrigatorio(veiculo?.tipo) ? (
+                  <label className="block">
+                    <span className="pv-l">Motorista</span>
+                    <select className="pv-i" value={motoristaId} onChange={(e) => setMotoristaId(e.target.value)}>
+                      <option value="">— Sem motorista —</option>
+                      {motoristas.filter((m) => m.ativo).map((m) => (
+                        <option key={m.id} value={m.id}>{m.nome}{m.telefone ? ` · ${m.telefone}` : ""}</option>
+                      ))}
+                    </select>
+                  </label>
+                ) : veiculo ? (
+                  <div className="rounded-lg border border-info/40 bg-info/10 p-2 text-[10px] flex items-start gap-1.5 self-center">
+                    <Truck className="h-3.5 w-3.5 text-info shrink-0 mt-0.5" />
+                    <span>
+                      <strong>Motorista Externo:</strong> Para <strong>{TIPO_LABEL[veiculo.tipo as TipoVeiculo]}</strong>, o motorista é fornecido pela empresa.
+                    </span>
+                  </div>
+                ) : (
+                  <label className="block">
+                    <span className="pv-l">Motorista</span>
+                    <select className="pv-i" disabled><option>Selecione um veículo</option></select>
+                  </label>
+                )}
                 <label className="block">
                   <span className="pv-l">Horário de saída *</span>
                   <input type="time" className="pv-i" value={saida} onChange={(e) => mudarSaida(e.target.value)} />
