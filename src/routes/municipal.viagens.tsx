@@ -49,7 +49,7 @@ function MunicipalViagens() {
         actions={
           <div className="flex items-center gap-2">
             <input type="date" value={data} onChange={(e) => setData(e.target.value)} className="h-9 px-3 border rounded text-sm" />
-            <Link to="/municipal/novo" search={{ type: 'municipal' }} className="inline-flex items-center gap-2 h-9 px-3 rounded bg-primary text-primary-foreground text-sm font-semibold">
+            <Link to="/municipal/novo" search={{ type: 'municipal', paciente: undefined }} className="inline-flex items-center gap-2 h-9 px-3 rounded bg-primary text-primary-foreground text-sm font-semibold">
               <CalendarPlus className="h-4 w-4" /> Nova marcação
             </Link>
           </div>

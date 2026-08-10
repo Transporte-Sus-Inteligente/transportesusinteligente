@@ -25,7 +25,7 @@ import {
   CalendarPlus, AlertTriangle, Info, Lock, Users, 
   ChevronDown, ChevronRight, SlidersHorizontal, Clock, 
   Car, Calendar, ChevronLeft, Search, Filter, MoreHorizontal,
-  HeartPulse, Stethoscope, ClipboardList, Upload, AlertCircle, Check
+  HeartPulse, Stethoscope, ClipboardList, Upload, AlertCircle, Check, FileSpreadsheet
 } from "lucide-react";
 import { UnidadeCombobox, MunicipioCombobox } from "@/components/UnidadeCombobox";
 import { localizarViagemPorHorarioPaciente, viagensDoVeiculoNaData, type ViagemExistente } from "@/lib/viagens";
@@ -45,6 +45,8 @@ import { PlanejarPorVeiculoDialog } from "@/components/PlanejarPorVeiculoDialog"
 import { RelatorioApoioLogisticoDialog } from "@/components/RelatorioApoioLogisticoDialog";
 import { PacienteDropdown } from "@/components/PacienteDropdown";
 import { ExcelColumnFilter } from "@/components/ExcelColumnFilter";
+import { exportarAuditoriaDuplicidades } from "@/lib/auditoriaDuplicidades";
+
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Tooltip,
@@ -267,7 +269,7 @@ function BaseDados() {
         description={`Organização operacional — ${filtered.length} agendamento${filtered.length === 1 ? "" : "s"}`}
         actions={
           <div className="flex flex-wrap gap-2">
-            <Link to="/novo" search={{ type: 'intermunicipal' }} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90">
+            <Link to="/novo" search={{ type: 'intermunicipal', paciente: undefined, viagem_data: undefined, viagem_veiculo: undefined, viagem_motorista: undefined, viagem_saida: undefined, viagem_retorno: undefined, viagem_municipio: undefined, viagem_unidade: undefined, viagem_local_saida: undefined, viagem_obs: undefined }} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90">
               <CalendarPlus className="h-4 w-4" /> Novo
             </Link>
             <button
@@ -297,9 +299,25 @@ function BaseDados() {
             >
               <FileDown className="h-4 w-4" /> PDF
             </button>
+            <button
+              onClick={async () => {
+                const toastId = toast.loading("Gerando auditoria de duplicidades...");
+                try {
+                  const res = await exportarAuditoriaDuplicidades();
+                  toast.success(`Exportação concluída! ${res.pacientes} pacientes e ${res.agendamentos} agendamentos.`, { id: toastId });
+                } catch (e) {
+                  toast.error("Erro ao exportar auditoria: " + (e as Error).message, { id: toastId });
+                }
+              }}
+              className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border-2 border-warning text-warning-foreground bg-warning/5 text-sm font-semibold hover:bg-warning/10"
+              title="Exporta todos os pacientes com agendamentos para auditoria de duplicidades"
+            >
+              <FileSpreadsheet className="h-4 w-4" /> Auditoria
+            </button>
           </div>
         }
       />
+
 
       <div className="p-8 space-y-6 pb-28">
         {/* Navegação entre datas */}
