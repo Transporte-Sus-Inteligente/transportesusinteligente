@@ -269,7 +269,7 @@ function BaseDados() {
         description={`Organização operacional — ${filtered.length} agendamento${filtered.length === 1 ? "" : "s"}`}
         actions={
           <div className="flex flex-wrap gap-2">
-            <Link to="/novo" search={{ type: 'intermunicipal' }} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90">
+            <Link to="/novo" search={{ type: 'intermunicipal', paciente: undefined, viagem_data: undefined, viagem_veiculo: undefined, viagem_motorista: undefined, viagem_saida: undefined, viagem_retorno: undefined, viagem_municipio: undefined, viagem_unidade: undefined, viagem_local_saida: undefined, viagem_obs: undefined }} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90">
               <CalendarPlus className="h-4 w-4" /> Novo
             </Link>
             <button

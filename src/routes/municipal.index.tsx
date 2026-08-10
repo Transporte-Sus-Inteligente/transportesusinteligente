@@ -38,7 +38,7 @@ function MunicipalIndex() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Link
             to="/municipal/novo"
-            search={{ type: 'municipal' }}
+            search={{ type: 'municipal', paciente: undefined }}
             className="rounded-xl border bg-card p-6 hover:border-primary transition-colors flex items-start gap-4"
           >
             <div className="h-10 w-10 rounded-lg bg-primary/10 grid place-items-center">
