@@ -10,7 +10,6 @@ import { formatarDataBR } from "./exporters";
 
 export async function exportarAuditoriaDuplicidades() {
   // 1. Buscar TODOS os pacientes que têm pelo menos um agendamento
-  // Usamos uma subquery ou um join. Como RLS está ativo, o client-side select filtrará pelo que o usuário pode ver.
   // O requisito pede "todos os pacientes que possuam pelo menos um agendamento no banco".
   
   const { data: agendamentos, error: errAgend } = await supabase
@@ -20,7 +19,7 @@ export async function exportarAuditoriaDuplicidades() {
 
   if (errAgend) throw errAgend;
 
-  const pacienteIds = Array.from(new Set(agendamentos.map(a => a.paciente_id)));
+  const pacienteIds = Array.from(new Set(agendamentos.map(a => a.paciente_id).filter((id): id is string => id !== null)));
 
   // Buscar dados dos pacientes em lotes para performance
   const { data: pacientes, error: errPac } = await supabase
@@ -52,7 +51,7 @@ export async function exportarAuditoriaDuplicidades() {
       "Complemento": p.complemento || "",
       "Bairro": p.bairro || "",
       "Cidade": p.cidade || "",
-      "UF": p.uf || "RJ",
+      "UF": p.estado || "RJ",
       "Comorbidades": p.comorbidades || "",
       "Data de criação do cadastro": p.created_at ? new Date(p.created_at).toLocaleString("pt-BR") : "",
       "Data da última atualização": p.updated_at ? new Date(p.updated_at).toLocaleString("pt-BR") : "",
@@ -66,11 +65,11 @@ export async function exportarAuditoriaDuplicidades() {
 
   // --- ABA 2: Todos os Agendamentos ---
   const abaAgendamentos = agendamentos.map(a => {
-    const p = pacientesMap.get(a.paciente_id);
+    const p = a.paciente_id ? pacientesMap.get(a.paciente_id) : undefined;
     const acomp = getAcompanhantes(a as unknown as Agendamento);
     return {
       "ID do agendamento": a.id,
-      "ID do paciente": a.paciente_id,
+      "ID do paciente": a.paciente_id || "",
       "Nome do paciente": a.nome_paciente,
       "CPF": String(a.cpf || "").replace(/\D/g, ""),
       "Cartão SUS": String(a.cns || ""),
@@ -193,7 +192,6 @@ export async function exportarAuditoriaDuplicidades() {
     
     // Configurar formato de texto para colunas sensíveis (CPF, CNS)
     const range = XLSX.utils.decode_range(ws['!ref']!);
-    const headerRow = 0;
     
     for (let C = range.s.c; C <= range.e.c; ++C) {
       const address = XLSX.utils.encode_col(C) + "1";
