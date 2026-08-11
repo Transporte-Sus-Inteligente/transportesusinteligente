@@ -341,18 +341,27 @@ export async function criarAgendamentosEmLote(
 
 
   const norm = (v: string) => (v.length >= 5 ? v.slice(0, 5) : v);
-  const chavesExistentes = new Set((existentes ?? []).map((r) => `${r.data_viagem}|${norm(String(r.horario_procedimento))}`));
+  
   const duplicadas: SessaoBloco[] = [];
   const aInserir: SessaoBloco[] = [];
+  
   for (const s of sessoes) {
-    if (chavesExistentes.has(`${s.data_viagem}|${norm(s.horario_procedimento)}`)) duplicadas.push(s);
+    const conflito = existentes?.some(e => 
+      e.data_viagem === s.data_viagem &&
+      norm(String(e.horario_procedimento)) === norm(s.horario_procedimento) &&
+      (normNome(e.unidade_destino) === normNome(comuns.unidade_destino!) ||
+       normNome(e.procedimento) === normNome(comuns.procedimento!))
+    );
+    
+    if (conflito) duplicadas.push(s);
     else aInserir.push(s);
   }
 
   if (duplicadas.length > 0 && !opts.ignorarDuplicadasSilenciosamente) {
     const lista = duplicadas.map((d) => `${d.data_viagem.split("-").reverse().join("/")} ${d.horario_procedimento}`).join(", ");
-    throw new Error(`Existem ${duplicadas.length} sessão(ões) já cadastradas para este paciente/unidade: ${lista}.`);
+    throw new Error(`Existem ${duplicadas.length} sessão(ões) já cadastradas para este paciente com unidades/procedimentos equivalentes: ${lista}.`);
   }
+
 
   if (aInserir.length === 0) {
     return { grupo_agendamento_id, criados: [], ignoradas_duplicadas: duplicadas };
