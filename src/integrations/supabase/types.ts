@@ -57,20 +57,26 @@ export interface Database {
           data_nascimento?: string | null
           observacao_viagem?: string | null
         }
-        Insert: Database["public"]["Tables"]["agendamentos"]["Row"]
+        Insert: Partial<Database["public"]["Tables"]["agendamentos"]["Row"]>
         Update: Partial<Database["public"]["Tables"]["agendamentos"]["Row"]>
       }
       pacientes: {
         Row: {
           id: string
-          nome: string
-          cpf: string
+          nome: string | null
+          cpf: string | null
           cns: string | null
           data_nascimento: string | null
           telefone: string | null
           criado_at: string | null
-          bairro?: string | null
-          comorbidades?: string | null
+          bairro: string | null
+          comorbidades: string | null
+          cep?: string | null
+          logradouro?: string | null
+          numero?: string | null
+          complemento?: string | null
+          cidade?: string | null
+          estado?: string | null
         }
         Insert: Partial<Database["public"]["Tables"]["pacientes"]["Row"]>
         Update: Partial<Database["public"]["Tables"]["pacientes"]["Row"]>
@@ -82,8 +88,9 @@ export interface Database {
           bairro: string | null
           cidade: string | null
           uf: string | null
+          municipio?: string | null
         }
-        Insert: Database["public"]["Tables"]["ceps_referencia"]["Row"]
+        Insert: Partial<Database["public"]["Tables"]["ceps_referencia"]["Row"]>
         Update: Partial<Database["public"]["Tables"]["ceps_referencia"]["Row"]>
       }
       ceps_importacoes: {
@@ -115,11 +122,11 @@ export interface Database {
         Row: {
           user_id: string
           nome: string | null
-          email?: string | null
-          status?: string | null
-          ativo?: boolean | null
-          aprovado_por?: string | null
-          aprovado_em?: string | null
+          email: string | null
+          status: string | null
+          ativo: boolean | null
+          aprovado_por: string | null
+          aprovado_em: string | null
         }
         Insert: Partial<Database["public"]["Tables"]["profiles"]["Row"]>
         Update: Partial<Database["public"]["Tables"]["profiles"]["Row"]>
@@ -145,6 +152,25 @@ export interface Database {
         }
         Insert: Partial<Database["public"]["Tables"]["user_roles"]["Row"]>
         Update: Partial<Database["public"]["Tables"]["user_roles"]["Row"]>
+      }
+      unidades: {
+        Row: {
+          id: string
+          nome: string | null
+          municipio: string | null
+        }
+        Insert: Partial<Database["public"]["Tables"]["unidades"]["Row"]>
+        Update: Partial<Database["public"]["Tables"]["unidades"]["Row"]>
+      }
+      veiculos: {
+        Row: {
+          id: string
+          placa: string | null
+          tipo: string | null
+          capacidade: number | null
+        }
+        Insert: Partial<Database["public"]["Tables"]["veiculos"]["Row"]>
+        Update: Partial<Database["public"]["Tables"]["veiculos"]["Row"]>
       }
     }
     Views: {
@@ -173,7 +199,7 @@ export interface Database {
       }
     }
     Enums: {
-      agendamento_status: "Agendado" | "Confirmado" | "Realizado" | "Faltou" | "Cancelado" | "Sem contato" | "Solicitado" | "Aguardando logistica"
+      agendamento_status: "Agendado" | "Confirmado" | "Realizado" | "Faltou" | "Cancelado" | "Sem contato" | "Solicitado" | "Aguardando logistica" | "Veiculo definido"
     }
     CompositeTypes: {
       [_ in never]: never
