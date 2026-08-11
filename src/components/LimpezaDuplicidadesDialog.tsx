@@ -52,8 +52,7 @@ export function LimpezaDuplicidadesDialog({ open, onOpenChange }: {
       }));
 
       const res = await executarLimpezaDuplicidades(pares, usuario);
-      // O Supabase RPC retorna o objeto direto ou um erro. A tipagem do gerador pode estar defasada.
-      const castedRes = res as unknown as { removidos: number; bloqueados: number };
+
       setResultado(castedRes);
       setStep("RESULT");
       qc.invalidateQueries({ queryKey: ["agendamentos"] });
