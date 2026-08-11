@@ -46,6 +46,8 @@ import { RelatorioApoioLogisticoDialog } from "@/components/RelatorioApoioLogist
 import { PacienteDropdown } from "@/components/PacienteDropdown";
 import { ExcelColumnFilter } from "@/components/ExcelColumnFilter";
 import { exportarAuditoriaDuplicidades } from "@/lib/auditoriaDuplicidades";
+import { LimpezaDuplicidadesDialog } from "@/components/LimpezaDuplicidadesDialog";
+
 
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -125,6 +127,8 @@ function BaseDados() {
   const [transp, setTransp] = useState<Agendamento | null>(null);
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
   const [loteOpen, setLoteOpen] = useState(false);
+  const [limpezaOpen, setLimpezaOpen] = useState(false);
+
   const [planejarPorVeiculoOpen, setPlanejarPorVeiculoOpen] = useState(false);
   const [apoioOpen, setApoioOpen] = useState(false);
   const [planejarSeed, setPlanejarSeed] = useState<{
@@ -314,7 +318,15 @@ function BaseDados() {
             >
               <FileSpreadsheet className="h-4 w-4" /> Auditoria
             </button>
+            <button
+              onClick={() => setLimpezaOpen(true)}
+              className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-warning/10 text-warning text-sm font-semibold hover:bg-warning/20 border border-warning/20"
+              title="Limpeza de duplicidades da importação de 10/08"
+            >
+              <Trash2 className="h-4 w-4" /> Limpeza
+            </button>
           </div>
+
         }
       />
 
