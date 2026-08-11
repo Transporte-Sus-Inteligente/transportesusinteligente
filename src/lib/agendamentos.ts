@@ -312,16 +312,33 @@ export async function criarAgendamentosEmLote(
   const idade = calcularIdade(comuns.data_nascimento);
   const grupo_agendamento_id = (globalThis.crypto ?? crypto).randomUUID();
 
-  // Duplicidades já existentes no banco (mesmo CPF+unidade+datas do bloco).
+  // Duplicidades já existentes no banco (mesmo CPF+datas do bloco).
+  // A validação de unidade/procedimento agora usa normNome.
   const datas = Array.from(new Set(sessoes.map((s) => s.data_viagem)));
   const { data: existentes, error: errBusca } = await supabase
     .from("agendamentos")
-    .select("data_viagem, horario_procedimento")
+    .select("data_viagem, horario_procedimento, unidade_destino, procedimento")
     .eq("cpf", comuns.cpf)
-    .eq("unidade_destino", comuns.unidade_destino)
     .in("data_viagem", datas)
     .neq("status", "Cancelado");
   if (errBusca) throw errBusca;
+
+  if (existentes && existentes.length > 0) {
+    const sessoesConflitantes = sessoes.filter(s => 
+      existentes.some(e => 
+        e.data_viagem === s.data_viagem &&
+        e.horario_procedimento?.slice(0, 5) === s.horario_procedimento.slice(0, 5) &&
+        (normNome(e.unidade_destino) === normNome(comuns.unidade_destino!) ||
+         normNome(e.procedimento) === normNome(comuns.procedimento!))
+      )
+    );
+    
+    if (sessoesConflitantes.length > 0) {
+      const datasConflito = sessoesConflitantes.map(s => new Date(s.data_viagem).toLocaleDateString('pt-BR')).join(', ');
+      throw new Error(`Já existem agendamentos ativos para este paciente nas seguintes datas/horários: ${datasConflito}. Verifique se as unidades/procedimentos são equivalentes.`);
+    }
+  }
+
 
   const norm = (v: string) => (v.length >= 5 ? v.slice(0, 5) : v);
   const chavesExistentes = new Set((existentes ?? []).map((r) => `${r.data_viagem}|${norm(String(r.horario_procedimento))}`));
