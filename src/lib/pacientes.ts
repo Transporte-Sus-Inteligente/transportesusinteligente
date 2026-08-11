@@ -276,7 +276,7 @@ export async function importarPlanilhaPacientes(file: File): Promise<RelatorioIm
       } else if (key === "cpf") {
         dados.cpf = String(v).trim();
       } else {
-        (dados as Record<string, any>)[key] = String(v).trim();
+        (dados as any)[key] = String(v).trim();
       }
     }
 
@@ -304,9 +304,9 @@ export async function importarPlanilhaPacientes(file: File): Promise<RelatorioIm
     if (existente) {
       rel.duplicidades_arquivo++;
       for (const campo of Object.keys(dados) as (keyof PacienteInsert)[]) {
-        const v = (dados as Record<string, any>)[campo];
-        if (v && !(existente.dados as Record<string, any>)[campo]) {
-          (existente.dados as Record<string, any>)[campo] = v;
+        const v = (dados as any)[campo];
+        if (v && !(existente.dados as any)[campo]) {
+          (existente.dados as any)[campo] = v;
         }
       }
     } else {
@@ -333,11 +333,11 @@ export async function importarPlanilhaPacientes(file: File): Promise<RelatorioIm
         const patch: PacienteUpdate = {};
         let mudou = false;
         for (const campo of CAMPOS_ATUALIZAVEIS) {
-          const atual = (existente as Record<string, any>)[campo];
-          const novo = (item.dados as Record<string, any>)[campo];
+          const atual = (existente as any)[campo];
+          const novo = (item.dados as any)[campo];
           const vazio = atual == null || atual === "";
           if (vazio && novo) {
-            (patch as Record<string, any>)[campo] = novo;
+            (patch as any)[campo] = novo;
             mudou = true;
           }
         }
