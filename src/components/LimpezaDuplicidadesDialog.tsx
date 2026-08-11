@@ -52,7 +52,7 @@ export function LimpezaDuplicidadesDialog({ open, onOpenChange }: {
       }));
 
       const res = await executarLimpezaDuplicidades(pares, usuario);
-
+      const castedRes = res as { removidos: number; bloqueados: number };
       setResultado(castedRes);
       setStep("RESULT");
       qc.invalidateQueries({ queryKey: ["agendamentos"] });
