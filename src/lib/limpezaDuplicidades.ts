@@ -34,12 +34,12 @@ export async function identificarDuplicidades1008(): Promise<GrupoDuplicidade[]>
     .order("horario_procedimento", { ascending: true });
 
   if (error) throw error;
-  if (!rows || rows.length === 0) return [];
+  if (!rows || (rows as any[]).length === 0) return [];
 
   const grupos: GrupoDuplicidade[] = [];
   const mapGrupos = new Map<string, Agendamento[]>();
   
-  rows.forEach(r => {
+  (rows as any[]).forEach(r => {
     if (!r.cpf || !r.data_viagem || !r.horario_procedimento) return;
     const hora = r.horario_procedimento.slice(0, 5);
     const chave = `${r.cpf}|${r.data_viagem}|${hora}`;

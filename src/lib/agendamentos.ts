@@ -188,9 +188,10 @@ export async function criarAgendamento(input: AgendamentoInsert) {
 
   if (dup && dup.length > 0) {
     const coincidencia = dup.some(r => 
-      normNome(r.unidade_destino) === normNome(payload.unidade_destino!) ||
-      normNome(r.procedimento) === normNome(payload.procedimento!)
+      normNome((r as any).unidade_destino) === normNome(payload.unidade_destino!) ||
+      normNome((r as any).procedimento) === normNome(payload.procedimento!)
     );
+
 
     if (coincidencia) {
       throw new Error("Já existe um agendamento ativo para este paciente nesse horário e unidade/procedimento.");
@@ -328,8 +329,8 @@ export async function criarAgendamentosEmLote(
       existentes.some(e => 
         e.data_viagem === s.data_viagem &&
         e.horario_procedimento?.slice(0, 5) === s.horario_procedimento.slice(0, 5) &&
-        (normNome(e.unidade_destino) === normNome(comuns.unidade_destino!) ||
-         normNome(e.procedimento) === normNome(comuns.procedimento!))
+        (normNome((e as any).unidade_destino) === normNome(comuns.unidade_destino!) ||
+         normNome((e as any).procedimento) === normNome(comuns.procedimento!))
       )
     );
     
@@ -349,8 +350,8 @@ export async function criarAgendamentosEmLote(
     const conflito = existentes?.some(e => 
       e.data_viagem === s.data_viagem &&
       norm(String(e.horario_procedimento)) === norm(s.horario_procedimento) &&
-      (normNome(e.unidade_destino) === normNome(comuns.unidade_destino!) ||
-       normNome(e.procedimento) === normNome(comuns.procedimento!))
+      (normNome((e as any).unidade_destino) === normNome(comuns.unidade_destino!) ||
+       normNome((e as any).procedimento) === normNome(comuns.procedimento!))
     );
     
     if (conflito) duplicadas.push(s);
