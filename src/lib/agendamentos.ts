@@ -180,29 +180,23 @@ export async function criarAgendamento(input: AgendamentoInsert) {
   const norm = (v: string) => (v.length >= 5 ? v.slice(0, 5) : v);
   const { data: dup } = await supabase
     .from("agendamentos")
-    .select("id")
+    .select("id, unidade_destino, procedimento")
     .eq("cpf", payload.cpf!)
     .eq("data_viagem", payload.data_viagem!)
-    .eq("unidade_destino", payload.unidade_destino!)
     .filter("horario_procedimento", "ilike", `${norm(payload.horario_procedimento!)}%`)
     .neq("status", "Cancelado");
 
-  // Melhoria de deduplicação inteligente: ignora case e espaços extras
   if (dup && dup.length > 0) {
-    const { data: records } = await supabase
-      .from("agendamentos")
-      .select("unidade_destino, procedimento")
-      .in("id", dup.map(d => d.id));
-    
-    const coincidencia = records?.some(r => 
+    const coincidencia = dup.some(r => 
       normNome(r.unidade_destino) === normNome(payload.unidade_destino!) ||
       normNome(r.procedimento) === normNome(payload.procedimento!)
     );
 
     if (coincidencia) {
-      throw new Error("Já existe um agendamento ativo para este paciente nesse horário/unidade ou procedimento.");
+      throw new Error("Já existe um agendamento ativo para este paciente nesse horário e unidade/procedimento.");
     }
   }
+
 
 
   const { data, error } = await supabase
