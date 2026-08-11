@@ -48,6 +48,10 @@ export interface Database {
           complemento: string | null
           numero: string | null
           telefone: string | null
+          veiculo?: string | null
+          horario_saida?: string | null
+          horario_retorno_previsto?: string | null
+          local_saida?: string | null
         }
         Insert: Database["public"]["Tables"]["agendamentos"]["Row"]
         Update: Partial<Database["public"]["Tables"]["agendamentos"]["Row"]>
@@ -61,9 +65,45 @@ export interface Database {
           data_nascimento: string | null
           telefone: string | null
           criado_at: string | null
+          bairro?: string | null
+          comorbidades?: string | null
         }
         Insert: Partial<Database["public"]["Tables"]["pacientes"]["Row"]>
         Update: Partial<Database["public"]["Tables"]["pacientes"]["Row"]>
+      }
+      ceps_referencia: {
+        Row: {
+          cep: string
+          logradouro: string | null
+          bairro: string | null
+          cidade: string | null
+          uf: string | null
+        }
+        Insert: Database["public"]["Tables"]["ceps_referencia"]["Row"]
+        Update: Partial<Database["public"]["Tables"]["ceps_referencia"]["Row"]>
+      }
+      ceps_importacoes: {
+        Row: {
+          id: string
+          ceps_processados: number | null
+          importacao_id: string | null
+        }
+        Insert: Partial<Database["public"]["Tables"]["ceps_importacoes"]["Row"]>
+        Update: Partial<Database["public"]["Tables"]["ceps_importacoes"]["Row"]>
+      }
+      veiculo_intercorrencias: {
+        Row: {
+          id: string
+          veiculo_id: string | null
+          data_parada: string | null
+          data_retorno: string | null
+          hora_retorno: string | null
+          motivo: string | null
+          observacao: string | null
+          tipo: string | null
+        }
+        Insert: Partial<Database["public"]["Tables"]["veiculo_intercorrencias"]["Row"]>
+        Update: Partial<Database["public"]["Tables"]["veiculo_intercorrencias"]["Row"]>
       }
       profiles: {
         Row: {
@@ -85,9 +125,22 @@ export interface Database {
         }
         Returns: Json
       }
+      has_role: {
+        Args: {
+          _user_id: string
+          _role: string
+        }
+        Returns: boolean
+      }
+      importar_base_ceps: {
+        Args: {
+          p_ceps: Json
+        }
+        Returns: Json
+      }
     }
     Enums: {
-      agendamento_status: "Agendado" | "Confirmado" | "Realizado" | "Faltou" | "Cancelado" | "Sem contato"
+      agendamento_status: "Agendado" | "Confirmado" | "Realizado" | "Faltou" | "Cancelado" | "Sem contato" | "Solicitado"
     }
     CompositeTypes: {
       [_ in never]: never
