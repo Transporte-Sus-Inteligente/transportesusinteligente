@@ -82,7 +82,7 @@ export async function identificarDuplicidades1008(): Promise<GrupoDuplicidade[]>
         obs_remover: remover.observacoes || undefined,
         cuidados_manter: manter.observacoes_comorbidades_transporte || undefined,
         cuidados_remover: remover.observacoes_comorbidades_transporte || undefined,
-        possui_transporte_remover: !!(remover.veiculo_id || remover.motor_id || remover.veiculo_placa)
+        possui_transporte_remover: !!(remover.veiculo_id || remover.motorista_id || remover.veiculo_placa)
       });
     }
   }

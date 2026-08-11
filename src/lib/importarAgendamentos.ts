@@ -308,7 +308,7 @@ export async function processarArquivoImportacao(
       .in("cpf", Array.from(cpfsParaBusca))
       .neq("status", "Cancelado");
     data?.forEach(a => {
-      const key = `${a.cpf}|${a.data_viagem}|${a.horario_procedimento?.slice(0,5)}|${normNome(a.unidade_destino)}|${normNome(a.procedimento)}`;
+      const key = `${a.cpf}|${a.data_viagem}|${a.horario_procedimento?.slice(0,5)}|${normNome(a.municipio_destino)}`;
       agendamentosExistentes.add(key);
     });
   }
@@ -348,9 +348,9 @@ export async function processarArquivoImportacao(
     if (!item.agendamento.unidade_destino) mensagens.push("Unidade de saúde é obrigatória.");
 
     if (item.paciente.cpf && item.agendamento.data_viagem && item.agendamento.horario_procedimento) {
-      const key = `${item.paciente.cpf}|${item.agendamento.data_viagem}|${item.agendamento.horario_procedimento}|${normNome(item.agendamento.unidade_destino)}|${normNome(item.agendamento.procedimento)}`;
+      const key = `${item.paciente.cpf}|${item.agendamento.data_viagem}|${item.agendamento.horario_procedimento}|${normNome(item.agendamento.municipio_destino)}`;
       if (agendamentosExistentes.has(key)) {
-        mensagens.push("Agendamento já existe no sistema.");
+        mensagens.push("Possível agendamento já existente (mesmo horário e município).");
         aStatus = "duplicado_banco";
       } else if (vistosNoArquivo.has(key)) {
         mensagens.push("Agendamento duplicado dentro da planilha.");
