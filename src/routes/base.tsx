@@ -594,7 +594,7 @@ function EditDialog({ row, onClose }: { row: Agendamento; onClose: () => void })
   const identificados = acompAtuais.filter((a) => (a.nome ?? "").trim()).length;
 
   function set<K extends keyof Agendamento>(k: K, v: Agendamento[K]) {
-    setForm((s) => ({ ...s, [k]: v }));
+    setForm((s: any) => ({ ...s, [k]: v }));
   }
 
   async function save() {
@@ -641,7 +641,7 @@ function EditDialog({ row, onClose }: { row: Agendamento; onClose: () => void })
               const r = await fetch(`https://viacep.com.br/ws/${cep}/json/`);
               const j = await r.json();
               if (j?.erro) return;
-              setForm((s) => ({
+              setForm((s: any) => ({
                 ...s,
                 logradouro: j.logradouro || s.logradouro || "",
                 bairro: j.bairro || s.bairro || "",
@@ -668,7 +668,7 @@ function EditDialog({ row, onClose }: { row: Agendamento; onClose: () => void })
           <UnidadeCombobox
             value={form.unidade_destino}
             municipio={form.municipio_destino}
-            onChange={(nome, u) => setForm((s) => ({ ...s, unidade_destino: nome, municipio_destino: u?.municipio ?? s.municipio_destino }))}
+            onChange={(nome, u) => setForm((s: any) => ({ ...s, unidade_destino: nome, municipio_destino: u?.municipio ?? s.municipio_destino }))}
           />
         </Lbl>
         <Lbl label="Procedimento"><input className="i" value={form.procedimento} onChange={(e) => set("procedimento", e.target.value)} /></Lbl>
@@ -701,7 +701,7 @@ function EditDialog({ row, onClose }: { row: Agendamento; onClose: () => void })
           <select
             className="i"
             value={getRestricaoVeiculo(form)}
-            onChange={(e) => setForm((s) => ({ ...s, restricao_veiculo: e.target.value } as typeof s))}
+            onChange={(e) => setForm((s: any) => ({ ...s, restricao_veiculo: e.target.value } as typeof s))}
           >
             <option value="sem_restricao">{RESTRICAO_VEICULO_LABEL.sem_restricao}</option>
             <option value="carro_passeio">{RESTRICAO_VEICULO_LABEL.carro_passeio}</option>
@@ -722,7 +722,7 @@ function EditDialog({ row, onClose }: { row: Agendamento; onClose: () => void })
             <input
               type="checkbox"
               checked={!!(form as { necessita_maqueiro?: boolean }).necessita_maqueiro}
-              onChange={(e) => setForm((s) => ({ ...s, necessita_maqueiro: e.target.checked } as typeof s))}
+              onChange={(e) => setForm((s: any) => ({ ...s, necessita_maqueiro: e.target.checked } as typeof s))}
             />
             <span>Necessita <strong>maqueiro</strong> para embarque/desembarque</span>
           </label>
@@ -732,7 +732,7 @@ function EditDialog({ row, onClose }: { row: Agendamento; onClose: () => void })
             className="i min-h-20"
             maxLength={1000}
             value={(form as { observacoes_comorbidades_transporte?: string | null }).observacoes_comorbidades_transporte ?? ""}
-            onChange={(e) => setForm((s) => ({ ...s, observacoes_comorbidades_transporte: e.target.value } as typeof s))}
+            onChange={(e) => setForm((s: any) => ({ ...s, observacoes_comorbidades_transporte: e.target.value } as typeof s))}
             placeholder="Ex.: dificuldade para caminhar, oxigenoterapia, mobilidade reduzida…"
           />
           <p className="text-[11px] text-muted-foreground mt-1">
@@ -908,7 +908,7 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
         return;
       }
       const carimbo = `[OVERRIDE LOGÍSTICA] ${new Date().toLocaleString("pt-BR")}: ${justificativa.trim()}`;
-      setObs((o) => (o ? `${o}\n${carimbo}` : carimbo));
+      setObs((o: any) => (o ? `${o}\n${carimbo}` : carimbo));
     }
 
 
