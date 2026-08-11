@@ -52,6 +52,10 @@ export interface Database {
           horario_saida?: string | null
           horario_retorno_previsto?: string | null
           local_saida?: string | null
+          contato_emergencia?: Json | null
+          veiculos?: Json | null
+          data_nascimento?: string | null
+          observacao_viagem?: string | null
         }
         Insert: Database["public"]["Tables"]["agendamentos"]["Row"]
         Update: Partial<Database["public"]["Tables"]["agendamentos"]["Row"]>
@@ -101,6 +105,8 @@ export interface Database {
           motivo: string | null
           observacao: string | null
           tipo: string | null
+          observacao_retorno?: string | null
+          hora_parada?: string | null
         }
         Insert: Partial<Database["public"]["Tables"]["veiculo_intercorrencias"]["Row"]>
         Update: Partial<Database["public"]["Tables"]["veiculo_intercorrencias"]["Row"]>
@@ -109,9 +115,36 @@ export interface Database {
         Row: {
           user_id: string
           nome: string | null
+          email?: string | null
+          status?: string | null
+          ativo?: boolean | null
+          aprovado_por?: string | null
+          aprovado_em?: string | null
         }
         Insert: Partial<Database["public"]["Tables"]["profiles"]["Row"]>
         Update: Partial<Database["public"]["Tables"]["profiles"]["Row"]>
+      }
+      historico_alteracoes: {
+        Row: {
+          id: string
+          agendamento_id: string | null
+          usuario_responsavel: string | null
+          acao: string | null
+          dados_anteriores: Json | null
+          dados_novos: Json | null
+          criado_at: string | null
+        }
+        Insert: Partial<Database["public"]["Tables"]["historico_alteracoes"]["Row"]>
+        Update: Partial<Database["public"]["Tables"]["historico_alteracoes"]["Row"]>
+      }
+      user_roles: {
+        Row: {
+          id: string
+          user_id: string | null
+          role: string | null
+        }
+        Insert: Partial<Database["public"]["Tables"]["user_roles"]["Row"]>
+        Update: Partial<Database["public"]["Tables"]["user_roles"]["Row"]>
       }
     }
     Views: {
@@ -140,7 +173,7 @@ export interface Database {
       }
     }
     Enums: {
-      agendamento_status: "Agendado" | "Confirmado" | "Realizado" | "Faltou" | "Cancelado" | "Sem contato" | "Solicitado"
+      agendamento_status: "Agendado" | "Confirmado" | "Realizado" | "Faltou" | "Cancelado" | "Sem contato" | "Solicitado" | "Aguardando logistica"
     }
     CompositeTypes: {
       [_ in never]: never
