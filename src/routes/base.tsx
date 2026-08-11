@@ -25,7 +25,7 @@ import {
   CalendarPlus, AlertTriangle, Info, Lock, Users, 
   ChevronDown, ChevronRight, SlidersHorizontal, Clock, 
   Car, Calendar, ChevronLeft, Search, Filter, MoreHorizontal,
-  HeartPulse, Stethoscope, ClipboardList, Upload, AlertCircle, Check, FileSpreadsheet
+  HeartPulse, Stethoscope, ClipboardList, Upload, AlertCircle, Check, FileSpreadsheet, Trash2
 } from "lucide-react";
 import { UnidadeCombobox, MunicipioCombobox } from "@/components/UnidadeCombobox";
 import { localizarViagemPorHorarioPaciente, viagensDoVeiculoNaData, type ViagemExistente } from "@/lib/viagens";
@@ -46,6 +46,8 @@ import { RelatorioApoioLogisticoDialog } from "@/components/RelatorioApoioLogist
 import { PacienteDropdown } from "@/components/PacienteDropdown";
 import { ExcelColumnFilter } from "@/components/ExcelColumnFilter";
 import { exportarAuditoriaDuplicidades } from "@/lib/auditoriaDuplicidades";
+import { LimpezaDuplicidadesDialog } from "@/components/LimpezaDuplicidadesDialog";
+
 
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -125,6 +127,8 @@ function BaseDados() {
   const [transp, setTransp] = useState<Agendamento | null>(null);
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
   const [loteOpen, setLoteOpen] = useState(false);
+  const [limpezaOpen, setLimpezaOpen] = useState(false);
+
   const [planejarPorVeiculoOpen, setPlanejarPorVeiculoOpen] = useState(false);
   const [apoioOpen, setApoioOpen] = useState(false);
   const [planejarSeed, setPlanejarSeed] = useState<{
@@ -314,7 +318,15 @@ function BaseDados() {
             >
               <FileSpreadsheet className="h-4 w-4" /> Auditoria
             </button>
+            <button
+              onClick={() => setLimpezaOpen(true)}
+              className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-warning/10 text-warning text-sm font-semibold hover:bg-warning/20 border border-warning/20"
+              title="Limpeza de duplicidades da importação de 10/08"
+            >
+              <Trash2 className="h-4 w-4" /> Limpeza
+            </button>
           </div>
+
         }
       />
 
@@ -556,6 +568,18 @@ function BaseDados() {
         onImportado={() => qc.invalidateQueries({ queryKey: ["agendamentos"] })}
       />
 
+      <LimpezaDuplicidadesDialog 
+        open={limpezaOpen} 
+        onOpenChange={setLimpezaOpen} 
+      />
+
+
+      <LimpezaDuplicidadesDialog 
+        open={limpezaOpen} 
+        onOpenChange={setLimpezaOpen} 
+      />
+
+
       <style>{`
         .filter { height:2.25rem; padding:0 0.625rem; border:1px solid var(--color-border); border-radius:0.375rem; font-size:0.8125rem; background:var(--color-background); outline:none; }
         .filter:focus { border-color: var(--color-primary); box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-primary) 15%, transparent); }
@@ -576,7 +600,7 @@ function EditDialog({ row, onClose }: { row: Agendamento; onClose: () => void })
   const identificados = acompAtuais.filter((a) => (a.nome ?? "").trim()).length;
 
   function set<K extends keyof Agendamento>(k: K, v: Agendamento[K]) {
-    setForm((s) => ({ ...s, [k]: v }));
+    setForm((s: any) => ({ ...s, [k]: v }));
   }
 
   async function save() {
@@ -623,7 +647,7 @@ function EditDialog({ row, onClose }: { row: Agendamento; onClose: () => void })
               const r = await fetch(`https://viacep.com.br/ws/${cep}/json/`);
               const j = await r.json();
               if (j?.erro) return;
-              setForm((s) => ({
+              setForm((s: any) => ({
                 ...s,
                 logradouro: j.logradouro || s.logradouro || "",
                 bairro: j.bairro || s.bairro || "",
@@ -650,7 +674,7 @@ function EditDialog({ row, onClose }: { row: Agendamento; onClose: () => void })
           <UnidadeCombobox
             value={form.unidade_destino}
             municipio={form.municipio_destino}
-            onChange={(nome, u) => setForm((s) => ({ ...s, unidade_destino: nome, municipio_destino: u?.municipio ?? s.municipio_destino }))}
+            onChange={(nome, u) => setForm((s: any) => ({ ...s, unidade_destino: nome, municipio_destino: u?.municipio ?? s.municipio_destino }))}
           />
         </Lbl>
         <Lbl label="Procedimento"><input className="i" value={form.procedimento} onChange={(e) => set("procedimento", e.target.value)} /></Lbl>
@@ -683,7 +707,7 @@ function EditDialog({ row, onClose }: { row: Agendamento; onClose: () => void })
           <select
             className="i"
             value={getRestricaoVeiculo(form)}
-            onChange={(e) => setForm((s) => ({ ...s, restricao_veiculo: e.target.value } as typeof s))}
+            onChange={(e) => setForm((s: any) => ({ ...s, restricao_veiculo: e.target.value } as typeof s))}
           >
             <option value="sem_restricao">{RESTRICAO_VEICULO_LABEL.sem_restricao}</option>
             <option value="carro_passeio">{RESTRICAO_VEICULO_LABEL.carro_passeio}</option>
@@ -704,7 +728,7 @@ function EditDialog({ row, onClose }: { row: Agendamento; onClose: () => void })
             <input
               type="checkbox"
               checked={!!(form as { necessita_maqueiro?: boolean }).necessita_maqueiro}
-              onChange={(e) => setForm((s) => ({ ...s, necessita_maqueiro: e.target.checked } as typeof s))}
+              onChange={(e) => setForm((s: any) => ({ ...s, necessita_maqueiro: e.target.checked } as typeof s))}
             />
             <span>Necessita <strong>maqueiro</strong> para embarque/desembarque</span>
           </label>
@@ -714,7 +738,7 @@ function EditDialog({ row, onClose }: { row: Agendamento; onClose: () => void })
             className="i min-h-20"
             maxLength={1000}
             value={(form as { observacoes_comorbidades_transporte?: string | null }).observacoes_comorbidades_transporte ?? ""}
-            onChange={(e) => setForm((s) => ({ ...s, observacoes_comorbidades_transporte: e.target.value } as typeof s))}
+            onChange={(e) => setForm((s: any) => ({ ...s, observacoes_comorbidades_transporte: e.target.value } as typeof s))}
             placeholder="Ex.: dificuldade para caminhar, oxigenoterapia, mobilidade reduzida…"
           />
           <p className="text-[11px] text-muted-foreground mt-1">
@@ -890,7 +914,7 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
         return;
       }
       const carimbo = `[OVERRIDE LOGÍSTICA] ${new Date().toLocaleString("pt-BR")}: ${justificativa.trim()}`;
-      setObs((o) => (o ? `${o}\n${carimbo}` : carimbo));
+      setObs((o: any) => (o ? `${o}\n${carimbo}` : carimbo));
     }
 
 

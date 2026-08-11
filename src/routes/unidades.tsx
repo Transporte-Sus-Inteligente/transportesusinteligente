@@ -171,7 +171,7 @@ function UnidadeForm({ value, editandoId, onClose, onSaved }: { value: UnidadeIn
   const { buscarEndereco, loading: buscandoCep } = useEnderecoAutoFill();
 
   function up<K extends keyof UnidadeInsert>(k: K, val: UnidadeInsert[K]) {
-    setV((s) => ({ ...s, [k]: val }));
+    setV((s: any) => ({ ...s, [k]: val }));
   }
 
   useEffect(() => {

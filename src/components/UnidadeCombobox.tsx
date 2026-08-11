@@ -171,7 +171,7 @@ function CadastroRapidoUnidadeDialog({
   });
   const [saving, setSaving] = useState(false);
   function up<K extends keyof UnidadeInsert>(k: K, val: UnidadeInsert[K]) {
-    setV((s) => ({ ...s, [k]: val }));
+    setV((s: any) => ({ ...s, [k]: val }));
   }
   async function salvar(e: React.FormEvent) {
     e.preventDefault();

@@ -1,3 +1,4 @@
+import { normNome } from "@/lib/unidades";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 
@@ -179,15 +180,24 @@ export async function criarAgendamento(input: AgendamentoInsert) {
   const norm = (v: string) => (v.length >= 5 ? v.slice(0, 5) : v);
   const { data: dup } = await supabase
     .from("agendamentos")
-    .select("id")
+    .select("id, unidade_destino, procedimento")
     .eq("cpf", payload.cpf!)
     .eq("data_viagem", payload.data_viagem!)
-    .eq("unidade_destino", payload.unidade_destino!)
-    .eq("horario_procedimento", norm(payload.horario_procedimento!))
+    .filter("horario_procedimento", "ilike", `${norm(payload.horario_procedimento!)}%`)
     .neq("status", "Cancelado");
+
   if (dup && dup.length > 0) {
-    throw new Error("Já existe um agendamento ativo para este CPF nesse horário/unidade.");
+    const coincidencia = dup.some(r => 
+      normNome((r as any).unidade_destino) === normNome(payload.unidade_destino!) ||
+      normNome((r as any).procedimento) === normNome(payload.procedimento!)
+    );
+
+
+    if (coincidencia) {
+      throw new Error("Já existe um agendamento ativo para este paciente nesse horário e unidade/procedimento.");
+    }
   }
+
 
 
   const { data, error } = await supabase
@@ -303,30 +313,56 @@ export async function criarAgendamentosEmLote(
   const idade = calcularIdade(comuns.data_nascimento);
   const grupo_agendamento_id = (globalThis.crypto ?? crypto).randomUUID();
 
-  // Duplicidades já existentes no banco (mesmo CPF+unidade+datas do bloco).
+  // Duplicidades já existentes no banco (mesmo CPF+datas do bloco).
+  // A validação de unidade/procedimento agora usa normNome.
   const datas = Array.from(new Set(sessoes.map((s) => s.data_viagem)));
   const { data: existentes, error: errBusca } = await supabase
     .from("agendamentos")
-    .select("data_viagem, horario_procedimento")
+    .select("data_viagem, horario_procedimento, unidade_destino, procedimento")
     .eq("cpf", comuns.cpf)
-    .eq("unidade_destino", comuns.unidade_destino)
     .in("data_viagem", datas)
     .neq("status", "Cancelado");
   if (errBusca) throw errBusca;
 
+  if (existentes && existentes.length > 0) {
+    const sessoesConflitantes = sessoes.filter(s => 
+      existentes.some(e => 
+        e.data_viagem === s.data_viagem &&
+        e.horario_procedimento?.slice(0, 5) === s.horario_procedimento.slice(0, 5) &&
+        (normNome((e as any).unidade_destino) === normNome(comuns.unidade_destino!) ||
+         normNome((e as any).procedimento) === normNome(comuns.procedimento!))
+      )
+    );
+    
+    if (sessoesConflitantes.length > 0) {
+      const datasConflito = sessoesConflitantes.map(s => new Date(s.data_viagem).toLocaleDateString('pt-BR')).join(', ');
+      throw new Error(`Já existem agendamentos ativos para este paciente nas seguintes datas/horários: ${datasConflito}. Verifique se as unidades/procedimentos são equivalentes.`);
+    }
+  }
+
+
   const norm = (v: string) => (v.length >= 5 ? v.slice(0, 5) : v);
-  const chavesExistentes = new Set((existentes ?? []).map((r) => `${r.data_viagem}|${norm(String(r.horario_procedimento))}`));
+  
   const duplicadas: SessaoBloco[] = [];
   const aInserir: SessaoBloco[] = [];
+  
   for (const s of sessoes) {
-    if (chavesExistentes.has(`${s.data_viagem}|${norm(s.horario_procedimento)}`)) duplicadas.push(s);
+    const conflito = existentes?.some(e => 
+      e.data_viagem === s.data_viagem &&
+      norm(String(e.horario_procedimento)) === norm(s.horario_procedimento) &&
+      (normNome((e as any).unidade_destino) === normNome(comuns.unidade_destino!) ||
+       normNome((e as any).procedimento) === normNome(comuns.procedimento!))
+    );
+    
+    if (conflito) duplicadas.push(s);
     else aInserir.push(s);
   }
 
   if (duplicadas.length > 0 && !opts.ignorarDuplicadasSilenciosamente) {
     const lista = duplicadas.map((d) => `${d.data_viagem.split("-").reverse().join("/")} ${d.horario_procedimento}`).join(", ");
-    throw new Error(`Existem ${duplicadas.length} sessão(ões) já cadastradas para este paciente/unidade: ${lista}.`);
+    throw new Error(`Existem ${duplicadas.length} sessão(ões) já cadastradas para este paciente com unidades/procedimentos equivalentes: ${lista}.`);
   }
+
 
   if (aInserir.length === 0) {
     return { grupo_agendamento_id, criados: [], ignoradas_duplicadas: duplicadas };

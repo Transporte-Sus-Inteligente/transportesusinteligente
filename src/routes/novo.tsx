@@ -622,7 +622,7 @@ function CadastroRapidoPaciente({ value, onClose, onSaved }: { value: PacienteIn
   const { buscarEndereco, loading: buscandoCep } = useEnderecoAutoFill();
 
   function up<K extends keyof PacienteInsert>(k: K, val: PacienteInsert[K]) {
-    setV((s) => ({ ...s, [k]: val }));
+    setV((s: any) => ({ ...s, [k]: val }));
   }
 
   useEffect(() => {
