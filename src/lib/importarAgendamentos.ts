@@ -304,7 +304,7 @@ export async function processarArquivoImportacao(
   if (cpfsParaBusca.size > 0) {
     const { data } = await supabase
       .from("agendamentos")
-      .select("cpf, data_viagem, horario_procedimento, unidade_destino, procedimento")
+      .select("cpf, data_viagem, horario_procedimento, unidade_destino, procedimento, municipio_destino")
       .in("cpf", Array.from(cpfsParaBusca))
       .neq("status", "Cancelado");
     data?.forEach(a => {
