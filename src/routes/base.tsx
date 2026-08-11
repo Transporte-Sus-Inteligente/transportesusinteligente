@@ -574,6 +574,12 @@ function BaseDados() {
       />
 
 
+      <LimpezaDuplicidadesDialog 
+        open={limpezaOpen} 
+        onOpenChange={setLimpezaOpen} 
+      />
+
+
       <style>{`
         .filter { height:2.25rem; padding:0 0.625rem; border:1px solid var(--color-border); border-radius:0.375rem; font-size:0.8125rem; background:var(--color-background); outline:none; }
         .filter:focus { border-color: var(--color-primary); box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-primary) 15%, transparent); }
