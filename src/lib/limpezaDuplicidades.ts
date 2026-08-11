@@ -1,91 +1,97 @@
 import { supabase } from "@/integrations/supabase/client";
 import { normNome } from "@/lib/unidades";
+import type { Agendamento } from "./agendamentos";
 
-export type GrupoDuplicidade = {
-  paciente_id: string;
-  nome_paciente: string;
-  cpf: string;
-  data_viagem: string;
-  horario_procedimento: string;
-  municipio_destino: string;
-  manter_id: string;
-  remover_id: string;
-  manter_unidade: string;
-  remover_unidade: string;
-  manter_procedimento: string;
-  remover_procedimento: string;
-  obs_manter?: string;
-  obs_remover?: string;
-  cuidados_manter?: string;
-  cuidados_remover?: string;
-  possui_transporte_remover: boolean;
-};
+export interface ParDuplicidade {
+  manter: Agendamento;
+  remover: Agendamento;
+  motivo: string;
+}
 
-export async function identificarDuplicidades1008(): Promise<GrupoDuplicidade[]> {
-  const dataAlvo = "2026-08-10";
-  
-  const { data: agendamentos, error } = await supabase
+/**
+ * Identifica duplicidades criadas especificamente pela falha de deduplicação na importação de 10/08.
+ * Critério: Mesmo CPF, Mesma Data, Mesmo Horário (HH:mm), Independente de grafia de Unidade.
+ * Filtra apenas agendamentos com data >= 2026-08-10 para focar na limpeza solicitada.
+ */
+export async function identificarDuplicidades1008() {
+  // 1. Buscar agendamentos do período crítico (ou próximos)
+  const { data: rows, error } = await supabase
     .from("agendamentos")
     .select("*")
-    .eq("data_viagem", dataAlvo)
-    .neq("status", "Cancelado");
+    .gte("data_viagem", "2026-08-10")
+    .neq("status", "Cancelado")
+    .order("data_viagem", { ascending: true })
+    .order("horario_procedimento", { ascending: true });
 
   if (error) throw error;
-  if (!agendamentos) return [];
+  if (!rows || rows.length === 0) return [];
 
-  const grupos = new Map<string, typeof agendamentos>();
+  const pares: ParDuplicidade[] = [];
+  const processados = new Set<string>();
+
+  // 2. Agrupar por Paciente + Data + Horário (HH:mm)
+  const grupos = new Map<string, Agendamento[]>();
   
-  for (const a of agendamentos) {
-    const key = `${a.paciente_id}|${a.data_viagem}|${a.horario_procedimento?.slice(0,5)}|${normNome(a.municipio_destino)}`;
-    if (!grupos.has(key)) grupos.set(key, []);
-    grupos.get(key)!.push(a);
-  }
+  rows.forEach(r => {
+    if (!r.cpf || !r.data_viagem || !r.horario_procedimento) return;
+    
+    const hora = r.horario_procedimento.slice(0, 5);
+    const chave = `${r.cpf}|${r.data_viagem}|${hora}`;
+    
+    if (!grupos.has(chave)) grupos.set(chave, []);
+    grupos.get(chave)!.push(r);
+  });
 
-  const duplicidades: GrupoDuplicidade[] = [];
+  // 3. Analisar grupos para encontrar duplicidades reais
+  for (const [chave, itens] of grupos.entries()) {
+    if (itens.length < 2) continue;
 
-  for (const [key, lista] of grupos.entries()) {
-    if (lista.length < 2) continue;
-
-    const ordenados = [...lista].sort((a, b) => 
-      new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-    );
+    // Ordenar: O mais recente (importado em 10/08 ou depois) costuma ser o 'manter'
+    // Se um tem veículo e outro não, o com veículo é prioridade 'manter'
+    const ordenados = [...itens].sort((a, b) => {
+      const aTemCarro = a.veiculo_id || a.veiculo_placa ? 1 : 0;
+      const bTemCarro = b.veiculo_id || b.veiculo_placa ? 1 : 0;
+      if (aTemCarro !== bTemCarro) return bTemCarro - aTemCarro;
+      
+      const aData = new Date(a.created_at || 0).getTime();
+      const bData = new Date(b.created_at || 0).getTime();
+      return bData - aData; // O mais novo primeiro
+    });
 
     const manter = ordenados[0];
-    const outros = ordenados.slice(1);
+    for (let i = 1; i < ordenados.length; i++) {
+      const remover = ordenados[i];
+      
+      // Só sugerir remoção se o 'remover' NÃO tiver veículo/motorista
+      if (remover.veiculo_id || remover.veiculo_placa || remover.motorista_id) {
+        continue; 
+      }
 
-    for (const remover of outros) {
-      duplicidades.push({
-        paciente_id: manter.paciente_id!,
-        nome_paciente: manter.nome_paciente,
-        cpf: manter.cpf,
-        data_viagem: manter.data_viagem,
-        horario_procedimento: manter.horario_procedimento.slice(0, 5),
-        municipio_destino: manter.municipio_destino,
-        manter_id: manter.id,
-        remover_id: remover.id,
-        manter_unidade: manter.unidade_destino,
-        remover_unidade: remover.unidade_destino,
-        manter_procedimento: manter.procedimento,
-        remover_procedimento: remover.procedimento,
-        obs_manter: manter.observacoes || undefined,
-        obs_remover: remover.observacoes || undefined,
-        cuidados_manter: manter.observacoes_comorbidades_transporte || undefined,
-        cuidados_remover: remover.observacoes_comorbidades_transporte || undefined,
-        possui_transporte_remover: !!(remover.veiculo_id || remover.motorista_id || remover.veiculo_placa)
+      pares.push({
+        manter,
+        remover,
+        motivo: normNome(manter.unidade_destino) === normNome(remover.unidade_destino) 
+          ? "Identidade exata de horário/unidade" 
+          : `Divergência de grafia: "${remover.unidade_destino}" vs "${manter.unidade_destino}"`
       });
     }
   }
 
-  return duplicidades;
+  return pares;
 }
 
-export async function executarLimpezaDuplicidades(pares: { manter_id: string; remover_id: string }[], usuarioNome: string) {
-  // Use any to bypass strict type checking for the RPC name since the types are not updated
-  const { data, error } = await (supabase.rpc as any)("limpar_duplicidades_importacao_1008", {
+/**
+ * Executa a limpeza transacional via RPC
+ */
+export async function executarLimpezaDuplicidades(pares: { manter_id: string; remover_id: string }[]) {
+  const { data: userData } = await supabase.auth.getUser();
+  const usuario = userData.user?.email || "Admin";
+
+  const { data, error } = await supabase.rpc("limpar_duplicidades_importacao_1008", {
     p_pares: pares,
-    p_usuario_nome: usuarioNome
+    p_usuario_nome: usuario
   });
 
   if (error) throw error;
-  return data;
+  return data as { removidos: number; bloqueados: number; detalhes: any[] };
 }
