@@ -52,10 +52,12 @@ export function LimpezaDuplicidadesDialog({ open, onOpenChange }: {
       }));
 
       const res = await executarLimpezaDuplicidades(pares, usuario);
-      setResultado(res);
+      // O Supabase RPC retorna o objeto direto ou um erro. A tipagem do gerador pode estar defasada.
+      const castedRes = res as unknown as { removidos: number; bloqueados: number };
+      setResultado(castedRes);
       setStep("RESULT");
       qc.invalidateQueries({ queryKey: ["agendamentos"] });
-      toast.success(`${res.removidos} duplicidades limpas com sucesso.`);
+      toast.success(`${castedRes.removidos} duplicidades limpas com sucesso.`);
     } catch (err) {
       toast.error("Erro ao executar limpeza: " + (err as Error).message);
     } finally {
@@ -133,7 +135,7 @@ export function LimpezaDuplicidadesDialog({ open, onOpenChange }: {
                         <th className="px-3 py-2 text-left font-medium">Data/Hora</th>
                         <th className="px-3 py-2 text-left font-medium">Unidade Principal</th>
                         <th className="px-3 py-2 text-left font-medium">Unidade Redundante</th>
-                        <th className="px-3 py-2 text-left font-medium">Info Extra?</th>
+                        <th className="px-3 py-2 text-left font-medium text-center">Info Extra?</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y">
@@ -157,10 +159,14 @@ export function LimpezaDuplicidadesDialog({ open, onOpenChange }: {
                           <td className="px-3 py-2 text-center">
                             <div className="flex items-center justify-center gap-2">
                               {(d.obs_remover || d.cuidados_remover) && (
-                                <Info className="h-3 w-3 text-info" title="Informações serão mescladas" />
+                                <span title="Informações serão mescladas">
+                                  <Info className="h-3 w-3 text-info" />
+                                </span>
                               )}
                               {d.possui_transporte_remover && (
-                                <AlertCircle className="h-3 w-3 text-destructive" title="Possui transporte - será ignorado" />
+                                <span title="Possui transporte - será ignorado">
+                                  <AlertCircle className="h-3 w-3 text-destructive" />
+                                </span>
                               )}
                             </div>
                           </td>
