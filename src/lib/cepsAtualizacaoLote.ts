@@ -8,6 +8,7 @@ export type ResultadoSimulacao = {
   id: string;
   nome: string;
   cpf: string;
+  paciente_id: string; // ID visível
   cep_atual: string | null;
   cep_base: string | null;
   rua_atual: string | null;
@@ -16,8 +17,43 @@ export type ResultadoSimulacao = {
   bairro_base: string | null;
   municipio_atual: string | null;
   municipio_base: string | null;
-  resultado: "ATUALIZAR" | "JA_CORRETO" | "REVISAR" | "NAO_ENCONTROU";
+  uf_atual: string | null;
+  uf_base: string | null;
+  numero: string | null;
+  complemento: string | null;
+  resultado: "ATUALIZAR" | "JA_CORRETO" | "REVISAR" | "NAO_ENCONTROU" | "DADOS_INSUFICIENTES";
+  metodo?: string;
   motivo?: string;
+  campos_alterados: string[];
+  opcoes_ambiguas?: Array<{
+    cep: string;
+    logradouro: string;
+    bairro: string | null;
+    municipio: string;
+  }>;
+};
+
+export type KPIsSimulacao = {
+  total: number;
+  atualizar: number;
+  ja_correto: number;
+  revisar: number;
+  nao_encontrou: number;
+  dados_insuficientes: number;
+  por_cep: number;
+  por_rua: number;
+  por_rua_bairro_municipio: number;
+  bairros_vazios_antes: number;
+  bairros_preenchidos: number;
+  bairros_continuarao_vazios: number;
+  ceps_corrigidos: number;
+  ruas_corrigidas: number;
+  municipios_corrigidos: number;
+};
+
+export type RespostaSimulacao = {
+  resultados: ResultadoSimulacao[];
+  kpis: KPIsSimulacao;
 };
 
 async function fetchAll<T>(supabase: any, table: string, select = "*"): Promise<T[]> {
