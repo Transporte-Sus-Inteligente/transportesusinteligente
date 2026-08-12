@@ -7,9 +7,12 @@ import { DateRangeFilter, formatRangeBR } from "@/components/DateRangeFilter";
 import { exportarExcel, formatarDataBR } from "@/lib/exporters";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { runBackupAndDiagnostic } from "@/lib/backupDiagnostico";
+import { toast } from "sonner";
 import {
   Users, MapPin, Building2, CheckCircle2, XCircle, AlertCircle,
   CalendarPlus, ClipboardList, Truck, UsersRound, Baby, Download, FileDown, Activity,
+  Database, ShieldCheck
 } from "lucide-react";
 
 export const Route = createFileRoute("/")({
@@ -34,10 +37,22 @@ function Dashboard() {
   const today = new Date().toISOString().slice(0, 10);
   const [inicio, setInicio] = useState(today);
   const [fim, setFim] = useState(today);
+  const [backingUp, setBackingUp] = useState(false);
   const { data: rows = [], isLoading } = useQuery({
     queryKey: ["agendamentos"],
     queryFn: listarAgendamentos,
   });
+
+  const handleBackup = async () => {
+    try {
+      setBackingUp(true);
+      await runBackupAndDiagnostic();
+    } catch (e) {
+      // erro já tratado na lib
+    } finally {
+      setBackingUp(false);
+    }
+  };
 
   const noPeriodo = rows.filter((r) => r.data_viagem >= inicio && r.data_viagem <= fim);
   const ativos = noPeriodo.filter((r) => r.status !== "Cancelado");
@@ -130,6 +145,15 @@ function Dashboard() {
         actions={
           <div className="flex flex-wrap gap-2 items-center">
             <DateRangeFilter inicio={inicio} fim={fim} onChange={(i, f) => { setInicio(i); setFim(f); }} />
+            <button
+              onClick={handleBackup}
+              disabled={backingUp}
+              title="Executar backup completo de Pacientes, Agendamentos e Unidades"
+              className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-info text-info-foreground text-sm font-semibold hover:opacity-90 disabled:opacity-50"
+            >
+              <Database className={`h-4 w-4 ${backingUp ? 'animate-spin' : ''}`} />
+              {backingUp ? "Backup..." : "Backup Completo"}
+            </button>
             <button
               onClick={() => exportarExcel(ativos as Agendamento[], `painel-${inicio === fim ? inicio : `${inicio}_a_${fim}`}`)}
               className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-success text-success-foreground text-sm font-semibold hover:opacity-90"
