@@ -19,7 +19,7 @@ import {
   ArrowRight,
   RefreshCcw
 } from "lucide-react";
-import { type RespostaSimulacao } from "@/lib/cepsAtualizacaoLote";
+import { type RespostaSimulacao, type ResultadoSimulacao } from "@/lib/cepsAtualizacaoLote";
 import { formatarCEP } from "@/lib/cep";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import * as XLSX from "xlsx";
@@ -37,7 +37,7 @@ export function SimulacaoCepsDialog({ open, onOpenChange, data }: SimulacaoCepsD
 
   const { kpis, resultados } = data;
 
-  const filtrar = (status: string) => resultados.filter(r => r.resultado === status);
+  const filtrar = (status: string) => resultados.filter((r: ResultadoSimulacao) => r.resultado === status);
 
   const downloadExcel = () => {
     const wb = XLSX.utils.book_new();
@@ -65,7 +65,8 @@ export function SimulacaoCepsDialog({ open, onOpenChange, data }: SimulacaoCepsD
       ["CAMPOS QUE SERÃO CORRIGIDOS", ""],
       ["CEPs", kpis.ceps_corrigidos],
       ["Logradouros", kpis.ruas_corrigidas],
-      ["Municípios", kpis.municipios_corrigidos]
+      ["Municípios", kpis.municipios_corrigidos],
+      ["Campos preenchidos que seriam APAGADOS", kpis.campos_apagados]
     ];
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(resumoData), "Resumo");
 
@@ -80,7 +81,7 @@ export function SimulacaoCepsDialog({ open, onOpenChange, data }: SimulacaoCepsD
 
     abas.forEach(aba => {
       const items = filtrar(aba.id);
-      const sheetData = items.map(r => ({
+      const sheetData = items.map((r: ResultadoSimulacao) => ({
         "Paciente ID": r.paciente_id,
         "Paciente": r.nome,
         "CPF": r.cpf,
@@ -145,8 +146,9 @@ export function SimulacaoCepsDialog({ open, onOpenChange, data }: SimulacaoCepsD
             <div className="space-y-1">
               <div className="font-bold text-muted-foreground uppercase tracking-wider">Identificação</div>
               <div className="flex justify-between"><span>Por CEP:</span> <span className="font-bold">{kpis.por_cep}</span></div>
-              <div className="flex justify-between"><span>Por Rua + Mun:</span> <span className="font-bold">{kpis.por_rua}</span></div>
+              <div className="flex justify-between"><span>Por Nome da Rua:</span> <span className="font-bold">{kpis.por_rua}</span></div>
               <div className="flex justify-between"><span>Por Rua+Bairro:</span> <span className="font-bold">{kpis.por_rua_bairro_municipio}</span></div>
+              <div className="flex justify-between"><span>Conflitos CEP/Rua:</span> <span className="font-bold text-warning">{kpis.conflitos_cep_rua}</span></div>
             </div>
             <div className="space-y-1">
               <div className="font-bold text-muted-foreground uppercase tracking-wider">Impacto em Bairros</div>
@@ -159,6 +161,7 @@ export function SimulacaoCepsDialog({ open, onOpenChange, data }: SimulacaoCepsD
               <div className="flex justify-between"><span>CEPs Corrigidos:</span> <span className="font-bold">{kpis.ceps_corrigidos}</span></div>
               <div className="flex justify-between"><span>Ruas Padronizadas:</span> <span className="font-bold">{kpis.ruas_corrigidas}</span></div>
               <div className="flex justify-between"><span>Municípios Corrigidos:</span> <span className="font-bold">{kpis.municipios_corrigidos}</span></div>
+              <div className="flex justify-between"><span>Dados Apagados:</span> <span className={`font-bold ${kpis.campos_apagados > 0 ? 'text-danger' : 'text-success'}`}>{kpis.campos_apagados}</span></div>
             </div>
           </div>
 
@@ -200,7 +203,7 @@ export function SimulacaoCepsDialog({ open, onOpenChange, data }: SimulacaoCepsD
                       {filtrar(activeTab).length === 0 ? (
                         <tr><td colSpan={5} className="px-6 py-10 text-center text-muted-foreground">Nenhum registro nesta categoria.</td></tr>
                       ) : (
-                        filtrar(activeTab).map(r => (
+                        filtrar(activeTab).map((r: ResultadoSimulacao) => (
                           <tr key={r.id} className="hover:bg-muted/30 transition-colors">
                             <td className="px-4 py-3">
                               <div className="font-bold">{r.nome}</div>
@@ -232,7 +235,7 @@ export function SimulacaoCepsDialog({ open, onOpenChange, data }: SimulacaoCepsD
                                   <div className="text-warning font-semibold flex items-center gap-1">
                                     <AlertTriangle className="h-3 w-3" /> Ambiguidade Detectada
                                   </div>
-                                  {r.opcoes_ambiguas?.map((opt, idx) => (
+                                  {r.opcoes_ambiguas?.map((opt: any, idx: number) => (
                                     <div key={idx} className="p-2 rounded bg-warning/5 border border-warning/20 text-[10px]">
                                       <div className="font-bold">Opção {idx + 1}: {opt.logradouro}</div>
                                       <div>{opt.bairro} • {opt.municipio} • {formatarCEP(opt.cep)}</div>
@@ -248,13 +251,18 @@ export function SimulacaoCepsDialog({ open, onOpenChange, data }: SimulacaoCepsD
                             <td className="px-4 py-3">
                               <div className="flex flex-col gap-1">
                                 <span className="text-[10px] font-medium bg-muted px-1.5 py-0.5 rounded border self-start">
-                                  {r.metodo || r.motivo || "—"}
+                                  {r.metodo}
                                 </span>
+                                {r.motivo && (
+                                  <span className="text-[9px] text-warning italic leading-tight">
+                                    {r.motivo}
+                                  </span>
+                                )}
                               </div>
                             </td>
                             <td className="px-4 py-3">
                               <div className="flex flex-wrap gap-1">
-                                {r.campos_alterados.map(c => (
+                                {r.campos_alterados.map((c: string) => (
                                   <span key={c} className="text-[9px] font-bold bg-info/10 text-info px-1.5 py-0.5 rounded border border-info/20">
                                     {c}
                                   </span>
