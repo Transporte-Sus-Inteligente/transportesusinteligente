@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { CheckCircle2, AlertTriangle, Search, XCircle, Info, FileSpreadsheet, Download, AlertCircle, ArrowRight } from "lucide-react";
+import { CheckCircle2, AlertTriangle, Search, XCircle, Info, FileSpreadsheet, Download, AlertCircle, ArrowRight, RefreshCcw } from "lucide-react";
 import { formatarCEP } from "@/lib/cep";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import * as XLSX from "xlsx";
@@ -94,7 +94,6 @@ export function SimulacaoCepsDialog({ open, onOpenChange, data }) {
         </DialogHeader>
 
         <div className="flex-1 overflow-hidden flex flex-col">
-          {/* Dashboard de KPIs */}
           <div className="p-6 grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 border-b bg-card">
             <KPIItem label="Analisados" value={kpis.total} icon={<Search className="h-4 w-4"/>}/>
             <KPIItem label="Atualizar" value={kpis.atualizar} valueClass="text-info" icon={<RefreshCcw className="h-4 w-4 text-info"/>}/>
@@ -217,7 +216,7 @@ export function SimulacaoCepsDialog({ open, onOpenChange, data }) {
                 </div>
               </TabsContent>
             </div>
-          </></div>
+          </Tabs>
         </div>
 
         <DialogFooter className="p-6 border-t bg-muted/30 flex items-center justify-between sm:justify-between">
@@ -234,10 +233,8 @@ export function SimulacaoCepsDialog({ open, onOpenChange, data }) {
               </button>
            </div>
         </DialogFooter>
-      </DialogContent>);
-    Dialog >
-    ;
-    ;
+      </DialogContent>
+    </Dialog>);
 }
 function KPIItem({ label, value, icon, valueClass }) {
     return (<div className="space-y-1">
