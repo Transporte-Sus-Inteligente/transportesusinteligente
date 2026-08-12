@@ -39,6 +39,8 @@ export const Route = createFileRoute("/ceps")({
 function CepsPage() {
   const qc = useQueryClient();
   const [importOpen, setImportOpen] = useState(false);
+  const [simulacaoOpen, setSimulacaoOpen] = useState(false);
+  const [simulacaoData, setSimulacaoData] = useState<RespostaSimulacao | null>(null);
   const [cepBusca, setCepBusca] = useState("");
   const [resultadoBusca, setResultadoBusca] = useState<any>(null);
 
