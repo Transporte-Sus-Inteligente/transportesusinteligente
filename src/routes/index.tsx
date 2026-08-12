@@ -37,7 +37,7 @@ function Dashboard() {
   const today = new Date().toISOString().slice(0, 10);
   const [inicio, setInicio] = useState(today);
   const [fim, setFim] = useState(today);
-  const [backingUp, setBackingUp] = useState(false);
+  const [backupStatus, setBackupStatus] = useState<any>(null);
   const { data: rows = [], isLoading } = useQuery({
     queryKey: ["agendamentos"],
     queryFn: listarAgendamentos,
@@ -45,12 +45,13 @@ function Dashboard() {
 
   const handleBackup = async () => {
     try {
-      setBackingUp(true);
-      await runBackupAndDiagnostic();
+      setBackupStatus({ loading: true, message: "Iniciando..." });
+      await runBackupAndDiagnostic((s) => setBackupStatus(s));
     } catch (e) {
       // erro já tratado na lib
     } finally {
-      setBackingUp(false);
+      // Não resetamos imediatamente para o usuário ver o resultado final se quiser
+      setTimeout(() => setBackupStatus(null), 5000);
     }
   };
 
@@ -147,12 +148,14 @@ function Dashboard() {
             <DateRangeFilter inicio={inicio} fim={fim} onChange={(i, f) => { setInicio(i); setFim(f); }} />
             <button
               onClick={handleBackup}
-              disabled={backingUp}
+              disabled={backupStatus?.loading}
               title="Executar backup completo de Pacientes, Agendamentos e Unidades"
               className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-info text-info-foreground text-sm font-semibold hover:opacity-90 disabled:opacity-50"
             >
-              <Database className={`h-4 w-4 ${backingUp ? 'animate-spin' : ''}`} />
-              {backingUp ? "Backup..." : "Backup Completo"}
+              <Database className={`h-4 w-4 ${backupStatus?.loading ? 'animate-spin' : ''}`} />
+              {backupStatus?.loading 
+                ? `${backupStatus.pacientesTotal ? `P:${backupStatus.pacientes}/${backupStatus.pacientesTotal}` : 'Backup...'}` 
+                : "Backup Completo V2"}
             </button>
             <button
               onClick={() => exportarExcel(ativos as Agendamento[], `painel-${inicio === fim ? inicio : `${inicio}_a_${fim}`}`)}
