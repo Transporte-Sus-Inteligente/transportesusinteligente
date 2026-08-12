@@ -7,9 +7,12 @@ import { DateRangeFilter, formatRangeBR } from "@/components/DateRangeFilter";
 import { exportarExcel, formatarDataBR } from "@/lib/exporters";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { runBackupAndDiagnostic } from "@/lib/backupDiagnostico";
+import { toast } from "sonner";
 import {
   Users, MapPin, Building2, CheckCircle2, XCircle, AlertCircle,
   CalendarPlus, ClipboardList, Truck, UsersRound, Baby, Download, FileDown, Activity,
+  Database, ShieldCheck
 } from "lucide-react";
 
 export const Route = createFileRoute("/")({
