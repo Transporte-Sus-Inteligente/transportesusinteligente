@@ -11,8 +11,9 @@ import {
 import { 
   simularAtualizacaoEnderecos, 
   executarAtualizacaoEnderecos,
-  type ResultadoSimulacao
+  type RespostaSimulacao
 } from "@/lib/cepsAtualizacaoLote";
+import { SimulacaoCepsDialog } from "@/components/SimulacaoCepsDialog";
 import { 
   FileSpreadsheet, 
   Upload, 
