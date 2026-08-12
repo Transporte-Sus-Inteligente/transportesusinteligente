@@ -81,10 +81,9 @@ function CepsPage() {
             <button
               onClick={async () => {
                 const toastId = toast.loading("Simulando...");
-                const res = await simular({ data: undefined });
+                const res = await simularAtualizacaoEnderecos({ data: undefined });
                 toast.dismiss(toastId);
-                console.log(res); // Debug
-                toast.info(`Simulação: ${res.filter(r => r.resultado === "ATUALIZAR").length} registros prontos para correção.`);
+                toast.info(`Simulação: ${res.filter((r: ResultadoSimulacao) => r.resultado === "ATUALIZAR").length} registros prontos para correção.`);
               }}
               className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-info text-info-foreground text-sm font-semibold hover:opacity-90 disabled:opacity-50"
             >
