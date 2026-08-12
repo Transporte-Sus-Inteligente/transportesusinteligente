@@ -1179,6 +1179,10 @@ export type Database = {
         }[]
       }
       is_aprovado: { Args: { _user_id: string }; Returns: boolean }
+      reset_agendamentos_controlado: {
+        Args: { p_simular?: boolean }
+        Returns: Json
+      }
     }
     Enums: {
       access_status: "pendente" | "aprovado" | "negado"
