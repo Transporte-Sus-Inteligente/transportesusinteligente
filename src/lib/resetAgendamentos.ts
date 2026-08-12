@@ -31,8 +31,7 @@ export async function executarResetAgendamentos(): Promise<ResetStats> {
     pacientesExcluidos: 0,
     unidadesAntes: 0,
     unidadesDepois: 0,
-    historicoRemovido: 0,
-    trechosRemovidos: 0,
+    simulacao: simular,
     success: false
   };
 
@@ -67,17 +66,31 @@ export async function executarResetAgendamentos(): Promise<ResetStats> {
       throw new Error("Não existem agendamentos para resetar.");
     }
 
-    // 3. Execução do Reset via RPC segura ou delete direto (o banco cuida da cascata)
-    // Para garantir a transação e as proteções da regra absoluta, usamos a RPC.
-    
-    const { data, error } = await supabase.rpc("reset_agendamentos_controlado" as any);
+    // 3. Execução do Reset via RPC segura
+    const { data, error } = await supabase.rpc("reset_agendamentos_controlado" as any, { 
+      p_simular: simular 
+    });
 
     if (error) throw error;
 
     const result = data as any;
     
-    // 4. Coletar contagens DEPOIS para validação
-    const { count: countAgPost } = await supabase.from("agendamentos").select("*", { count: "exact", head: true });
+    // 4. Mapear resultados da RPC
+    stats.agendamentosAntes = result.agendamentos_antes;
+    stats.agendamentosRemovidos = result.agendamentos_removidos;
+    stats.pacientesAntes = result.pacientes_antes;
+    stats.pacientesDepois = result.pacientes_preservados;
+    stats.unidadesAntes = result.unidades_antes;
+    stats.unidadesDepois = result.unidades_preservadas;
+    stats.simulacao = result.simulacao;
+    
+    // 5. Coletar contagens reais pós-execução (se não for simulação)
+    if (!simular) {
+      const { count: countAgPost } = await supabase.from("agendamentos").select("*", { count: "exact", head: true });
+      stats.agendamentosDepois = countAgPost || 0;
+    } else {
+      stats.agendamentosDepois = stats.agendamentosAntes;
+    }
     const { count: countPaPost } = await supabase.from("pacientes").select("*", { count: "exact", head: true });
     const { count: countUnPost } = await supabase.from("unidades_saude").select("*", { count: "exact", head: true });
 

@@ -51,6 +51,7 @@ function Dashboard() {
   const [fim, setFim] = useState(today);
   const [backupStatus, setBackupStatus] = useState<any>(null);
   const [resetStatus, setResetStatus] = useState<any>(null);
+  const [resetSimulacao, setResetSimulacao] = useState<any>(null);
   const { data: rows = [], isLoading } = useQuery({
     queryKey: ["agendamentos"],
     queryFn: listarAgendamentos,
@@ -68,18 +69,28 @@ function Dashboard() {
     }
   };
 
-  const handleReset = async () => {
+  const handleResetSimulacao = async () => {
     try {
       setResetStatus({ loading: true });
-      const stats = await executarResetAgendamentos();
+      const stats = await executarResetAgendamentos(true); // true = simular
       if (stats.success) {
-        setResetStatus({ ...stats, loading: false });
-        // Recarregar agendamentos do dashboard
-        window.location.reload();
-      } else {
-        setResetStatus(null);
+        setResetSimulacao(stats);
       }
-    } catch (e) {
+    } finally {
+      setResetStatus(null);
+    }
+  };
+
+  const handleResetReal = async () => {
+    if (!resetSimulacao) return;
+    try {
+      setResetStatus({ loading: true });
+      const stats = await executarResetAgendamentos(false); // false = real
+      if (stats.success) {
+        toast.success("Reset concluído com sucesso.");
+        window.location.reload();
+      }
+    } finally {
       setResetStatus(null);
     }
   };
@@ -207,6 +218,7 @@ function Dashboard() {
             <AlertDialog>
               <AlertDialogTrigger asChild>
                 <button
+                  onClick={handleResetSimulacao}
                   disabled={backupStatus?.loading || resetStatus?.loading}
                   className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-destructive text-destructive-foreground text-sm font-semibold hover:opacity-90 disabled:opacity-50"
                 >
@@ -214,24 +226,75 @@ function Dashboard() {
                   Reset Agendamentos
                 </button>
               </AlertDialogTrigger>
-              <AlertDialogContent>
+              <AlertDialogContent className="max-w-2xl">
                 <AlertDialogHeader>
-                  <AlertDialogTitle className="text-destructive flex items-center gap-2">
-                    <ShieldCheck className="h-5 w-5" />
-                    CONFIRMAR RESET CONTROLADO
+                  <AlertDialogTitle className="text-destructive flex items-center gap-2 text-xl">
+                    <ShieldCheck className="h-6 w-6" />
+                    RESET CONTROLADO DE AGENDAMENTOS
                   </AlertDialogTitle>
-                  <AlertDialogDescription className="space-y-4 pt-2">
-                    <div className="p-4 bg-muted rounded-lg space-y-2 text-foreground font-medium">
-                      <p className="text-xs uppercase text-muted-foreground font-bold">Simulação de Operação:</p>
-                      <div className="grid grid-cols-2 gap-2 text-sm">
-                        <span>Agendamentos atuais:</span> <span className="text-right">1.479</span>
-                        <span>Agendamentos a remover:</span> <span className="text-right text-destructive">1.479</span>
-                        <span>Pacientes atuais:</span> <span className="text-right">1.408</span>
-                        <span>Pacientes a remover:</span> <span className="text-right text-success">0</span>
-                        <span>Unidades atuais:</span> <span className="text-right">197</span>
-                        <span>Unidades a remover:</span> <span className="text-right text-success">0</span>
+                  <AlertDialogDescription className="space-y-4 pt-4">
+                    {!resetSimulacao ? (
+                      <div className="flex flex-col items-center justify-center p-8 gap-4">
+                        <Activity className="h-8 w-8 animate-spin text-primary" />
+                        <p>Consultando base de dados para simulação...</p>
                       </div>
-                    </div>
+                    ) : (
+                      <>
+                        <div className="p-6 bg-muted/50 border rounded-xl space-y-4">
+                          <p className="text-xs uppercase text-muted-foreground font-bold tracking-widest">
+                            Simulação Baseada em Dados Reais:
+                          </p>
+                          <div className="grid grid-cols-2 gap-y-3 gap-x-8 text-sm">
+                            <span className="text-muted-foreground">Agendamentos Identificados:</span> 
+                            <span className="text-right font-bold text-lg tabular-nums">{resetSimulacao.agendamentosAntes}</span>
+                            
+                            <span className="text-muted-foreground">Pacientes Cadastrados:</span> 
+                            <span className="text-right font-bold text-lg tabular-nums">{resetSimulacao.pacientesAntes}</span>
+                            
+                            <span className="text-muted-foreground">Unidades de Saúde:</span> 
+                            <span className="text-right font-bold text-lg tabular-nums">{resetSimulacao.unidadesAntes}</span>
+
+                            <div className="col-span-2 border-t pt-3 my-1"></div>
+
+                            <span className="font-semibold text-destructive">Agendamentos a remover:</span> 
+                            <span className="text-right font-bold text-lg text-destructive tabular-nums">-{resetSimulacao.agendamentosAntes}</span>
+                            
+                            <span className="font-semibold text-success">Pacientes a remover:</span> 
+                            <span className="text-right font-bold text-lg text-success tabular-nums">0</span>
+                            
+                            <span className="font-semibold text-success">Unidades a remover:</span> 
+                            <span className="text-right font-bold text-lg text-success tabular-nums">0</span>
+                          </div>
+                        </div>
+                        
+                        <div className="space-y-2">
+                          <p className="font-bold text-destructive flex items-center gap-2">
+                            <AlertCircle className="h-4 w-4" />
+                            REGRA ABSOLUTA DE INTEGRIDADE
+                          </p>
+                          <p className="text-sm leading-relaxed">
+                            Esta operação é <strong>irreversível</strong> para agendamentos, mas garante que os 
+                            <strong> {resetSimulacao.pacientesAntes} pacientes</strong> e 
+                            <strong> {resetSimulacao.unidadesAntes} unidades</strong> permaneçam intactos. 
+                            Histórico de alterações e trechos de hemodiálise serão limpos.
+                          </p>
+                        </div>
+                      </>
+                    )}
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter className="mt-6 border-t pt-4">
+                  <AlertDialogCancel onClick={() => setResetSimulacao(null)}>Cancelar</AlertDialogCancel>
+                  <AlertDialogAction 
+                    disabled={!resetSimulacao || resetStatus?.loading}
+                    onClick={handleResetReal}
+                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90 min-w-[160px]"
+                  >
+                    {resetStatus?.loading ? "Processando..." : "CONFIRMAR RESET"}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
                     
                     <p className="font-bold text-destructive">
                       ESTA OPERAÇÃO NÃO EXCLUIRÁ PACIENTES.
