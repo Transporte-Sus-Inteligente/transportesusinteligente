@@ -228,6 +228,12 @@ function CepsPage() {
         onOpenChange={setImportOpen} 
         onSuccess={() => qc.invalidateQueries({ queryKey: ["ceps_importacoes"] })}
       />
+
+      <SimulacaoCepsDialog
+        open={simulacaoOpen}
+        onOpenChange={setSimulacaoOpen}
+        data={simulacaoData}
+      />
     </div>
   );
 }
