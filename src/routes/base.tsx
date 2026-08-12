@@ -1765,7 +1765,7 @@ function DataFlatTable({
                     </TooltipProvider>
                   </td>
                   <td className="px-2 py-3 text-muted-foreground uppercase text-[10px] font-bold">
-                    {r.bairro || "Não informado"}
+                    {r.bairro || (r as any).bairro_base || "Não informado"}
                   </td>
                   <td className="px-2 py-3 text-muted-foreground uppercase text-[10px] font-bold">
                     {r.municipio_destino}
