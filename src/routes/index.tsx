@@ -146,6 +146,15 @@ function Dashboard() {
           <div className="flex flex-wrap gap-2 items-center">
             <DateRangeFilter inicio={inicio} fim={fim} onChange={(i, f) => { setInicio(i); setFim(f); }} />
             <button
+              onClick={handleBackup}
+              disabled={backingUp}
+              title="Executar backup completo de Pacientes, Agendamentos e Unidades"
+              className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-info text-info-foreground text-sm font-semibold hover:opacity-90 disabled:opacity-50"
+            >
+              <Database className={`h-4 w-4 ${backingUp ? 'animate-spin' : ''}`} />
+              {backingUp ? "Backup..." : "Backup Completo"}
+            </button>
+            <button
               onClick={() => exportarExcel(ativos as Agendamento[], `painel-${inicio === fim ? inicio : `${inicio}_a_${fim}`}`)}
               className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-success text-success-foreground text-sm font-semibold hover:opacity-90"
             >
