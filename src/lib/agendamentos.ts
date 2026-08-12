@@ -172,14 +172,10 @@ export async function listarAgendamentosPorTipo(
     if (refs) refMap = new Map(refs.map(r => [r.cep, r.bairro || ""]));
   }
   
-  // Normaliza o retorno para incluir o tipo de veículo diretamente no agendamento para facilitar o uso na UI
   return (data ?? []).map(r => ({
     ...r,
-    veiculo_tipo: (r as any).veiculos?.tipo,
+    veiculo_tipo: (r as any).veiculos?.tipo || null,
     bairro_base: r.bairro || refMap.get(r.cep?.replace(/\D/g, "") || "") || null
-  }));
-    ...r,
-    veiculo_tipo: (r.veiculos as any)?.tipo || null
   }));
 }
 
