@@ -6,8 +6,11 @@ import { PageHeader } from "@/components/AppShell";
 import { 
   listarImportacoesCep, 
   corrigirPacientesPorCeps,
-  buscarCepLocal 
+  buscarCepLocal,
+  simularAtualizacaoEnderecos,
+  executarAtualizacaoEnderecos
 } from "@/lib/ceps.functions";
+import { simularAtualizacaoEnderecos as simular, executarAtualizacaoEnderecos as executar } from "@/lib/cepsAtualizacaoLote";
 import { 
   FileSpreadsheet, 
   Upload, 
