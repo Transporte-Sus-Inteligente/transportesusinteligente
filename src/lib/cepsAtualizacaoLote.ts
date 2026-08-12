@@ -161,47 +161,53 @@ export const simularAtualizacaoEnderecos = createServerFn({ method: "POST" })
         continue;
       }
 
-      // Prioridade 1: CEP exato
-      if (cepPac.length === 8) {
-        const matches = cepsMap.get(cepPac);
-        if (matches && matches.length === 1) {
-          ref = matches[0];
-          metodo = `Identificado pelo CEP ${formatarCEP(cepPac)}`;
-          kpis.por_cep++;
-        } else if (matches && matches.length > 1) {
-          situacao = "REVISAR";
-          motivo = "Múltiplos registros (bairros) para o mesmo CEP";
-          opcoes = matches.map(m => ({ cep: m.cep, logradouro: m.logradouro, bairro: m.bairro, municipio: m.municipio }));
+      // --- FASE 1: Identificação pelo Nome da Rua (Prioridade para evitar CEPs genéricos/errados) ---
+      const partesPac = extrairPartesEndereco(p.logradouro || "");
+      const nomeRuaNorm = partesPac.nome;
+      const cidadeNorm = normalizarString(p.cidade || "");
+      
+      if (nomeRuaNorm && cidadeNorm) {
+        const key = `${nomeRuaNorm}|${cidadeNorm}`;
+        const matchesRua = ruasMap.get(key);
+
+        if (matchesRua && matchesRua.length === 1) {
+          ref = matchesRua[0];
+          metodo = "Identificado pelo Nome da Rua";
+          kpis.por_rua++;
+          
+          // Verificar se o CEP atual conflita com o encontrado pelo nome
+          if (cepPac.length === 8 && normalizarCEP(ref.cep) !== cepPac) {
+            kpis.conflitos_cep_rua++;
+            motivo = `Conflito: Nome da rua aponta CEP ${formatarCEP(ref.cep)}, mas paciente tem ${formatarCEP(p.cep)}`;
+          }
+        } else if (matchesRua && matchesRua.length > 1) {
+          // Tentar desempate pelo bairro
+          const bairroPacNorm = normalizarString(p.bairro || "");
+          const matchBairro = matchesRua.find(m => normalizarString(m.bairro || "") === bairroPacNorm);
+          
+          if (matchBairro) {
+            ref = matchBairro;
+            metodo = "Identificado por Rua + Bairro + Município";
+            kpis.por_rua_bairro_municipio++;
+          } else {
+            situacao = "REVISAR";
+            motivo = "Nome da rua ambíguo no município (múltiplos bairros)";
+            opcoes = matchesRua.map(m => ({ cep: m.cep, logradouro: m.logradouro, bairro: m.bairro, municipio: m.municipio }));
+          }
         }
       }
 
-      // Prioridade 2: Logradouro + Município (se ainda não achou)
-      if (!ref && situacao !== "REVISAR" && p.logradouro && p.cidade) {
-        const key = `${normalizarString(p.logradouro)}|${normalizarString(p.cidade)}`;
-        const matches = ruasMap.get(key);
-        if (matches && matches.length === 1) {
-          ref = matches[0];
-          metodo = `Identificado por ${p.logradouro} + ${p.cidade}`;
-          kpis.por_rua++;
-        } else if (matches && matches.length > 1) {
-          // Tentar filtrar pelo bairro se disponível
-          if (!isBairroVazio(p.bairro)) {
-            const normBairro = normalizarString(p.bairro!);
-            const matchBairro = matches.find(m => normalizarString(m.bairro || "") === normBairro);
-            if (matchBairro) {
-              ref = matchBairro;
-              metodo = `Identificado por ${p.logradouro} + ${p.bairro} + ${p.cidade}`;
-              kpis.por_rua_bairro_municipio++;
-            } else {
-              situacao = "REVISAR";
-              motivo = "Logradouro ambíguo no município (múltiplos bairros)";
-              opcoes = matches.map(m => ({ cep: m.cep, logradouro: m.logradouro, bairro: m.bairro, municipio: m.municipio }));
-            }
-          } else {
-            situacao = "REVISAR";
-            motivo = "Logradouro ambíguo no município";
-            opcoes = matches.map(m => ({ cep: m.cep, logradouro: m.logradouro, bairro: m.bairro, municipio: m.municipio }));
-          }
+      // --- FASE 2: Identificação pelo CEP (Fallback ou Refinamento) ---
+      if (!ref && situacao !== "REVISAR" && cepPac.length === 8) {
+        const matchesCEP = cepsMap.get(cepPac);
+        if (matchesCEP && matchesCEP.length === 1) {
+          ref = matchesCEP[0];
+          metodo = "Identificado pelo CEP";
+          kpis.por_cep++;
+        } else if (matchesCEP && matchesCEP.length > 1) {
+          situacao = "REVISAR";
+          motivo = "CEP aponta para múltiplos logradouros/bairros na base";
+          opcoes = matchesCEP.map(m => ({ cep: m.cep, logradouro: m.logradouro, bairro: m.bairro, municipio: m.municipio }));
         }
       }
 
