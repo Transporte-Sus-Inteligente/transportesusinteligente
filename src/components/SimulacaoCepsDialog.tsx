@@ -65,7 +65,8 @@ export function SimulacaoCepsDialog({ open, onOpenChange, data }: SimulacaoCepsD
       ["CAMPOS QUE SERÃO CORRIGIDOS", ""],
       ["CEPs", kpis.ceps_corrigidos],
       ["Logradouros", kpis.ruas_corrigidas],
-      ["Municípios", kpis.municipios_corrigidos]
+      ["Municípios", kpis.municipios_corrigidos],
+      ["Campos preenchidos que seriam APAGADOS", kpis.campos_apagados]
     ];
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(resumoData), "Resumo");
 
@@ -145,8 +146,9 @@ export function SimulacaoCepsDialog({ open, onOpenChange, data }: SimulacaoCepsD
             <div className="space-y-1">
               <div className="font-bold text-muted-foreground uppercase tracking-wider">Identificação</div>
               <div className="flex justify-between"><span>Por CEP:</span> <span className="font-bold">{kpis.por_cep}</span></div>
-              <div className="flex justify-between"><span>Por Rua + Mun:</span> <span className="font-bold">{kpis.por_rua}</span></div>
+              <div className="flex justify-between"><span>Por Nome da Rua:</span> <span className="font-bold">{kpis.por_rua}</span></div>
               <div className="flex justify-between"><span>Por Rua+Bairro:</span> <span className="font-bold">{kpis.por_rua_bairro_municipio}</span></div>
+              <div className="flex justify-between"><span>Conflitos CEP/Rua:</span> <span className="font-bold text-warning">{kpis.conflitos_cep_rua}</span></div>
             </div>
             <div className="space-y-1">
               <div className="font-bold text-muted-foreground uppercase tracking-wider">Impacto em Bairros</div>
@@ -159,6 +161,7 @@ export function SimulacaoCepsDialog({ open, onOpenChange, data }: SimulacaoCepsD
               <div className="flex justify-between"><span>CEPs Corrigidos:</span> <span className="font-bold">{kpis.ceps_corrigidos}</span></div>
               <div className="flex justify-between"><span>Ruas Padronizadas:</span> <span className="font-bold">{kpis.ruas_corrigidas}</span></div>
               <div className="flex justify-between"><span>Municípios Corrigidos:</span> <span className="font-bold">{kpis.municipios_corrigidos}</span></div>
+              <div className="flex justify-between"><span>Dados Apagados:</span> <span className={`font-bold ${kpis.campos_apagados > 0 ? 'text-danger' : 'text-success'}`}>{kpis.campos_apagados}</span></div>
             </div>
           </div>
 
@@ -248,8 +251,13 @@ export function SimulacaoCepsDialog({ open, onOpenChange, data }: SimulacaoCepsD
                             <td className="px-4 py-3">
                               <div className="flex flex-col gap-1">
                                 <span className="text-[10px] font-medium bg-muted px-1.5 py-0.5 rounded border self-start">
-                                  {r.metodo || r.motivo || "—"}
+                                  {r.metodo}
                                 </span>
+                                {r.motivo && (
+                                  <span className="text-[9px] text-warning italic leading-tight">
+                                    {r.motivo}
+                                  </span>
+                                )}
                               </div>
                             </td>
                             <td className="px-4 py-3">
