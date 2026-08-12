@@ -52,6 +52,7 @@ function Dashboard() {
   const [backupStatus, setBackupStatus] = useState<any>(null);
   const [resetStatus, setResetStatus] = useState<any>(null);
   const [resetSimulacao, setResetSimulacao] = useState<any>(null);
+
   const { data: rows = [], isLoading } = useQuery({
     queryKey: ["agendamentos"],
     queryFn: listarAgendamentos,
@@ -64,7 +65,6 @@ function Dashboard() {
     } catch (e) {
       // erro já tratado na lib
     } finally {
-      // Não resetamos imediatamente para o usuário ver o resultado final se quiser
       setTimeout(() => setBackupStatus(null), 5000);
     }
   };
@@ -72,7 +72,7 @@ function Dashboard() {
   const handleResetSimulacao = async () => {
     try {
       setResetStatus({ loading: true });
-      const stats = await executarResetAgendamentos(true); // true = simular
+      const stats = await executarResetAgendamentos(true);
       if (stats.success) {
         setResetSimulacao(stats);
       }
@@ -85,7 +85,7 @@ function Dashboard() {
     if (!resetSimulacao) return;
     try {
       setResetStatus({ loading: true });
-      const stats = await executarResetAgendamentos(false); // false = real
+      const stats = await executarResetAgendamentos(false);
       if (stats.success) {
         toast.success("Reset concluído com sucesso.");
         window.location.reload();
@@ -291,28 +291,6 @@ function Dashboard() {
                     className="bg-destructive text-destructive-foreground hover:bg-destructive/90 min-w-[160px]"
                   >
                     {resetStatus?.loading ? "Processando..." : "CONFIRMAR RESET"}
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-                    
-                    <p className="font-bold text-destructive">
-                      ESTA OPERAÇÃO NÃO EXCLUIRÁ PACIENTES.
-                    </p>
-                    
-                    <p>
-                      Todos os 1.479 agendamentos (incluindo testes e duplicidades) serão removidos permanentemente. 
-                      Os dados de Pacientes, Unidades, Veículos e Motoristas permanecerão intactos.
-                    </p>
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                  <AlertDialogAction 
-                    onClick={handleReset}
-                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                  >
-                    CONFIRMAR RESET
                   </AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>
