@@ -37,10 +37,22 @@ function Dashboard() {
   const today = new Date().toISOString().slice(0, 10);
   const [inicio, setInicio] = useState(today);
   const [fim, setFim] = useState(today);
+  const [backingUp, setBackingUp] = useState(false);
   const { data: rows = [], isLoading } = useQuery({
     queryKey: ["agendamentos"],
     queryFn: listarAgendamentos,
   });
+
+  const handleBackup = async () => {
+    try {
+      setBackingUp(true);
+      await runBackupAndDiagnostic();
+    } catch (e) {
+      // erro já tratado na lib
+    } finally {
+      setBackingUp(false);
+    }
+  };
 
   const noPeriodo = rows.filter((r) => r.data_viagem >= inicio && r.data_viagem <= fim);
   const ativos = noPeriodo.filter((r) => r.status !== "Cancelado");
