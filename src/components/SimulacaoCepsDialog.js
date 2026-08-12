@@ -9,7 +9,7 @@ export function SimulacaoCepsDialog({ open, onOpenChange, data }) {
     if (!data)
         return null;
     const { kpis, resultados } = data;
-    const filtrar = (status) => resultados.filter(r => r.resultado === status);
+    const filtrar = (status) => resultados.filter((r) => r.resultado === status);
     const downloadExcel = () => {
         const wb = XLSX.utils.book_new();
         // 1. Resumo
@@ -49,7 +49,7 @@ export function SimulacaoCepsDialog({ open, onOpenChange, data }) {
         ];
         abas.forEach(aba => {
             const items = filtrar(aba.id);
-            const sheetData = items.map(r => ({
+            const sheetData = items.map((r) => ({
                 "Paciente ID": r.paciente_id,
                 "Paciente": r.nome,
                 "CPF": r.cpf,
@@ -162,7 +162,7 @@ export function SimulacaoCepsDialog({ open, onOpenChange, data }) {
                       </tr>
                     </thead>
                     <tbody className="divide-y bg-background">
-                      {filtrar(activeTab).length === 0 ? (<tr><td colSpan={5} className="px-6 py-10 text-center text-muted-foreground">Nenhum registro nesta categoria.</td></tr>) : (filtrar(activeTab).map(r => (<tr key={r.id} className="hover:bg-muted/30 transition-colors">
+                      {filtrar(activeTab).length === 0 ? (<tr><td colSpan={5} className="px-6 py-10 text-center text-muted-foreground">Nenhum registro nesta categoria.</td></tr>) : (filtrar(activeTab).map((r) => (<tr key={r.id} className="hover:bg-muted/30 transition-colors">
                             <td className="px-4 py-3">
                               <div className="font-bold">{r.nome}</div>
                               <div className="text-[10px] text-muted-foreground">{r.cpf} • ID: {r.paciente_id}</div>
@@ -210,7 +210,7 @@ export function SimulacaoCepsDialog({ open, onOpenChange, data }) {
                             </td>
                             <td className="px-4 py-3">
                               <div className="flex flex-wrap gap-1">
-                                {r.campos_alterados.map(c => (<span key={c} className="text-[9px] font-bold bg-info/10 text-info px-1.5 py-0.5 rounded border border-info/20">
+                                {r.campos_alterados.map((c) => (<span key={c} className="text-[9px] font-bold bg-info/10 text-info px-1.5 py-0.5 rounded border border-info/20">
                                     {c}
                                   </span>))}
                                 {r.campos_alterados.length === 0 && <span className="text-muted-foreground">—</span>}
