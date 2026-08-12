@@ -65,6 +65,8 @@ export async function executarResetAgendamentos(simular: boolean = true): Promis
     stats.pacientesDepois = result.pacientes_preservados;
     stats.unidadesAntes = result.unidades_antes;
     stats.unidadesDepois = result.unidades_preservadas;
+    stats.trechosRemovidos = result.trechos_removidos;
+    stats.historicoRemovido = result.historico_removido;
     stats.simulacao = result.simulacao;
     
     // 4. Coletar contagens reais pós-execução (se não for simulação) para dupla checagem
