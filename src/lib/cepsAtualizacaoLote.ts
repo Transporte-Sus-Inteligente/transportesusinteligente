@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { normalizarCEP } from "./cep";
+import { normalizarCEP, formatarCEP } from "./cep";
 import { normalizarString } from "./cepsPadronizacao";
 
 export type ResultadoSimulacao = {
