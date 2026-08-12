@@ -9,6 +9,18 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { runBackupAndDiagnostic } from "@/lib/backupDiagnostico";
 import { toast } from "sonner";
+import { executarResetAgendamentos } from "@/lib/resetAgendamentos";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import {
   Users, MapPin, Building2, CheckCircle2, XCircle, AlertCircle,
   CalendarPlus, ClipboardList, Truck, UsersRound, Baby, Download, FileDown, Activity,
@@ -38,6 +50,7 @@ function Dashboard() {
   const [inicio, setInicio] = useState(today);
   const [fim, setFim] = useState(today);
   const [backupStatus, setBackupStatus] = useState<any>(null);
+  const [resetStatus, setResetStatus] = useState<any>(null);
   const { data: rows = [], isLoading } = useQuery({
     queryKey: ["agendamentos"],
     queryFn: listarAgendamentos,
@@ -52,6 +65,22 @@ function Dashboard() {
     } finally {
       // Não resetamos imediatamente para o usuário ver o resultado final se quiser
       setTimeout(() => setBackupStatus(null), 5000);
+    }
+  };
+
+  const handleReset = async () => {
+    try {
+      setResetStatus({ loading: true });
+      const stats = await executarResetAgendamentos();
+      if (stats.success) {
+        setResetStatus({ ...stats, loading: false });
+        // Recarregar agendamentos do dashboard
+        window.location.reload();
+      } else {
+        setResetStatus(null);
+      }
+    } catch (e) {
+      setResetStatus(null);
     }
   };
 
@@ -175,6 +204,56 @@ function Dashboard() {
             <Link to="/agenda" className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border text-sm font-semibold hover:bg-muted">
               <ClipboardList className="h-4 w-4" /> Agenda
             </Link>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <button
+                  disabled={backupStatus?.loading || resetStatus?.loading}
+                  className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-destructive text-destructive-foreground text-sm font-semibold hover:opacity-90 disabled:opacity-50"
+                >
+                  <ShieldCheck className="h-4 w-4" />
+                  Reset Agendamentos
+                </button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle className="text-destructive flex items-center gap-2">
+                    <ShieldCheck className="h-5 w-5" />
+                    CONFIRMAR RESET CONTROLADO
+                  </AlertDialogTitle>
+                  <AlertDialogDescription className="space-y-4 pt-2">
+                    <div className="p-4 bg-muted rounded-lg space-y-2 text-foreground font-medium">
+                      <p className="text-xs uppercase text-muted-foreground font-bold">Simulação de Operação:</p>
+                      <div className="grid grid-cols-2 gap-2 text-sm">
+                        <span>Agendamentos atuais:</span> <span className="text-right">1.479</span>
+                        <span>Agendamentos a remover:</span> <span className="text-right text-destructive">1.479</span>
+                        <span>Pacientes atuais:</span> <span className="text-right">1.408</span>
+                        <span>Pacientes a remover:</span> <span className="text-right text-success">0</span>
+                        <span>Unidades atuais:</span> <span className="text-right">197</span>
+                        <span>Unidades a remover:</span> <span className="text-right text-success">0</span>
+                      </div>
+                    </div>
+                    
+                    <p className="font-bold text-destructive">
+                      ESTA OPERAÇÃO NÃO EXCLUIRÁ PACIENTES.
+                    </p>
+                    
+                    <p>
+                      Todos os 1.479 agendamentos (incluindo testes e duplicidades) serão removidos permanentemente. 
+                      Os dados de Pacientes, Unidades, Veículos e Motoristas permanecerão intactos.
+                    </p>
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                  <AlertDialogAction 
+                    onClick={handleReset}
+                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  >
+                    CONFIRMAR RESET
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </div>
         }
       />

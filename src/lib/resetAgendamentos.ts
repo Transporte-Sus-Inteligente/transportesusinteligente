@@ -70,7 +70,7 @@ export async function executarResetAgendamentos(): Promise<ResetStats> {
     // 3. Execução do Reset via RPC segura ou delete direto (o banco cuida da cascata)
     // Para garantir a transação e as proteções da regra absoluta, usamos a RPC.
     
-    const { data, error } = await supabase.rpc("reset_agendamentos_controlado");
+    const { data, error } = await supabase.rpc("reset_agendamentos_controlado" as any);
 
     if (error) throw error;
 
