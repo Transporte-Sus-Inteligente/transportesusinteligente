@@ -11,8 +11,8 @@ A planilha de auditoria demonstrou falhas críticas na lógica de identificaçã
 ## Implementação Técnica
 
 ### 1. Refatoração da Lógica de Normalização (src/lib/cepsPadronizacao.ts)
-- Implementar extrairPartesEndereco: Separar logradouro de número, complemento e referência.
-- Aprimorar normalizarString: Tratamento rigoroso de abreviações e acentos.
+- Implementar `extrairPartesEndereco`: Separar logradouro de número, complemento e referência.
+- Aprimorar `normalizarString`: Tratamento rigoroso de abreviações e acentos.
 
 ### 2. Nova Inteligência de Simulação (src/lib/cepsAtualizacaoLote.ts)
 - **Fase 1: Preparação**: Indexar base VCEP por nome de rua normalizado.
