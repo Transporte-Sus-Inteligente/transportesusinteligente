@@ -11,8 +11,9 @@ import {
 import { 
   simularAtualizacaoEnderecos, 
   executarAtualizacaoEnderecos,
-  type ResultadoSimulacao
+  type RespostaSimulacao
 } from "@/lib/cepsAtualizacaoLote";
+import { SimulacaoCepsDialog } from "@/components/SimulacaoCepsDialog";
 import { 
   FileSpreadsheet, 
   Upload, 
@@ -38,6 +39,8 @@ export const Route = createFileRoute("/ceps")({
 function CepsPage() {
   const qc = useQueryClient();
   const [importOpen, setImportOpen] = useState(false);
+  const [simulacaoOpen, setSimulacaoOpen] = useState(false);
+  const [simulacaoData, setSimulacaoData] = useState<RespostaSimulacao | null>(null);
   const [cepBusca, setCepBusca] = useState("");
   const [resultadoBusca, setResultadoBusca] = useState<any>(null);
 
@@ -80,10 +83,16 @@ function CepsPage() {
           <div className="flex gap-2">
             <button
               onClick={async () => {
-                const toastId = toast.loading("Simulando...");
-                const res = await simularAtualizacaoEnderecos({ data: undefined });
-                toast.dismiss(toastId);
-                toast.info(`Simulação: ${res.filter((r: ResultadoSimulacao) => r.resultado === "ATUALIZAR").length} registros prontos para correção.`);
+                const toastId = toast.loading("Simulando auditoria de endereços...");
+                try {
+                  const res = await simularAtualizacaoEnderecos({ data: undefined });
+                  toast.dismiss(toastId);
+                  setSimulacaoData(res);
+                  setSimulacaoOpen(true);
+                } catch (e) {
+                  toast.dismiss(toastId);
+                  toast.error("Erro ao simular auditoria");
+                }
               }}
               className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-info text-info-foreground text-sm font-semibold hover:opacity-90 disabled:opacity-50"
             >
@@ -218,6 +227,12 @@ function CepsPage() {
         open={importOpen} 
         onOpenChange={setImportOpen} 
         onSuccess={() => qc.invalidateQueries({ queryKey: ["ceps_importacoes"] })}
+      />
+
+      <SimulacaoCepsDialog
+        open={simulacaoOpen}
+        onOpenChange={setSimulacaoOpen}
+        data={simulacaoData}
       />
     </div>
   );
