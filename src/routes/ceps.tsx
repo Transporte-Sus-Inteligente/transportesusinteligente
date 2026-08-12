@@ -6,8 +6,13 @@ import { PageHeader } from "@/components/AppShell";
 import { 
   listarImportacoesCep, 
   corrigirPacientesPorCeps,
-  buscarCepLocal 
+  buscarCepLocal
 } from "@/lib/ceps.functions";
+import { 
+  simularAtualizacaoEnderecos, 
+  executarAtualizacaoEnderecos,
+  type ResultadoSimulacao
+} from "@/lib/cepsAtualizacaoLote";
 import { 
   FileSpreadsheet, 
   Upload, 
@@ -74,12 +79,16 @@ function CepsPage() {
         actions={
           <div className="flex gap-2">
             <button
-              onClick={() => corrigirMut.mutate(undefined)}
-              disabled={corrigirMut.isPending}
+              onClick={async () => {
+                const toastId = toast.loading("Simulando...");
+                const res = await simularAtualizacaoEnderecos({ data: undefined });
+                toast.dismiss(toastId);
+                toast.info(`Simulação: ${res.filter((r: ResultadoSimulacao) => r.resultado === "ATUALIZAR").length} registros prontos para correção.`);
+              }}
               className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-info text-info-foreground text-sm font-semibold hover:opacity-90 disabled:opacity-50"
             >
-              <RefreshCcw className={`h-4 w-4 ${corrigirMut.isPending ? "animate-spin" : ""}`} />
-              Reconciliar Todos
+              <RefreshCcw className="h-4 w-4" />
+              Simular Correções
             </button>
             <button
               onClick={() => setImportOpen(true)}

@@ -155,11 +155,27 @@ export async function listarAgendamentosPorTipo(
   if (tipo !== "todos") q = q.eq("tipo_transporte", tipo);
   const { data, error } = await q;
   if (error) throw error;
+
+  // Pegar referências de CEP para preencher bairros vazios via Base de CEP (Fonte Oficial)
+  const cepsParaBuscar = Array.from(new Set(
+    (data ?? [])
+      .filter(r => !r.bairro && r.cep && r.cep.replace(/\D/g, "").length === 8)
+      .map(r => r.cep!.replace(/\D/g, ""))
+  ));
+
+  let refMap = new Map<string, string>();
+  if (cepsParaBuscar.length > 0) {
+    const { data: refs } = await supabase
+      .from("ceps_referencia")
+      .select("cep, bairro")
+      .in("cep", cepsParaBuscar);
+    if (refs) refMap = new Map(refs.map(r => [r.cep, r.bairro || ""]));
+  }
   
-  // Normaliza o retorno para incluir o tipo de veículo diretamente no agendamento para facilitar o uso na UI
   return (data ?? []).map(r => ({
     ...r,
-    veiculo_tipo: (r.veiculos as any)?.tipo || null
+    veiculo_tipo: (r as any).veiculos?.tipo || null,
+    bairro_base: r.bairro || refMap.get(r.cep?.replace(/\D/g, "") || "") || null
   }));
 }
 

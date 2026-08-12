@@ -160,7 +160,9 @@ function BaseDados() {
       if (filtrosMun.size > 0 && !filtrosMun.has(r.municipio_destino || "")) return false;
       if (filtrosHor.size > 0 && !filtrosHor.has((r.horario_procedimento || "").slice(0, 5))) return false;
       if (filtrosUni.size > 0 && !filtrosUni.has(r.unidade_destino || "")) return false;
-      if (filtrosBai.size > 0 && !filtrosBai.has(r.bairro || "Não informado")) return false;
+      const bairroExibido = r.bairro || (r as any).bairro_base || "Não informado";
+      if (filtrosBai.size > 0 && !filtrosBai.has(bairroExibido)) return false;
+
       
       const exigeMot = motoristaEhObrigatorio((r as any).veiculo_tipo);
       const situacaoAg = !temTransporte ? "sem_veiculo" : ((!exigeMot || !!(r.motorista_id || r.motorista_nome)) ? "completo" : "sem_motorista");
@@ -1763,7 +1765,7 @@ function DataFlatTable({
                     </TooltipProvider>
                   </td>
                   <td className="px-2 py-3 text-muted-foreground uppercase text-[10px] font-bold">
-                    {r.bairro || "Não informado"}
+                    {r.bairro || (r as any).bairro_base || "Não informado"}
                   </td>
                   <td className="px-2 py-3 text-muted-foreground uppercase text-[10px] font-bold">
                     {r.municipio_destino}
