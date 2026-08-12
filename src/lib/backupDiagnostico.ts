@@ -2,6 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { saveAs } from "file-saver";
 import * as XLSX from "xlsx";
 import { toast } from "sonner";
+import { Database } from "@/integrations/supabase/types";
 
 export interface BackupStatus {
   pacientes: number;
@@ -15,11 +16,13 @@ export interface BackupStatus {
   error?: string;
 }
 
+type PublicTable = keyof Database['public']['Tables'];
+
 /**
  * Função genérica para buscar todos os registros de uma tabela com paginação real
  */
 async function fetchAll<T>(
-  tableName: string,
+  tableName: PublicTable,
   onProgress?: (count: number, total: number) => void
 ): Promise<T[]> {
   // 1. Obter contagem exata
@@ -42,11 +45,11 @@ async function fetchAll<T>(
       .from(tableName)
       .select("*")
       .range(from, to)
-      .order('created_at', { ascending: true }); // Ordenação estável para evitar saltos
+      .order('created_at' as any, { ascending: true }); // Type cast para contornar limitações de tipo se necessário
 
     if (error) throw error;
     if (data) {
-      results.push(...(data as T[]));
+      results.push(...(data as any[]));
       from += pageSize;
       onProgress?.(results.length, total);
     } else {
