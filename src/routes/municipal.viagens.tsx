@@ -35,11 +35,11 @@ function MunicipalViagens() {
   // Agendamentos municipais SEM veículo (ainda aguardando logística)
   const semVeiculo = rows.filter((r) => r.data_viagem === data && r.status !== "Cancelado" && !r.veiculo_id);
 
-  // Viagens municipais agrupadas
-  const viagens = useMemo(() => {
-    const noDia = rows.filter((r) => r.data_viagem === data);
-    return agruparViagens(noDia, veiculos);
-  }, [rows, veiculos, data]);
+  const { data: viagens = [] } = useQuery({
+    queryKey: ["viagens-municipais-agrupadas", data, rows, veiculos],
+    queryFn: () => agruparViagens(rows.filter((r) => r.data_viagem === data), veiculos),
+    enabled: rows.length > 0 && veiculos.length > 0,
+  });
 
   return (
     <>

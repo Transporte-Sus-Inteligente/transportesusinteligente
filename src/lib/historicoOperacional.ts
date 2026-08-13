@@ -15,7 +15,7 @@ export async function getHistoricoMotorista(motoristaId: string, filtros?: {
   const veiculos = await listarVeiculos();
   
   // Agrupa todas as viagens do sistema primeiro
-  const todasViagens = agruparViagens(allRows, veiculos);
+  const todasViagens = await agruparViagens(allRows, veiculos);
   
   // Filtra as viagens deste motorista
   let viagens = todasViagens.filter(v => v.motorista_ref === `id:${motoristaId}`);
@@ -78,7 +78,7 @@ export async function getHistoricoVeiculo(veiculoId: string, filtros?: {
   const allRows = await listarAgendamentosPorTipo("todos");
   const veiculos = await listarVeiculos();
   
-  const todasViagens = agruparViagens(allRows, veiculos);
+  const todasViagens = await agruparViagens(allRows, veiculos);
   
   let viagens = todasViagens.filter(v => v.veiculo_id === veiculoId);
   

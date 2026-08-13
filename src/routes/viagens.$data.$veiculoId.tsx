@@ -32,16 +32,20 @@ function ViagemDetalhe() {
   const { data: rows = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
   const { data: veiculos = [] } = useQuery({ queryKey: ["veiculos"], queryFn: listarVeiculos });
 
+  const { data: viagens = [] } = useQuery({
+    queryKey: ["viagens-detalhe-agrupadas", data, rows, veiculos],
+    queryFn: () => agruparViagens(rows.filter((r) => r.data_viagem === data), veiculos),
+    enabled: rows.length > 0 && veiculos.length > 0,
+  });
+
   const viagem = useMemo(() => {
-    const noDia = rows.filter((r) => r.data_viagem === data);
-    const viagens = agruparViagens(noDia, veiculos);
-    return viagens.find((v) =>
+    return (viagens as any[]).find((v) =>
       v.veiculo_id === veiculoId &&
       (v.motorista_ref ?? "") === (motorista ?? "") &&
       v.horario_saida.slice(0, 5) === saida.slice(0, 5) &&
       (!retorno || v.horario_retorno_previsto.slice(0, 5) === retorno.slice(0, 5)),
     ) ?? null;
-  }, [rows, veiculos, data, veiculoId, motorista, saida, retorno]);
+  }, [viagens, veiculoId, motorista, saida, retorno]);
 
   const pacientesOrdenados = useMemo(() => {
     if (!viagem) return [];
