@@ -292,7 +292,7 @@ function ViagemDetalhe() {
 
 
         {/* Bloco em branco para o motorista preencher acompanhantes */}
-        {viagem.pacientes.map((r, i) => {
+        {(viagem.pacientes || []).map((r: any, i: number) => {
           const qtd = getAcompanhantes(r).length;
           if (qtd === 0) return null;
           return (

@@ -192,7 +192,7 @@ export function HistoricoVeiculoTab({ veiculoId, veiculoNome }: { veiculoId: str
             ) : (
               <ul className="divide-y max-h-[400px] overflow-y-auto">
                 {/* Viagens Programadas Afetadas */}
-                {historico?.viagensProgramadas?.map((v, i) => (
+                {historico?.viagensProgramadas?.map((v: any, i: number) => (
                   <li key={`prog-${i}`} className={`p-3 text-xs ${!disponibilidade.disponivel ? "bg-destructive/5 border-l-4 border-destructive" : "bg-primary/5 border-l-4 border-primary"}`}>
                     <div className="flex justify-between mb-1">
                       <span className="font-bold">{format(new Date(v.data_viagem + "T12:00:00"), "dd/MM/yyyy")}</span>
@@ -211,7 +211,7 @@ export function HistoricoVeiculoTab({ veiculoId, veiculoNome }: { veiculoId: str
                 ))}
 
                 {/* Viagens Realizadas */}
-                {historico?.viagensRealizadas.map((v, i) => (
+                {historico?.viagensRealizadas.map((v: any, i: number) => (
                   <li key={`real-${i}`} className="p-3 hover:bg-muted/30 text-xs">
                     <div className="flex justify-between mb-1">
                       <span className="font-semibold">{format(new Date(v.data_viagem + "T12:00:00"), "dd/MM/yyyy")}</span>

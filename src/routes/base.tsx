@@ -332,7 +332,7 @@ function BaseDados() {
             </button>
             {selecionados.size > 0 && (
               <button
-                onClick={() => {
+                onClick={async () => {
                   const items = rows.filter(r => selecionados.has(r.id));
                   const veiculosList = (qc.getQueryData(["veiculos"]) as any[]) || [];
                   const vgs = await agruparViagens(items, veiculosList);
