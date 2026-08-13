@@ -5,8 +5,9 @@ import { listarAgendamentos, getAcompanhantes } from "@/lib/agendamentos";
 import { listarVeiculos } from "@/lib/veiculos";
 import { agruparViagens } from "@/lib/viagens";
 import { formatarDataBR, gerarRelatorioViagemPDF, gerarRelatorioCompactoPDF, gerarListaEmbarquePDF } from "@/lib/exporters";
+import { FolhaSaidaPreviewDialog } from "@/components/FolhaSaidaPreviewDialog";
 import { ordemSugeridaRota, agruparParadasRota, detectarProximidade, MOTIVO_LABEL, NIVEL_LABEL, type AgendamentoProximo } from "@/lib/proximidade";
-import { Printer, FileDown, ArrowLeft, MapPin, Info } from "lucide-react";
+import { Printer, FileDown, ArrowLeft, MapPin, Info, ClipboardCheck } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 
 export const Route = createFileRoute("/viagens/$data/$veiculoId")({
@@ -26,6 +27,7 @@ function ViagemDetalhe() {
   const { data, veiculoId } = Route.useParams();
   const { motorista, saida, retorno } = Route.useSearch();
   const nav = useNavigate();
+  const [folhaSaidaOpen, setFolhaSaidaOpen] = useState(false);
 
   const { data: rows = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
   const { data: veiculos = [] } = useQuery({ queryKey: ["veiculos"], queryFn: listarVeiculos });
@@ -119,8 +121,15 @@ function ViagemDetalhe() {
           <button onClick={() => gerarRelatorioViagemPDF(viagem)} className="inline-flex items-center gap-1.5 h-9 px-3 rounded bg-primary text-primary-foreground text-xs" title="Relatório operacional completo com rota sugerida, blocos e observações"><FileDown className="h-3.5 w-3.5" /> Relatório Completo</button>
           <button onClick={() => gerarRelatorioCompactoPDF(viagem)} className="inline-flex items-center gap-1.5 h-9 px-3 rounded bg-emerald-600 text-white text-xs" title="Somente dados do paciente — economia de folhas"><FileDown className="h-3.5 w-3.5" /> Relatório Compacto</button>
           <button onClick={() => gerarListaEmbarquePDF(viagem)} className="inline-flex items-center gap-1.5 h-9 px-3 rounded bg-amber-500 text-white text-xs" title="Para o motorista — com acompanhantes e espaço para assinatura/horários"><FileDown className="h-3.5 w-3.5" /> Lista de Embarque</button>
+          <button onClick={() => setFolhaSaidaOpen(true)} className="inline-flex items-center gap-1.5 h-9 px-3 rounded bg-blue-600 text-white text-xs font-semibold shadow-sm hover:bg-blue-700 transition-colors" title="Gerar Folha de Saída oficial do motorista"><ClipboardCheck className="h-3.5 w-3.5" /> Gerar Folha de Saída</button>
         </div>
       </div>
+
+      <FolhaSaidaPreviewDialog 
+        open={folhaSaidaOpen} 
+        onOpenChange={setFolhaSaidaOpen} 
+        viagem={viagem} 
+      />
 
       <article className="max-w-4xl mx-auto px-8 py-8 print:p-0 print:max-w-none">
         <header className="text-center mb-4">

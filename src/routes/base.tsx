@@ -25,10 +25,11 @@ import {
   CalendarPlus, AlertTriangle, Info, Lock, Users, 
   ChevronDown, ChevronRight, SlidersHorizontal, Clock, 
   Car, Calendar, ChevronLeft, Search, Filter, MoreHorizontal,
-  HeartPulse, Stethoscope, ClipboardList, Upload, AlertCircle, Check, FileSpreadsheet, Trash2
+  HeartPulse, Stethoscope, ClipboardList, Upload, AlertCircle, Check, FileSpreadsheet, Trash2, ClipboardCheck
 } from "lucide-react";
 import { UnidadeCombobox, MunicipioCombobox } from "@/components/UnidadeCombobox";
-import { localizarViagemPorHorarioPaciente, viagensDoVeiculoNaData, type ViagemExistente } from "@/lib/viagens";
+import { localizarViagemPorHorarioPaciente, viagensDoVeiculoNaData, type ViagemExistente, agruparViagens, type Viagem } from "@/lib/viagens";
+import { FolhaSaidaPreviewDialog } from "@/components/FolhaSaidaPreviewDialog";
 import { detectarProximidade, MOTIVO_LABEL, type AgendamentoProximo } from "@/lib/proximidade";
 import { useAuth } from "@/lib/auth";
 import { LoteTransporteDialog } from "@/components/LoteTransporteDialog";
@@ -128,6 +129,8 @@ function BaseDados() {
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
   const [loteOpen, setLoteOpen] = useState(false);
   const [limpezaOpen, setLimpezaOpen] = useState(false);
+  const [folhaSaidaOpen, setFolhaSaidaOpen] = useState(false);
+  const [viagemSelecionada, setViagemSelecionada] = useState<Viagem | null>(null);
 
   const [planejarPorVeiculoOpen, setPlanejarPorVeiculoOpen] = useState(false);
   const [apoioOpen, setApoioOpen] = useState(false);
@@ -327,6 +330,28 @@ function BaseDados() {
             >
               <Trash2 className="h-4 w-4" /> Limpeza
             </button>
+            {selecionados.size > 0 && (
+              <button
+                onClick={() => {
+                  const items = rows.filter(r => selecionados.has(r.id));
+                  const veiculosList = (qc.getQueryData(["veiculos"]) as any[]) || [];
+                  const vgs = agruparViagens(items, veiculosList);
+                  if (vgs.length > 1) {
+                    toast.error("Selecione apenas agendamentos de uma mesma viagem para gerar a folha.");
+                    return;
+                  }
+                  if (vgs.length === 0) {
+                    toast.error("Nenhuma viagem identificada nos selecionados.");
+                    return;
+                  }
+                  setViagemSelecionada(vgs[0]);
+                  setFolhaSaidaOpen(true);
+                }}
+                className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 shadow-sm"
+              >
+                <ClipboardCheck className="h-4 w-4" /> Folha de Saída ({selecionados.size})
+              </button>
+            )}
           </div>
 
         }
@@ -334,6 +359,13 @@ function BaseDados() {
 
 
       <div className="p-8 space-y-6 pb-28">
+        {viagemSelecionada && (
+          <FolhaSaidaPreviewDialog 
+            open={folhaSaidaOpen} 
+            onOpenChange={setFolhaSaidaOpen} 
+            viagem={viagemSelecionada} 
+          />
+        )}
         {/* Navegação entre datas */}
         <DateNavigator 
           data={data} 
