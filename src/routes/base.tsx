@@ -332,10 +332,10 @@ function BaseDados() {
             </button>
             {selecionados.size > 0 && (
               <button
-                onClick={() => {
+                onClick={async () => {
                   const items = rows.filter(r => selecionados.has(r.id));
                   const veiculosList = (qc.getQueryData(["veiculos"]) as any[]) || [];
-                  const vgs = agruparViagens(items, veiculosList);
+                  const vgs = await agruparViagens(items, veiculosList);
                   if (vgs.length > 1) {
                     toast.error("Selecione apenas agendamentos de uma mesma viagem para gerar a folha.");
                     return;

@@ -146,6 +146,11 @@ export async function listarAgendamentosPorTipo(
     .from("agendamentos")
     .select(`
       *,
+      pacientes!paciente_id (
+        id, nome, cpf, cns, telefone, data_nascimento,
+        cep, logradouro, numero, complemento, bairro, cidade, estado,
+        comorbidades
+      ),
       veiculos:veiculo_id (
         tipo
       )
@@ -172,11 +177,26 @@ export async function listarAgendamentosPorTipo(
     if (refs) refMap = new Map(refs.map(r => [r.cep, r.bairro || ""]));
   }
   
-  return (data ?? []).map(r => ({
-    ...r,
-    veiculo_tipo: (r as any).veiculos?.tipo || null,
-    bairro_base: r.bairro || refMap.get(r.cep?.replace(/\D/g, "") || "") || null
-  }));
+  return (data ?? []).map(r => {
+    const p = (r as any).pacientes;
+    const bairroOficial = p?.bairro || r.bairro || refMap.get(r.cep?.replace(/\D/g, "") || "") || null;
+    
+    return {
+      ...r,
+      // Dados do paciente sempre da fonte oficial
+      nome_paciente: p?.nome || r.nome_paciente,
+      cpf: p?.cpf || r.cpf,
+      telefone: p?.telefone || r.telefone,
+      bairro: bairroOficial,
+      logradouro: p?.logradouro || r.logradouro,
+      numero: p?.numero || r.numero,
+      complemento: p?.complemento || r.complemento,
+      cidade: p?.cidade || r.cidade,
+      // Metadados
+      veiculo_tipo: (r as any).veiculos?.tipo || null,
+      bairro_base: bairroOficial
+    };
+  });
 }
 
 export async function criarAgendamento(input: AgendamentoInsert) {

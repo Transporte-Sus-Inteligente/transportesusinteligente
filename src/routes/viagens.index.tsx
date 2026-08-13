@@ -39,10 +39,11 @@ function ViagensPage() {
   const { data: rows = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
   const { data: veiculos = [] } = useQuery({ queryKey: ["veiculos"], queryFn: listarVeiculos });
 
-  const viagens = useMemo(() => {
-    const noDia = rows.filter((r) => r.data_viagem === data);
-    return agruparViagens(noDia, veiculos);
-  }, [rows, veiculos, data]);
+  const { data: viagens = [] } = useQuery({
+    queryKey: ["viagens-agrupadas", data, rows, veiculos],
+    queryFn: () => agruparViagens(rows.filter((r) => r.data_viagem === data), veiculos),
+    enabled: rows.length > 0 && veiculos.length > 0,
+  });
 
   const filtradas = viagens.filter((v) => {
     if (filtroVeiculo && !`${v.veiculo_nome} ${v.veiculo_placa}`.toLowerCase().includes(filtroVeiculo.toLowerCase())) return false;

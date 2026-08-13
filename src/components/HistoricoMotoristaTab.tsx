@@ -134,7 +134,7 @@ export function HistoricoMotoristaTab({ motoristaId }: { motoristaId: string }) 
               <div className="p-8 text-center text-xs text-muted-foreground">Nenhuma viagem realizada no período.</div>
             ) : (
               <ul className="divide-y max-h-[500px] overflow-y-auto">
-                {historico?.viagensRealizadas.map((v, i) => (
+                {historico?.viagensRealizadas.map((v: any, i: number) => (
                   <li key={i} className="p-4 hover:bg-muted/30 text-xs">
                     <div className="flex justify-between items-start mb-2">
                       <div className="font-bold text-sm">
@@ -172,7 +172,7 @@ export function HistoricoMotoristaTab({ motoristaId }: { motoristaId: string }) 
               <div className="p-8 text-center text-xs text-muted-foreground">Sem viagens programadas.</div>
             ) : (
               <ul className="divide-y max-h-[500px] overflow-y-auto">
-                {historico?.viagensProgramadas.map((v, i) => (
+                {historico?.viagensProgramadas.map((v: any, i: number) => (
                   <li key={i} className="p-4 bg-primary/5 hover:bg-primary/10 text-xs border-l-4 border-primary">
                     <div className="flex justify-between items-start mb-2">
                       <div className="font-bold text-sm text-primary">

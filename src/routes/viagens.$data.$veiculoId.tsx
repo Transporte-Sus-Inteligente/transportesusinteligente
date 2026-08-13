@@ -32,20 +32,24 @@ function ViagemDetalhe() {
   const { data: rows = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
   const { data: veiculos = [] } = useQuery({ queryKey: ["veiculos"], queryFn: listarVeiculos });
 
+  const { data: viagens = [] } = useQuery({
+    queryKey: ["viagens-detalhe-agrupadas", data, rows, veiculos],
+    queryFn: () => agruparViagens(rows.filter((r) => r.data_viagem === data), veiculos),
+    enabled: rows.length > 0 && veiculos.length > 0,
+  });
+
   const viagem = useMemo(() => {
-    const noDia = rows.filter((r) => r.data_viagem === data);
-    const viagens = agruparViagens(noDia, veiculos);
-    return viagens.find((v) =>
+    return (viagens as any[]).find((v) =>
       v.veiculo_id === veiculoId &&
       (v.motorista_ref ?? "") === (motorista ?? "") &&
       v.horario_saida.slice(0, 5) === saida.slice(0, 5) &&
       (!retorno || v.horario_retorno_previsto.slice(0, 5) === retorno.slice(0, 5)),
     ) ?? null;
-  }, [rows, veiculos, data, veiculoId, motorista, saida, retorno]);
+  }, [viagens, veiculoId, motorista, saida, retorno]);
 
   const pacientesOrdenados = useMemo(() => {
     if (!viagem) return [];
-    return ordemSugeridaRota(viagem.pacientes, (r) => ({
+    return ordemSugeridaRota(viagem.pacientes as any[], (r: any) => ({
       municipio: r.municipio_destino,
       unidade: r.unidade_destino,
       bairro: null,
@@ -57,7 +61,7 @@ function ViagemDetalhe() {
   // Paradas por município + unidade (rota por parada, não por paciente)
   const paradasIda = useMemo(() => {
     if (!viagem) return [];
-    return agruparParadasRota(viagem.pacientes, (r) => ({
+    return agruparParadasRota(viagem.pacientes as any[], (r: any) => ({
       municipio: r.municipio_destino,
       unidade: r.unidade_destino,
       bairro: null,
@@ -78,9 +82,9 @@ function ViagemDetalhe() {
   const [proximos, setProximos] = useState<AgendamentoProximo[]>([]);
   useEffect(() => {
     if (!viagem) { setProximos([]); return; }
-    const idsViagem = new Set(viagem.pacientes.map((p) => p.id));
+    const idsViagem = new Set((viagem.pacientes as any[]).map((p: any) => p.id));
     // Usa o destino principal como referência base
-    const base = viagem.pacientes[0];
+    const base = (viagem.pacientes as any[])[0];
     if (!base) { setProximos([]); return; }
     let cancel = false;
     detectarProximidade({
@@ -90,9 +94,9 @@ function ViagemDetalhe() {
       bairro_destino: base.bairro,
       cep_destino: base.cep,
       horario_procedimento: base.horario_procedimento,
-    }).then((r) => {
+    }).then((r: any[]) => {
       if (cancel) return;
-      setProximos(r.filter((p) => !idsViagem.has(p.agendamento.id)));
+      setProximos(r.filter((p: any) => !idsViagem.has(p.agendamento.id)));
     }).catch(() => { if (!cancel) setProximos([]); });
     return () => { cancel = true; };
   }, [viagem]);
@@ -186,7 +190,7 @@ function ViagemDetalhe() {
             </tr>
           </thead>
           <tbody>
-            {paradasIda.map((p) => (
+            {(paradasIda as any[]).map((p: any) => (
               <tr key={`ida-${p.ordem}`}>
                 <td className="border px-2 py-1 font-mono text-center">{p.ordem}</td>
                 <td className="border px-2 py-1">{p.municipio}</td>
@@ -194,7 +198,7 @@ function ViagemDetalhe() {
                 <td className="border px-2 py-1 font-mono">{p.primeiroHorario ?? "—"}</td>
                 <td className="border px-2 py-1 font-mono">{p.ultimoHorario ?? "—"}</td>
                 <td className="border px-2 py-1">
-                  {p.quantidade} · {p.itens.map((r) => r.nome_paciente).join(", ")}
+                  {p.quantidade} · {(p.itens as any[]).map((r: any) => r.nome_paciente).join(", ")}
                 </td>
               </tr>
             ))}
@@ -218,14 +222,14 @@ function ViagemDetalhe() {
             </tr>
           </thead>
           <tbody>
-            {paradasRetorno.map((p) => (
+            {(paradasRetorno as any[]).map((p: any) => (
               <tr key={`ret-${p.ordem}`}>
                 <td className="border px-2 py-1 font-mono text-center">{p.ordem}</td>
                 <td className="border px-2 py-1">{p.municipio}</td>
                 <td className="border px-2 py-1">{p.unidade}</td>
                 <td className="border px-2 py-1 font-mono">{p.ultimoHorario ?? "—"}</td>
                 <td className="border px-2 py-1">
-                  {p.quantidade} · {p.itens.map((r) => r.nome_paciente).join(", ")}
+                  {p.quantidade} · {(p.itens as any[]).map((r: any) => r.nome_paciente).join(", ")}
                 </td>
               </tr>
             ))}
@@ -251,7 +255,7 @@ function ViagemDetalhe() {
             </tr>
           </thead>
           <tbody>
-            {pacientesOrdenados.map(({ item: r, ordem }) => {
+            {(pacientesOrdenados as any[]).map(({ item: r, ordem }: any) => {
               const endereco = [r.logradouro, r.numero, r.complemento].filter(Boolean).join(", ");
               const acomp = getAcompanhantes(r);
               return (
@@ -264,7 +268,7 @@ function ViagemDetalhe() {
                     <div>{r.telefone}</div>
                   </td>
                   <td className="border px-2 py-1 align-top">
-                    {acomp.length === 0 ? "—" : acomp.map((a, i) => (
+                    {acomp.length === 0 ? "—" : acomp.map((a: any, i: number) => (
                       <div key={i}>
                         {i + 1}) {a.nome || "(a preencher)"}{a.cpf ? ` · CPF ${a.cpf}` : ""}{a.vinculo ? ` (${a.vinculo})` : ""}
                       </div>
@@ -288,7 +292,7 @@ function ViagemDetalhe() {
 
 
         {/* Bloco em branco para o motorista preencher acompanhantes */}
-        {viagem.pacientes.map((r, i) => {
+        {(viagem.pacientes || []).map((r: any, i: number) => {
           const qtd = getAcompanhantes(r).length;
           if (qtd === 0) return null;
           return (

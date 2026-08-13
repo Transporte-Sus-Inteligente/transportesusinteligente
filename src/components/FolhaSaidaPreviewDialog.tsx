@@ -22,7 +22,7 @@ interface FolhaSaidaPreviewDialogProps {
 }
 
 export function FolhaSaidaPreviewDialog({ viagem, open, onOpenChange }: FolhaSaidaPreviewDialogProps) {
-  const totalPassageiros = viagem.pacientes.reduce((s, r) => s + 1 + getAcompanhantes(r).length, 0);
+  const totalPassageiros = (viagem.pacientes || []).reduce((s, r) => s + 1 + getAcompanhantes(r).length, 0);
   const capacidade = viagem.veiculo?.capacidade ?? 0;
   const excedido = capacidade > 0 && totalPassageiros > capacidade;
 
