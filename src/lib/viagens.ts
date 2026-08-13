@@ -1,3 +1,4 @@
+import { supabase } from "@/integrations/supabase/client";
 import { getAcompanhantes, type Agendamento } from "@/lib/agendamentos";
 import { detectarConflitoHorario, lugaresDeAgendamento, type Veiculo } from "@/lib/veiculos";
 
@@ -104,7 +105,7 @@ export function parseViagemId(id: string): {
 }
 
 /** Agrupa agendamentos em viagens distintas pela chave composta (saída + retorno). */
-export function agruparViagens(rows: Agendamento[], veiculos: Veiculo[]): Viagem[] {
+export async function agruparViagens(rows: Agendamento[], veiculos: Veiculo[]): Promise<Viagem[]> {
   const vmap = new Map(veiculos.map((v) => [v.id, v]));
   const mapa = new Map<string, Agendamento[]>();
   for (const r of rows) {
