@@ -116,13 +116,47 @@ export function agruparViagens(rows: Agendamento[], veiculos: Veiculo[]): Viagem
   }
   const viagens: Viagem[] = [];
   for (const [id, lista] of mapa) {
-    lista.sort((a, b) => a.horario_procedimento.localeCompare(b.horario_procedimento));
+    // Buscar dados atualizados dos pacientes para garantir que a viagem reflita o cadastro
+    const pacienteIds = Array.from(new Set(lista.map(a => a.paciente_id).filter(Boolean))) as string[];
+    let pacientesMap = new Map<string, any>();
+    
+    if (pacienteIds.length > 0) {
+      const { data: pData } = await supabase
+        .from("pacientes")
+        .select("*")
+        .in("id", pacienteIds);
+      if (pData) {
+        pacientesMap = new Map(pData.map(p => [p.id, p]));
+      }
+    }
+
+    const listaAtualizada = lista.map(a => {
+      if (!a.paciente_id) return a;
+      const p = pacientesMap.get(a.paciente_id);
+      if (!p) return a;
+      return {
+        ...a,
+        nome_paciente: p.nome,
+        cpf: p.cpf,
+        telefone: p.telefone || "",
+        logradouro: p.logradouro,
+        numero: p.numero,
+        complemento: p.complemento,
+        bairro: p.bairro,
+        cidade: p.cidade,
+        cns: p.cns,
+        data_nascimento: p.data_nascimento,
+        comorbidades: p.comorbidades
+      };
+    });
+
+    listaAtualizada.sort((a, b) => a.horario_procedimento.localeCompare(b.horario_procedimento));
     const key = parseViagemId(id)!;
     const v = vmap.get(key.veiculo_id) ?? null;
-    const first = lista[0];
+    const first = listaAtualizada[0];
     const contUnidade = new Map<string, number>();
     const contMun = new Map<string, number>();
-    for (const a of lista) {
+    for (const a of listaAtualizada) {
       contUnidade.set(a.unidade_destino, (contUnidade.get(a.unidade_destino) ?? 0) + 1);
       contMun.set(a.municipio_destino, (contMun.get(a.municipio_destino) ?? 0) + 1);
     }
@@ -138,9 +172,9 @@ export function agruparViagens(rows: Agendamento[], veiculos: Veiculo[]): Viagem
       motorista_telefone: first.motorista_telefone ?? v?.motorista_telefone ?? "",
       unidade_destino_principal: topUnidade,
       municipio_destino_principal: topMun,
-      pacientes: lista,
-      total_pacientes: lista.length,
-      total_acompanhantes_solicitados: lista.reduce((s, r) => s + getAcompanhantes(r).length, 0),
+      pacientes: listaAtualizada,
+      total_pacientes: listaAtualizada.length,
+      total_acompanhantes_solicitados: listaAtualizada.reduce((s, r) => s + getAcompanhantes(r).length, 0),
     });
   }
   viagens.sort((a, b) =>

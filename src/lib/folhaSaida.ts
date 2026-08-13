@@ -102,8 +102,10 @@ export function gerarFolhaSaidaPDF(viagem: Viagem) {
       
       if (r) {
         const acomp = getAcompanhantes(r);
-        const endereco = [r.logradouro, r.numero, r.complemento].filter(Boolean).join(", ");
-        const bairro = r.bairro || (r as any).bairro_base || "";
+        // Montagem do endereço conforme regra: LOGRADOURO + NÚMERO + COMPLEMENTO
+        const partesEndereco = [r.logradouro, r.numero, r.complemento].filter(Boolean);
+        const endereco = partesEndereco.join(", ");
+        const bairro = r.bairro || "";
         const tel = formatarTelefone((r.telefone || "").replace(/\D/g, ""));
         const especial = temAtencaoOperacional(r) ? "*" : "";
 
