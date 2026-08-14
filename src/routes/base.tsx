@@ -1491,8 +1491,11 @@ function DataFlatTable({
   onEditar,
   onDefinirTransporte,
   onCancelar,
-  filtros 
+  filtros,
+  ordenacao,
+  onSetOrdenacao
 }: { 
+
   rows: Agendamento[]; 
   originalRows: Agendamento[];
   selecionados: Set<string>; 
