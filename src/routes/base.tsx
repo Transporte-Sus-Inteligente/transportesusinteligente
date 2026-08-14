@@ -1990,3 +1990,90 @@ function DataFlatTable({
     </div>
   );
 }
+
+/**
+ * Confirmação de desassociação logística.
+ * Retira o paciente do veículo/viagem SEM excluir o agendamento.
+ */
+function RetirarViagemDialog({
+  pacientes,
+  onClose,
+  onDone,
+}: {
+  pacientes: Agendamento[];
+  onClose: () => void;
+  onDone: (idsOk: string[]) => void;
+}) {
+  const [salvando, setSalvando] = useState(false);
+  const lote = pacientes.length > 1;
+
+  async function confirmar() {
+    if (salvando) return;
+    setSalvando(true);
+    try {
+      if (lote) {
+        const res = await retirarDaViagemEmLote(
+          pacientes.map((p) => ({ id: p.id, nome_paciente: p.nome_paciente })),
+        );
+        if (res.ok.length > 0) toast.success(`${res.ok.length} paciente(s) retirado(s) da viagem.`);
+        if (res.erros.length > 0) toast.error(`Falha em ${res.erros.length}: ${res.erros[0]?.mensagem ?? ""}`);
+        onDone(res.ok);
+      } else {
+        const p = pacientes[0]!;
+        await retirarDaViagem(p.id);
+        toast.success(`${p.nome_paciente} retirado(a) da viagem. Agendamento mantido.`);
+        onDone([p.id]);
+      }
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+      <div className="bg-card border rounded-xl shadow-xl w-full max-w-lg">
+        <div className="px-5 py-4 border-b flex items-center gap-2">
+          <UserMinus className="h-4 w-4 text-destructive" />
+          <h3 className="font-semibold text-sm">Retirar da viagem</h3>
+        </div>
+        <div className="px-5 py-4 space-y-3 text-sm">
+          <p>
+            {lote
+              ? `Confirmar a retirada de ${pacientes.length} paciente(s) da viagem?`
+              : `Retirar ${pacientes[0]?.nome_paciente} da viagem?`}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            O agendamento <strong>não será excluído</strong>: apenas o veículo, o motorista e os
+            horários de saída/retorno serão removidos. O paciente volta para a lista
+            "Em aberto" e poderá ser alocado em outra viagem.
+          </p>
+          <ul className="max-h-40 overflow-auto rounded border divide-y text-xs">
+            {pacientes.map((p) => (
+              <li key={p.id} className="px-3 py-2 flex items-center justify-between gap-2">
+                <span className="font-medium">{p.nome_paciente}</span>
+                <span className="text-muted-foreground">
+                  {p.veiculo ?? p.veiculo_placa ?? "—"}
+                  {p.horario_saida ? ` · saída ${p.horario_saida.slice(0, 5)}` : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="px-5 py-3 border-t flex justify-end gap-2">
+          <button onClick={onClose} disabled={salvando} className="h-9 px-3 rounded border text-sm">
+            Cancelar
+          </button>
+          <button
+            onClick={confirmar}
+            disabled={salvando}
+            className="h-9 px-4 rounded bg-destructive text-destructive-foreground text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-60"
+          >
+            <UserMinus className="h-4 w-4" /> {salvando ? "Retirando..." : "Retirar da viagem"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
