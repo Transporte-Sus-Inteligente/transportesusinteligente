@@ -540,6 +540,8 @@ function BaseDados() {
           onEditar={setEditing}
           onDefinirTransporte={setTransp}
           onCancelar={onCancel}
+          onRetirar={(r) => setRetirarAlvo([r])}
+
           filtros={{
             mun: { value: filtrosMun, setter: setFiltrosMun },
             hor: { value: filtrosHor, setter: setFiltrosHor },
