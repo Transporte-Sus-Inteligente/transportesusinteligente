@@ -281,6 +281,89 @@ export async function atualizarAgendamento(id: string, patch: AgendamentoUpdate)
   return data;
 }
 
+// ============================================================
+// Desassociação logística: retira o paciente do veículo/viagem
+// SEM excluir ou cancelar o agendamento.
+//
+// Não altera: data, horário, procedimento, unidade, acompanhantes,
+// dados cadastrais ou status de cancelamento. Somente desfaz a
+// alocação de transporte (veículo, motorista e janela da viagem).
+// ============================================================
+
+export type ResultadoRetirada = {
+  ok: string[];
+  erros: { id: string; nome: string; mensagem: string }[];
+};
+
+export async function retirarDaViagem(id: string): Promise<Agendamento> {
+  const usuario = await getUsuarioAtual();
+  const { data: anterior, error: errAnterior } = await supabase
+    .from("agendamentos").select("*").eq("id", id).single();
+  if (errAnterior) throw errAnterior;
+  if (!anterior) throw new Error("Agendamento não encontrado.");
+
+  const { data, error } = await supabase
+    .from("agendamentos")
+    .update({
+      veiculo_id: null,
+      veiculo: null,
+      veiculo_placa: null,
+      motorista_id: null,
+      motorista_nome: null,
+      motorista_telefone: null,
+      horario_saida: null,
+      horario_retorno_previsto: null,
+      local_saida: null,
+      atualizado_por: usuario,
+      // Status volta ao fluxo logístico apenas quando estava marcado como
+      // "Veiculo definido"; qualquer outro status é preservado.
+      ...(anterior.status === "Veiculo definido"
+        ? { status: "Aguardando logistica" as StatusAgendamento }
+        : {}),
+    })
+    .eq("id", id)
+    .select()
+    .single();
+  if (error) throw error;
+
+  await supabase.from("historico_alteracoes").insert({
+    agendamento_id: id,
+    usuario_responsavel: usuario,
+    acao: "Paciente retirado da viagem",
+    dados_anteriores: {
+      paciente_id: anterior.paciente_id,
+      nome_paciente: anterior.nome_paciente,
+      data_viagem: anterior.data_viagem,
+      veiculo_id: anterior.veiculo_id,
+      veiculo: anterior.veiculo,
+      veiculo_placa: anterior.veiculo_placa,
+      motorista_id: anterior.motorista_id,
+      motorista_nome: anterior.motorista_nome,
+      horario_saida: anterior.horario_saida,
+      horario_retorno_previsto: anterior.horario_retorno_previsto,
+    } as never,
+    dados_novos: { veiculo_id: null, motorista_id: null } as never,
+  });
+
+  return data;
+}
+
+export async function retirarDaViagemEmLote(
+  itens: { id: string; nome_paciente: string }[],
+): Promise<ResultadoRetirada> {
+  const resultado: ResultadoRetirada = { ok: [], erros: [] };
+  for (const it of itens) {
+    try {
+      await retirarDaViagem(it.id);
+      resultado.ok.push(it.id);
+    } catch (e) {
+      resultado.erros.push({ id: it.id, nome: it.nome_paciente, mensagem: (e as Error).message });
+    }
+  }
+  return resultado;
+}
+
+
 export async function cancelarAgendamento(id: string, motivo?: string) {
   return atualizarAgendamento(id, {
     status: "Cancelado",
