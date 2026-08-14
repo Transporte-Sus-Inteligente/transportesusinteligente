@@ -8,6 +8,7 @@ import {
   STATUS_LIST, type Agendamento, type StatusAgendamento, getAcompanhantes,
   getStatusIdentificacaoAcompanhantes,
   ajustarQuantidadeAcompanhantes,
+  retirarDaViagem, retirarDaViagemEmLote,
 } from "@/lib/agendamentos";
 import {
   listarVeiculos, calcularOcupacao, lugaresDeAgendamento, detectarConflitoHorario,
@@ -25,7 +26,7 @@ import {
   CalendarPlus, AlertTriangle, Info, Lock, Users, 
   ChevronDown, ChevronRight, SlidersHorizontal, Clock, 
   Car, Calendar, ChevronLeft, Search, Filter, MoreHorizontal,
-  HeartPulse, Stethoscope, ClipboardList, Upload, AlertCircle, Check, FileSpreadsheet, Trash2, ClipboardCheck
+  UserMinus, HeartPulse, Stethoscope, ClipboardList, Upload, AlertCircle, Check, FileSpreadsheet, Trash2, ClipboardCheck
 } from "lucide-react";
 import { UnidadeCombobox, MunicipioCombobox } from "@/components/UnidadeCombobox";
 import { localizarViagemPorHorarioPaciente, viagensDoVeiculoNaData, type ViagemExistente, agruparViagens, type Viagem } from "@/lib/viagens";
@@ -1522,6 +1523,7 @@ function DataFlatTable({
   onEditar,
   onDefinirTransporte,
   onCancelar,
+  onRetirar,
   filtros,
   ordenacao,
   onSetOrdenacao
@@ -1535,6 +1537,7 @@ function DataFlatTable({
   onEditar: (r: Agendamento) => void;
   onDefinirTransporte: (r: Agendamento) => void;
   onCancelar: (r: Agendamento) => void;
+  onRetirar: (r: Agendamento) => void;
   filtros: {
     mun: { value: Set<string>; setter: (s: Set<string>) => void };
     hor: { value: Set<string>; setter: (s: Set<string>) => void };
@@ -1960,6 +1963,15 @@ function DataFlatTable({
                       >
                         <Pencil className="h-4 w-4" />
                       </button>
+                      {temTransporte && (
+                        <button
+                          onClick={() => onRetirar(r)}
+                          className="p-1.5 hover:bg-destructive/10 rounded text-destructive transition-colors"
+                          title="Retirar da viagem (mantém o agendamento)"
+                        >
+                          <UserMinus className="h-4 w-4" />
+                        </button>
+                      )}
                       <button 
                         onClick={() => onCancelar(r)}
                         className="p-1.5 hover:bg-muted rounded text-destructive transition-colors"
