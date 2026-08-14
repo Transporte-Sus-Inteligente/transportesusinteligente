@@ -8,6 +8,7 @@ import {
   STATUS_LIST, type Agendamento, type StatusAgendamento, getAcompanhantes,
   getStatusIdentificacaoAcompanhantes,
   ajustarQuantidadeAcompanhantes,
+  retirarDaViagem, retirarDaViagemEmLote,
 } from "@/lib/agendamentos";
 import {
   listarVeiculos, calcularOcupacao, lugaresDeAgendamento, detectarConflitoHorario,
@@ -25,7 +26,7 @@ import {
   CalendarPlus, AlertTriangle, Info, Lock, Users, 
   ChevronDown, ChevronRight, SlidersHorizontal, Clock, 
   Car, Calendar, ChevronLeft, Search, Filter, MoreHorizontal,
-  HeartPulse, Stethoscope, ClipboardList, Upload, AlertCircle, Check, FileSpreadsheet, Trash2, ClipboardCheck
+  UserMinus, HeartPulse, Stethoscope, ClipboardList, Upload, AlertCircle, Check, FileSpreadsheet, Trash2, ClipboardCheck
 } from "lucide-react";
 import { UnidadeCombobox, MunicipioCombobox } from "@/components/UnidadeCombobox";
 import { localizarViagemPorHorarioPaciente, viagensDoVeiculoNaData, type ViagemExistente, agruparViagens, type Viagem } from "@/lib/viagens";
@@ -127,6 +128,9 @@ function BaseDados() {
   const [editing, setEditing] = useState<Agendamento | null>(null);
   const [transp, setTransp] = useState<Agendamento | null>(null);
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
+  // Alvo(s) da desassociação logística ("Retirar da viagem").
+  const [retirarAlvo, setRetirarAlvo] = useState<Agendamento[] | null>(null);
+
   const [loteOpen, setLoteOpen] = useState(false);
   const [limpezaOpen, setLimpezaOpen] = useState(false);
   const [folhaSaidaOpen, setFolhaSaidaOpen] = useState(false);
@@ -540,6 +544,8 @@ function BaseDados() {
           onEditar={setEditing}
           onDefinirTransporte={setTransp}
           onCancelar={onCancel}
+          onRetirar={(r) => setRetirarAlvo([r])}
+
           filtros={{
             mun: { value: filtrosMun, setter: setFiltrosMun },
             hor: { value: filtrosHor, setter: setFiltrosHor },
@@ -583,6 +589,14 @@ function BaseDados() {
             )}
             <div className="ml-auto flex gap-2">
               <button onClick={limparSel} className="h-9 px-3 rounded border text-xs">Limpar seleção</button>
+              {jaCom > 0 && (
+                <button
+                  onClick={() => setRetirarAlvo(sel.filter((p) => p.veiculo_id || p.veiculo_placa))}
+                  className="h-9 px-4 rounded border border-destructive/40 text-destructive text-sm font-semibold inline-flex items-center gap-2 hover:bg-destructive/10"
+                >
+                  <UserMinus className="h-4 w-4" /> Retirar da viagem ({jaCom})
+                </button>
+              )}
               <button
                 onClick={() => setLoteOpen(true)}
                 className="h-9 px-4 rounded bg-primary text-primary-foreground text-sm font-semibold inline-flex items-center gap-2 hover:opacity-90"
@@ -590,11 +604,29 @@ function BaseDados() {
                 <Truck className="h-4 w-4" /> Definir transporte em lote
               </button>
             </div>
+
           </div>
         );
       })()}
 
+      {retirarAlvo && (
+        <RetirarViagemDialog
+          pacientes={retirarAlvo}
+          onClose={() => setRetirarAlvo(null)}
+          onDone={(idsOk) => {
+            setRetirarAlvo(null);
+            setSelecionados((prev) => {
+              const n = new Set(prev);
+              idsOk.forEach((id) => n.delete(id));
+              return n;
+            });
+            qc.invalidateQueries({ queryKey: ["agendamentos"] });
+          }}
+        />
+      )}
+
       {editing && <EditDialog row={editing} onClose={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["agendamentos"] }); }} />}
+
       {transp && <TransporteDialog row={transp} onClose={() => { setTransp(null); qc.invalidateQueries({ queryKey: ["agendamentos"] }); }} />}
       {loteOpen && (
         <LoteTransporteDialog
@@ -1491,6 +1523,7 @@ function DataFlatTable({
   onEditar,
   onDefinirTransporte,
   onCancelar,
+  onRetirar,
   filtros,
   ordenacao,
   onSetOrdenacao
@@ -1504,6 +1537,7 @@ function DataFlatTable({
   onEditar: (r: Agendamento) => void;
   onDefinirTransporte: (r: Agendamento) => void;
   onCancelar: (r: Agendamento) => void;
+  onRetirar: (r: Agendamento) => void;
   filtros: {
     mun: { value: Set<string>; setter: (s: Set<string>) => void };
     hor: { value: Set<string>; setter: (s: Set<string>) => void };
@@ -1929,6 +1963,15 @@ function DataFlatTable({
                       >
                         <Pencil className="h-4 w-4" />
                       </button>
+                      {temTransporte && (
+                        <button
+                          onClick={() => onRetirar(r)}
+                          className="p-1.5 hover:bg-destructive/10 rounded text-destructive transition-colors"
+                          title="Retirar da viagem (mantém o agendamento)"
+                        >
+                          <UserMinus className="h-4 w-4" />
+                        </button>
+                      )}
                       <button 
                         onClick={() => onCancelar(r)}
                         className="p-1.5 hover:bg-muted rounded text-destructive transition-colors"
@@ -1943,6 +1986,93 @@ function DataFlatTable({
             })}
           </tbody>
         </table>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Confirmação de desassociação logística.
+ * Retira o paciente do veículo/viagem SEM excluir o agendamento.
+ */
+function RetirarViagemDialog({
+  pacientes,
+  onClose,
+  onDone,
+}: {
+  pacientes: Agendamento[];
+  onClose: () => void;
+  onDone: (idsOk: string[]) => void;
+}) {
+  const [salvando, setSalvando] = useState(false);
+  const lote = pacientes.length > 1;
+
+  async function confirmar() {
+    if (salvando) return;
+    setSalvando(true);
+    try {
+      if (lote) {
+        const res = await retirarDaViagemEmLote(
+          pacientes.map((p) => ({ id: p.id, nome_paciente: p.nome_paciente })),
+        );
+        if (res.ok.length > 0) toast.success(`${res.ok.length} paciente(s) retirado(s) da viagem.`);
+        if (res.erros.length > 0) toast.error(`Falha em ${res.erros.length}: ${res.erros[0]?.mensagem ?? ""}`);
+        onDone(res.ok);
+      } else {
+        const p = pacientes[0]!;
+        await retirarDaViagem(p.id);
+        toast.success(`${p.nome_paciente} retirado(a) da viagem. Agendamento mantido.`);
+        onDone([p.id]);
+      }
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+      <div className="bg-card border rounded-xl shadow-xl w-full max-w-lg">
+        <div className="px-5 py-4 border-b flex items-center gap-2">
+          <UserMinus className="h-4 w-4 text-destructive" />
+          <h3 className="font-semibold text-sm">Retirar da viagem</h3>
+        </div>
+        <div className="px-5 py-4 space-y-3 text-sm">
+          <p>
+            {lote
+              ? `Confirmar a retirada de ${pacientes.length} paciente(s) da viagem?`
+              : `Retirar ${pacientes[0]?.nome_paciente} da viagem?`}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            O agendamento <strong>não será excluído</strong>: apenas o veículo, o motorista e os
+            horários de saída/retorno serão removidos. O paciente volta para a lista
+            "Em aberto" e poderá ser alocado em outra viagem.
+          </p>
+          <ul className="max-h-40 overflow-auto rounded border divide-y text-xs">
+            {pacientes.map((p) => (
+              <li key={p.id} className="px-3 py-2 flex items-center justify-between gap-2">
+                <span className="font-medium">{p.nome_paciente}</span>
+                <span className="text-muted-foreground">
+                  {p.veiculo ?? p.veiculo_placa ?? "—"}
+                  {p.horario_saida ? ` · saída ${p.horario_saida.slice(0, 5)}` : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="px-5 py-3 border-t flex justify-end gap-2">
+          <button onClick={onClose} disabled={salvando} className="h-9 px-3 rounded border text-sm">
+            Cancelar
+          </button>
+          <button
+            onClick={confirmar}
+            disabled={salvando}
+            className="h-9 px-4 rounded bg-destructive text-destructive-foreground text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-60"
+          >
+            <UserMinus className="h-4 w-4" /> {salvando ? "Retirando..." : "Retirar da viagem"}
+          </button>
+        </div>
       </div>
     </div>
   );

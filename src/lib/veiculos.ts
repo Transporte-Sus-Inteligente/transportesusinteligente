@@ -19,7 +19,8 @@ export const CAPACIDADE_POR_TIPO: Record<TipoVeiculo, number> = {
   VAN: 16,
   CARRO_PASSEIO: 4,
   AMBULANCIA: 2,
-  ONIBUS: 44,
+  // 50 passageiros. O motorista NÃO entra na capacidade.
+  ONIBUS: 50,
   MICRO_ONIBUS: 24,
   CARRO_ASSISTENCIA: 4,
   CARRO_SUBSTITUTO: 4,
@@ -29,11 +30,12 @@ export const TIPO_LABEL: Record<TipoVeiculo, string> = {
   VAN: "Van (16 lugares)",
   CARRO_PASSEIO: "Carro de passeio (4 lugares)",
   AMBULANCIA: "Ambulância (2 lugares)",
-  ONIBUS: "Ônibus (44 lugares)",
+  ONIBUS: "Ônibus (50 lugares)",
   MICRO_ONIBUS: "Micro-ônibus (24 lugares)",
   CARRO_ASSISTENCIA: "Carro da Assistência (4 lugares)",
   CARRO_SUBSTITUTO: "Carro substituto (4 lugares)",
 };
+
 
 export const TIPOS: TipoVeiculo[] = ["VAN", "CARRO_PASSEIO", "AMBULANCIA", "ONIBUS", "MICRO_ONIBUS", "CARRO_ASSISTENCIA", "CARRO_SUBSTITUTO"];
 
@@ -44,6 +46,23 @@ export function motoristaEhObrigatorio(tipo: string | null | undefined): boolean
   if (t === "ONIBUS" || t === "MICRO_ONIBUS") return false;
   return true;
 }
+
+/** Veículos que operam com motorista externo (fornecido junto com o veículo).
+ *  Nestes casos `motorista_id` permanece NULL e a interface exibe "Motorista externo". */
+export function usaMotoristaExterno(tipo: string | null | undefined): boolean {
+  return !motoristaEhObrigatorio(tipo);
+}
+
+/** Rótulo padrão para seletores: "NOME — N passageiros" (ou ocupação, quando informada). */
+export function rotuloCapacidadeVeiculo(
+  v: Pick<Veiculo, "nome" | "capacidade">,
+  ocupados?: number,
+): string {
+  if (typeof ocupados === "number") return `${v.nome} — ${ocupados}/${v.capacidade} ocupados`;
+  return `${v.nome} — ${v.capacidade} passageiros`;
+}
+
+
 
 /** Tipos considerados "carro de passeio" para fins de restrição operacional.
  *  Ambulância/van/micro/ônibus NÃO entram, mesmo com poucos lugares. */
