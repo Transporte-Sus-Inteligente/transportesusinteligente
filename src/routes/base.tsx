@@ -149,6 +149,12 @@ function BaseDados() {
   }
   function limparSel() { setSelecionados(new Set()); }
 
+  const [ordenacao, setOrdenacao] = useState<{ coluna: "horario" | "paciente"; direcao: "asc" | "desc" }>({
+    coluna: "paciente",
+    direcao: "asc"
+  });
+  const [filtrosPac, setFiltrosPac] = useState<Set<string>>(new Set());
+
   const filtered = useMemo(() => {
     let arr = rows.filter((r) => {
       // 1. Data (Obrigatório por ser a única separação)
@@ -165,8 +171,8 @@ function BaseDados() {
       if (filtrosUni.size > 0 && !filtrosUni.has(r.unidade_destino || "")) return false;
       const bairroExibido = r.bairro || (r as any).bairro_base || "Não informado";
       if (filtrosBai.size > 0 && !filtrosBai.has(bairroExibido)) return false;
+      if (filtrosPac.size > 0 && !filtrosPac.has(r.paciente_id || "")) return false;
 
-      
       const exigeMot = motoristaEhObrigatorio((r as any).veiculo_tipo);
       const situacaoAg = !temTransporte ? "sem_veiculo" : ((!exigeMot || !!(r.motorista_id || r.motorista_nome)) ? "completo" : "sem_motorista");
       if (filtrosSit.size > 0 && !filtrosSit.has(situacaoAg)) return false;
@@ -222,15 +228,24 @@ function BaseDados() {
         const ab = prioridadeAtencao(b);
         if (aa !== ab) return aa - ab;
       }
+
+      if (ordenacao.coluna === "horario") {
+        const cmp = (a.horario_procedimento ?? "").localeCompare(b.horario_procedimento ?? "");
+        if (cmp !== 0) return ordenacao.direcao === "asc" ? cmp : -cmp;
+      }
+
+      // Padrão ou se coluna for paciente
+      const cmpNome = (a.nome_paciente ?? "").localeCompare(b.nome_paciente ?? "", "pt-BR");
+      if (cmpNome !== 0) return ordenacao.direcao === "asc" ? cmpNome : -cmpNome;
+
+      // Fallbacks se nomes iguais
       return (
         (a.horario_procedimento ?? "").localeCompare(b.horario_procedimento ?? "") ||
-        (a.bairro ?? "").localeCompare(b.bairro ?? "", "pt-BR") ||
         (a.municipio_destino ?? "").localeCompare(b.municipio_destino ?? "", "pt-BR") ||
-        (a.unidade_destino ?? "").localeCompare(b.unidade_destino ?? "", "pt-BR") ||
-        (a.nome_paciente ?? "").localeCompare(b.nome_paciente ?? "", "pt-BR")
+        (a.unidade_destino ?? "").localeCompare(b.unidade_destino ?? "", "pt-BR")
       );
     });
-  }, [rows, data, aba, filtrosMun, filtrosHor, filtrosUni, filtrosSit, filtrosBai, paciente, procedimento, tipoFiltro, status, faixaPax, restricao, maqueiroFiltro, cuidadosFiltro, atencaoFiltro, atencoesPrimeiro]);
+  }, [rows, data, aba, filtrosMun, filtrosHor, filtrosUni, filtrosSit, filtrosBai, filtrosPac, paciente, procedimento, tipoFiltro, status, faixaPax, restricao, maqueiroFiltro, cuidadosFiltro, atencaoFiltro, atencoesPrimeiro, ordenacao]);
 
   const kpis = useMemo(() => {
     const ativos = filtered.filter((r) => r.status !== "Cancelado");
@@ -414,17 +429,25 @@ function BaseDados() {
 
           <div className="flex items-center gap-2">
             <PacienteDropdown
-              pacientes={filtered}
-              selecionados={selecionados}
-              onToggle={toggleSel}
-              onLimpar={limparSel}
-              onSelecionarVisiveis={(ids) => {
-                setSelecionados(s => {
+              pacientes={rows.filter(r => {
+                if (r.data_viagem !== data || r.status === "Cancelado") return false;
+                if (filtrosMun.size > 0 && !filtrosMun.has(r.municipio_destino || "")) return false;
+                if (filtrosHor.size > 0 && !filtrosHor.has((r.horario_procedimento || "").slice(0, 5))) return false;
+                if (filtrosUni.size > 0 && !filtrosUni.has(r.unidade_destino || "")) return false;
+                const bairroExibido = r.bairro || (r as any).bairro_base || "Não informado";
+                if (filtrosBai.size > 0 && !filtrosBai.has(bairroExibido)) return false;
+                return true;
+              })}
+              selecionados={filtrosPac}
+              onToggle={(id) => {
+                setFiltrosPac(s => {
                   const n = new Set(s);
-                  for (const id of ids) n.add(id);
+                  if (n.has(id)) n.delete(id); else n.add(id);
                   return n;
                 });
               }}
+              onLimpar={() => setFiltrosPac(new Set())}
+              onSelecionarVisiveis={(ids) => setFiltrosPac(new Set(ids))}
             />
             <div className="h-9 px-3 rounded-md border bg-card flex items-center gap-2 focus-within:ring-1 focus-within:ring-primary focus-within:border-primary">
               <Search className="h-3.5 w-3.5 text-muted-foreground" />
@@ -522,8 +545,11 @@ function BaseDados() {
             hor: { value: filtrosHor, setter: setFiltrosHor },
             uni: { value: filtrosUni, setter: setFiltrosUni },
             sit: { value: filtrosSit, setter: setFiltrosSit },
-            bai: { value: filtrosBai, setter: setFiltrosBai }
+            bai: { value: filtrosBai, setter: setFiltrosBai },
+            pac: { value: filtrosPac, setter: setFiltrosPac }
           }}
+          ordenacao={ordenacao}
+          onSetOrdenacao={setOrdenacao}
         />
       </div>
 
@@ -1481,7 +1507,10 @@ function DataFlatTable({
     uni: { value: Set<string>; setter: (s: Set<string>) => void };
     sit: { value: Set<string>; setter: (s: Set<string>) => void };
     bai: { value: Set<string>; setter: (s: Set<string>) => void };
-  }
+    pac: { value: Set<string>; setter: (s: Set<string>) => void };
+  };
+  ordenacao: { coluna: "horario" | "paciente"; direcao: "asc" | "desc" };
+  onSetOrdenacao: (v: { coluna: "horario" | "paciente"; direcao: "asc" | "desc" }) => void;
 }) {
   // Opções para os filtros baseadas na data atual (rows da data)
   const optionsMun = useMemo(() => Array.from(new Set(originalRows.map(r => r.municipio_destino || ""))), [originalRows]);
@@ -1605,9 +1634,20 @@ function DataFlatTable({
                   className="rounded border-input"
                 />
               </th>
-              <th className="w-24 px-2 py-3">
+              <th 
+                className="w-24 px-2 py-3 cursor-pointer hover:bg-muted/50 transition-colors"
+                onClick={() => {
+                  onSetOrdenacao({
+                    coluna: "horario",
+                    direcao: ordenacao.coluna === "horario" && ordenacao.direcao === "asc" ? "desc" : "asc"
+                  });
+                }}
+              >
                 <div className="flex items-center gap-1">
                   Horário
+                  {ordenacao.coluna === "horario" && (
+                    ordenacao.direcao === "asc" ? <ChevronRight className="h-3 w-3 rotate-270" /> : <ChevronRight className="h-3 w-3 rotate-90" />
+                  )}
                   <ExcelColumnFilter 
                     label="Horário"
                     options={optionsHor}
@@ -1638,7 +1678,32 @@ function DataFlatTable({
                   />
                 </div>
               </th>
-              <th className="px-2 py-3">Paciente</th>
+              <th 
+                className="px-2 py-3 cursor-pointer hover:bg-muted/50 transition-colors"
+                onClick={() => {
+                  onSetOrdenacao({
+                    coluna: "paciente",
+                    direcao: ordenacao.coluna === "paciente" && ordenacao.direcao === "asc" ? "desc" : "asc"
+                  });
+                }}
+              >
+                <div className="flex items-center gap-1">
+                  Paciente
+                  {ordenacao.coluna === "paciente" && (
+                    ordenacao.direcao === "asc" ? <ChevronRight className="h-3 w-3 rotate-270" /> : <ChevronRight className="h-3 w-3 rotate-90" />
+                  )}
+                  <ExcelColumnFilter 
+                    label="Paciente"
+                    options={Array.from(new Set(originalRows.map(r => r.nome_paciente))).sort((a,b) => a.localeCompare(b, "pt-BR"))}
+                    selectedValues={new Set(Array.from(filtros.pac.value).map(id => originalRows.find(r => r.paciente_id === id)?.nome_paciente || ""))}
+                    onApply={(nomes) => {
+                      const ids = new Set(originalRows.filter(r => nomes.has(r.nome_paciente)).map(r => r.paciente_id).filter(Boolean) as string[]);
+                      filtros.pac.setter(ids);
+                    }}
+                    onClear={() => filtros.pac.setter(new Set())}
+                  />
+                </div>
+              </th>
               <th className="w-32 px-2 py-3">
                 <div className="flex items-center gap-1">
                   Bairro
