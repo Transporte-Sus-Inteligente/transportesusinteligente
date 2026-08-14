@@ -127,6 +127,9 @@ function BaseDados() {
   const [editing, setEditing] = useState<Agendamento | null>(null);
   const [transp, setTransp] = useState<Agendamento | null>(null);
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
+  // Alvo(s) da desassociação logística ("Retirar da viagem").
+  const [retirarAlvo, setRetirarAlvo] = useState<Agendamento[] | null>(null);
+
   const [loteOpen, setLoteOpen] = useState(false);
   const [limpezaOpen, setLimpezaOpen] = useState(false);
   const [folhaSaidaOpen, setFolhaSaidaOpen] = useState(false);
