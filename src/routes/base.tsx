@@ -594,7 +594,24 @@ function BaseDados() {
         );
       })()}
 
+      {retirarAlvo && (
+        <RetirarViagemDialog
+          pacientes={retirarAlvo}
+          onClose={() => setRetirarAlvo(null)}
+          onDone={(idsOk) => {
+            setRetirarAlvo(null);
+            setSelecionados((prev) => {
+              const n = new Set(prev);
+              idsOk.forEach((id) => n.delete(id));
+              return n;
+            });
+            qc.invalidateQueries({ queryKey: ["agendamentos"] });
+          }}
+        />
+      )}
+
       {editing && <EditDialog row={editing} onClose={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["agendamentos"] }); }} />}
+
       {transp && <TransporteDialog row={transp} onClose={() => { setTransp(null); qc.invalidateQueries({ queryKey: ["agendamentos"] }); }} />}
       {loteOpen && (
         <LoteTransporteDialog
