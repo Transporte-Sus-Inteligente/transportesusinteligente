@@ -47,6 +47,23 @@ export function motoristaEhObrigatorio(tipo: string | null | undefined): boolean
   return true;
 }
 
+/** Veículos que operam com motorista externo (fornecido junto com o veículo).
+ *  Nestes casos `motorista_id` permanece NULL e a interface exibe "Motorista externo". */
+export function usaMotoristaExterno(tipo: string | null | undefined): boolean {
+  return !motoristaEhObrigatorio(tipo);
+}
+
+/** Rótulo padrão para seletores: "NOME — N passageiros" (ou ocupação, quando informada). */
+export function rotuloCapacidadeVeiculo(
+  v: Pick<Veiculo, "nome" | "capacidade">,
+  ocupados?: number,
+): string {
+  if (typeof ocupados === "number") return `${v.nome} — ${ocupados}/${v.capacidade} ocupados`;
+  return `${v.nome} — ${v.capacidade} passageiros`;
+}
+
+
+
 /** Tipos considerados "carro de passeio" para fins de restrição operacional.
  *  Ambulância/van/micro/ônibus NÃO entram, mesmo com poucos lugares. */
 export const TIPOS_CARRO_PASSEIO: TipoVeiculo[] = ["CARRO_PASSEIO", "CARRO_ASSISTENCIA", "CARRO_SUBSTITUTO"];
