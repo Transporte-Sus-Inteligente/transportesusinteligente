@@ -19,7 +19,8 @@ export const CAPACIDADE_POR_TIPO: Record<TipoVeiculo, number> = {
   VAN: 16,
   CARRO_PASSEIO: 4,
   AMBULANCIA: 2,
-  ONIBUS: 44,
+  // 50 passageiros. O motorista NÃO entra na capacidade.
+  ONIBUS: 50,
   MICRO_ONIBUS: 24,
   CARRO_ASSISTENCIA: 4,
   CARRO_SUBSTITUTO: 4,
@@ -29,11 +30,12 @@ export const TIPO_LABEL: Record<TipoVeiculo, string> = {
   VAN: "Van (16 lugares)",
   CARRO_PASSEIO: "Carro de passeio (4 lugares)",
   AMBULANCIA: "Ambulância (2 lugares)",
-  ONIBUS: "Ônibus (44 lugares)",
+  ONIBUS: "Ônibus (50 lugares)",
   MICRO_ONIBUS: "Micro-ônibus (24 lugares)",
   CARRO_ASSISTENCIA: "Carro da Assistência (4 lugares)",
   CARRO_SUBSTITUTO: "Carro substituto (4 lugares)",
 };
+
 
 export const TIPOS: TipoVeiculo[] = ["VAN", "CARRO_PASSEIO", "AMBULANCIA", "ONIBUS", "MICRO_ONIBUS", "CARRO_ASSISTENCIA", "CARRO_SUBSTITUTO"];
 
