@@ -30,7 +30,7 @@ function VeiculoOption({ v }: { v: Veiculo }) {
   const disp = getDisponibilidadeVeiculo(intercorrencias);
   return (
     <option value={v.id} disabled={!v.ativo || !disp.disponivel}>
-      {v.nome} · {v.placa} ({v.capacidade} lug.){!v.ativo ? " [INATIVO]" : !disp.disponivel ? ` [${disp.status}]` : ""}
+      {v.nome} · {v.placa} ({v.capacidade} passageiros){!v.ativo ? " [INATIVO]" : !disp.disponivel ? ` [${disp.status}]` : ""}
     </option>
   );
 }
