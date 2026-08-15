@@ -1,13 +1,15 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { listarAgendamentos, getAcompanhantes } from "@/lib/agendamentos";
+import { listarAgendamentos, getAcompanhantes, retirarDaViagem, type Agendamento } from "@/lib/agendamentos";
+import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
 import { listarVeiculos } from "@/lib/veiculos";
 import { agruparViagens } from "@/lib/viagens";
 import { formatarDataBR, gerarRelatorioViagemPDF, gerarRelatorioCompactoPDF, gerarListaEmbarquePDF } from "@/lib/exporters";
 import { FolhaSaidaPreviewDialog } from "@/components/FolhaSaidaPreviewDialog";
 import { ordemSugeridaRota, agruparParadasRota, detectarProximidade, MOTIVO_LABEL, NIVEL_LABEL, type AgendamentoProximo } from "@/lib/proximidade";
-import { Printer, FileDown, ArrowLeft, MapPin, Info, ClipboardCheck } from "lucide-react";
+import { Printer, FileDown, ArrowLeft, MapPin, Info, ClipboardCheck, UserMinus } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 
 export const Route = createFileRoute("/viagens/$data/$veiculoId")({
@@ -28,6 +30,27 @@ function ViagemDetalhe() {
   const { motorista, saida, retorno } = Route.useSearch();
   const nav = useNavigate();
   const [folhaSaidaOpen, setFolhaSaidaOpen] = useState(false);
+  const qc = useQueryClient();
+  // Desassociação logística: retira o paciente da viagem sem excluir o agendamento.
+  const [retirando, setRetirando] = useState<string | null>(null);
+
+  async function onRetirar(r: Agendamento) {
+    if (retirando) return;
+    const ok = window.confirm(
+      `Retirar ${r.nome_paciente} desta viagem?\n\nO agendamento será mantido: apenas o veículo, o motorista e os horários de saída/retorno serão removidos.`,
+    );
+    if (!ok) return;
+    setRetirando(r.id);
+    try {
+      await retirarDaViagem(r.id);
+      toast.success(`${r.nome_paciente} retirado(a) da viagem. Agendamento mantido.`);
+      await qc.invalidateQueries({ queryKey: ["agendamentos"] });
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setRetirando(null);
+    }
+  }
 
   const { data: rows = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
   const { data: veiculos = [] } = useQuery({ queryKey: ["veiculos"], queryFn: listarVeiculos });
@@ -252,6 +275,7 @@ function ViagemDetalhe() {
               <th className="border px-2 py-1 text-left">Endereço / Bairro / CEP</th>
               <th className="border px-2 py-1 text-left">Unidade / Destino</th>
               <th className="border px-2 py-1 text-left">Horário</th>
+              <th className="border px-2 py-1 text-left no-print">Ações</th>
             </tr>
           </thead>
           <tbody>
@@ -284,6 +308,16 @@ function ViagemDetalhe() {
                     <div>{r.municipio_destino}</div>
                   </td>
                   <td className="border px-2 py-1 align-top font-mono">{r.horario_procedimento.slice(0, 5)}</td>
+                  <td className="border px-2 py-1 align-top no-print text-center">
+                    <button
+                      onClick={() => onRetirar(r)}
+                      disabled={retirando === r.id}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded border border-destructive/40 text-destructive text-[11px] font-semibold hover:bg-destructive/10 disabled:opacity-60"
+                      title="Retirar da viagem (mantém o agendamento)"
+                    >
+                      <UserMinus className="h-3 w-3" /> {retirando === r.id ? "..." : "Retirar"}
+                    </button>
+                  </td>
                 </tr>
               );
             })}
