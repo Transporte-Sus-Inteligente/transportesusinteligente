@@ -26,6 +26,8 @@ export type Viagem = ViagemKey & {
   motorista_telefone: string;
   unidade_destino_principal: string;
   municipio_destino_principal: string;
+  /** Todos os municípios reais atendidos pela viagem (multimunicípio). */
+  municipios_destino: string[];
   pacientes: Agendamento[];
   total_pacientes: number;
   total_acompanhantes_solicitados: number;
