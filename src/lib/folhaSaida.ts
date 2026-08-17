@@ -153,7 +153,7 @@ export function gerarFolhaSaidaPDF(viagem: Viagem) {
         textColor: 0,
         lineColor: 0,
         lineWidth: 0.1,
-        minCellHeight: 8.6,
+        minCellHeight: 9,
         overflow: "linebreak",
       },
       headStyles: {
