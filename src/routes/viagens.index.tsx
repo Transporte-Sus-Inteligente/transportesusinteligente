@@ -96,27 +96,13 @@ function ViagensPage() {
   );
 }
 
-function ViagemCard({ v }: { v: Viagem }) {
+function ViagemCard({ v, rows }: { v: Viagem; rows: Agendamento[] }) {
+  const [adicionando, setAdicionando] = useState(false);
   const ocup = v.veiculo
     ? { capacidade: v.veiculo.capacidade, ocupados: v.pacientes.reduce((s, p) => s + lugaresDeAgendamento(p), 0) }
     : null;
   const restantes = ocup ? Math.max(0, ocup.capacidade - ocup.ocupados) : null;
   const lotado = ocup ? ocup.ocupados >= ocup.capacidade : false;
-
-  const primeiro = v.pacientes[0];
-  const anexarSearch = {
-    viagem_data: v.data_viagem,
-    viagem_veiculo: v.veiculo_id,
-    viagem_motorista: v.motorista_ref?.startsWith("id:")
-      ? v.motorista_ref.slice(3)
-      : (primeiro?.motorista_id ?? ""),
-    viagem_saida: v.horario_saida.slice(0, 5),
-    viagem_retorno: v.horario_retorno_previsto.slice(0, 5),
-    viagem_municipio: v.municipio_destino_principal,
-    viagem_unidade: v.unidade_destino_principal,
-    viagem_local_saida: primeiro?.local_saida ?? "",
-    viagem_obs: primeiro?.observacao_viagem ?? "",
-  };
 
   return (
     <div className="rounded-xl border bg-card overflow-hidden">
@@ -140,14 +126,15 @@ function ViagemCard({ v }: { v: Viagem }) {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Link
-            to="/novo"
-            search={{ ...anexarSearch, paciente: undefined, type: undefined }}
-            className={`inline-flex items-center gap-1.5 h-9 px-3 rounded text-xs font-semibold ${lotado ? "bg-muted text-muted-foreground pointer-events-none" : "bg-primary text-primary-foreground"}`}
-            title={lotado ? "Viagem lotada" : "Anexar paciente a esta viagem"}
+          <button
+            onClick={() => setAdicionando(true)}
+            disabled={lotado}
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded text-xs font-semibold bg-primary text-primary-foreground disabled:bg-muted disabled:text-muted-foreground"
+            title={lotado ? "Viagem lotada" : "Adicionar pacientes já agendados a esta viagem"}
           >
-            <UserPlus className="h-3.5 w-3.5" /> Adicionar paciente
-          </Link>
+            <UserPlus className="h-3.5 w-3.5" /> Adicionar pacientes já agendados
+          </button>
+
           <Link
             to="/viagens/$data/$veiculoId"
             params={{ data: v.data_viagem, veiculoId: v.veiculo_id }}
