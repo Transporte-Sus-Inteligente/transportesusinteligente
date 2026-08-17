@@ -100,7 +100,9 @@ function ViagensPage() {
 
 function ViagemCard({ v, rows }: { v: Viagem; rows: Agendamento[] }) {
   const [adicionando, setAdicionando] = useState(false);
+  const [editandoHorarios, setEditandoHorarios] = useState(false);
   const ocup = v.veiculo
+
     ? { capacidade: v.veiculo.capacidade, ocupados: v.pacientes.reduce((s, p) => s + lugaresDeAgendamento(p), 0) }
     : null;
   const restantes = ocup ? Math.max(0, ocup.capacidade - ocup.ocupados) : null;
