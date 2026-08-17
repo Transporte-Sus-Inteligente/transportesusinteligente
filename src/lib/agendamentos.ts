@@ -146,8 +146,8 @@ export async function listarAgendamentosPorTipo(
   // agendamentos das datas mais distantes (ordenação ascendente) eram
   // silenciosamente truncados. Paginamos até esgotar os registros.
   const PAGE = 1000;
-  const linhas: any[] = [];
-  for (let from = 0; ; from += PAGE) {
+
+  async function buscarPagina(from: number) {
     let q = supabase
       .from("agendamentos")
       .select(`
@@ -166,12 +166,18 @@ export async function listarAgendamentosPorTipo(
       .order("id", { ascending: true })
       .range(from, from + PAGE - 1);
     if (tipo !== "todos") q = q.eq("tipo_transporte", tipo);
-    const { data: lote, error } = await q;
+    const { data, error } = await q;
     if (error) throw error;
-    linhas.push(...(lote ?? []));
-    if ((lote?.length ?? 0) < PAGE) break;
+    return data ?? [];
   }
-  const data = linhas;
+
+  const data: Awaited<ReturnType<typeof buscarPagina>> = [];
+  for (let from = 0; ; from += PAGE) {
+    const lote = await buscarPagina(from);
+    data.push(...lote);
+    if (lote.length < PAGE) break;
+  }
+
 
 
   // Pegar referências de CEP para preencher bairros vazios via Base de CEP (Fonte Oficial)
