@@ -16,6 +16,9 @@ import {
 import { aplicarRegraEmbarque, LOCAL_EMBARQUE_RESIDENCIA, saidaExigeResidencia } from "@/lib/embarque";
 import { AlertasBadges } from "@/components/AlertasBadges";
 import { listarMotoristas } from "@/lib/motoristas";
+
+/** Sentinela do seletor para o modo operacional PLANTÃO (não cria motorista fictício). */
+const PLANTAO = "__plantao__";
 import { listarIntercorrencias, getDisponibilidadeVeiculo } from "@/lib/historicoOperacional";
 import { MunicipioCombobox } from "@/components/UnidadeCombobox";
 import { resumirAlertasDoLote, temAtencaoOperacional, getObservacaoTransporte, getComorbidades } from "@/lib/alertasOperacionais";
@@ -53,6 +56,7 @@ export function LoteTransporteDialog({ pacientes, onClose, onDone }: Props) {
 
   const [veiculoId, setVeiculoId] = useState("");
   const [motoristaId, setMotoristaId] = useState("");
+  const plantao = motoristaId === PLANTAO;
   const [horarioSaida, setHorarioSaida] = useState("");
   const [horarioRetorno, setHorarioRetorno] = useState("");
   const [localSaida, setLocalSaida] = useState("");
@@ -169,9 +173,14 @@ export function LoteTransporteDialog({ pacientes, onClose, onDone }: Props) {
             veiculo_id: veiculoId,
             veiculo: veiculo.nome,
             veiculo_placa: veiculo.placa,
-            motorista_id: motoristaId || null,
-            motorista_nome: motorista?.nome ?? null,
-            motorista_telefone: motorista?.telefone ?? null,
+            motorista_id: plantao ? null : (motoristaId || null),
+            motorista_nome: plantao ? null : (motorista?.nome ?? null),
+            motorista_telefone: plantao ? null : (motorista?.telefone ?? null),
+            modo_motorista: !motoristaEhObrigatorio(veiculo.tipo)
+              ? "motorista_externo"
+              : plantao
+                ? "plantao"
+                : "motorista_definido",
             horario_saida: horarioSaida || null,
             horario_retorno_previsto: horarioRetorno || null,
             local_saida: localSaida || null,
@@ -185,7 +194,7 @@ export function LoteTransporteDialog({ pacientes, onClose, onDone }: Props) {
       }
       if (ok > 0) {
         toast.success(
-          `${ok} paciente(s) vinculado(s) ao veículo ${veiculo.placa}${motorista ? ` com motorista ${motorista.nome}` : ""}.`,
+          `${ok} paciente(s) vinculado(s) ao veículo ${veiculo.placa}${plantao ? " em PLANTÃO" : motorista ? ` com motorista ${motorista.nome}` : ""}.`,
         );
       }
       if (erros.length > 0) {
@@ -319,6 +328,7 @@ export function LoteTransporteDialog({ pacientes, onClose, onDone }: Props) {
                 onChange={(e) => setMotoristaId(e.target.value)}
               >
                 <option value="">— Sem motorista —</option>
+                <option value={PLANTAO}>PLANTÃO (motorista definido conforme o plantão)</option>
                 {motoristas
                   .filter((m) => m.ativo)
                   .map((m) => (
