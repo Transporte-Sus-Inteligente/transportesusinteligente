@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { getAcompanhantes, type Agendamento } from "@/lib/agendamentos";
 import { detectarConflitoHorario, lugaresDeAgendamento, type Veiculo } from "@/lib/veiculos";
+import { getModoMotorista, rotuloMotorista, type ModoMotorista } from "@/lib/utilizacoesExtras";
 
 /** Chave da viagem: data + veiculo + motorista (id ou nome legado) + horário de saída + horário de retorno.
  *  O mesmo veículo pode ter MAIS DE UMA viagem no mesmo dia, desde que os horários (saída/retorno)
@@ -16,6 +17,9 @@ export type ViagemKey = {
 
 export type Viagem = ViagemKey & {
   id: string;
+  modo_motorista: ModoMotorista;
+  motorista_id: string | null;
+  motorista_label: string;
   veiculo?: Veiculo | null;
   veiculo_nome: string;
   veiculo_placa: string;
@@ -77,7 +81,9 @@ function unidadeProximaScore(pretendida: string | null | undefined, existente: s
 }
 
 export function viagemKey(
-  a: Pick<Agendamento, "data_viagem" | "veiculo_id" | "motorista_id" | "motorista_nome" | "horario_saida" | "horario_retorno_previsto">,
+  a: Pick<Agendamento, "data_viagem" | "veiculo_id" | "motorista_id" | "motorista_nome" | "horario_saida" | "horario_retorno_previsto"> & {
+    modo_motorista?: string | null;
+  },
 ): string | null {
   if (!a.veiculo_id || !a.horario_saida) return null;
   return [
@@ -169,6 +175,9 @@ export async function agruparViagens(rows: Agendamento[], veiculos: Veiculo[]): 
     viagens.push({
       ...key,
       id,
+      modo_motorista: getModoMotorista(first),
+      motorista_id: first.motorista_id ?? null,
+      motorista_label: rotuloMotorista(first),
       motorista_nome: first.motorista_nome ?? "",
       veiculo: v,
       veiculo_nome: v?.nome ?? first.veiculo ?? "Veículo",
