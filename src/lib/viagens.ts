@@ -26,6 +26,8 @@ export type Viagem = ViagemKey & {
   motorista_telefone: string;
   unidade_destino_principal: string;
   municipio_destino_principal: string;
+  /** Todos os municípios reais atendidos pela viagem (multimunicípio). */
+  municipios_destino: string[];
   pacientes: Agendamento[];
   total_pacientes: number;
   total_acompanhantes_solicitados: number;
@@ -185,6 +187,7 @@ export async function agruparViagens(rows: Agendamento[], veiculos: Veiculo[]): 
       motorista_telefone: first.motorista_telefone ?? v?.motorista_telefone ?? "",
       unidade_destino_principal: topUnidade,
       municipio_destino_principal: topMun,
+      municipios_destino: [...contMun.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "pt-BR")).map(([m]) => m),
       pacientes: listaAtualizada,
       total_pacientes: listaAtualizada.length,
       total_acompanhantes_solicitados: listaAtualizada.reduce((s, r) => s + getAcompanhantes(r).length, 0),
