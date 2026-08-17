@@ -217,7 +217,21 @@ function CriarViagemDialog({ dataInicial, onClose }: { dataInicial: string; onCl
 
   const veiculo = veiculos.find((v) => v.id === veiculoId);
 
+  if (viagemNova) {
+    return (
+      <AdicionarAgendadosViagemDialog
+        viagem={viagemNova}
+        rows={agendamentos}
+        motoristaId={motoristaId}
+        localSaida={localSaida || null}
+        observacaoViagem={obs || null}
+        onClose={onClose}
+      />
+    );
+  }
+
   return (
+
     <div className="fixed inset-0 z-50 bg-black/40 grid place-items-center p-4" onClick={onClose}>
       <div className="bg-card rounded-xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <header className="px-6 py-4 border-b flex items-center justify-between">
