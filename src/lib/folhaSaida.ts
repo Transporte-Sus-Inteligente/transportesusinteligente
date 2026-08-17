@@ -28,9 +28,11 @@ export function gerarFolhaSaidaPDF(viagem: Viagem) {
   const numPaginas = Math.ceil(Math.max(1, totalPacientes) / rowsPerPage);
 
   // Dados do Cabeçalho
-  const motorista = motoristaEhObrigatorio(viagem.veiculo?.tipo)
-    ? (viagem.motorista_nome || "—").toUpperCase()
-    : "MOTORISTA EXTERNO";
+  const motorista = !motoristaEhObrigatorio(viagem.veiculo?.tipo)
+    ? "MOTORISTA EXTERNO"
+    : viagem.modo_motorista === "plantao"
+      ? "PLANTÃO"
+      : (viagem.motorista_nome || "—").toUpperCase();
   
   const placa = (viagem.veiculo_placa || "—").toUpperCase();
   const veiculo = (viagem.veiculo_nome || "—").toUpperCase();
