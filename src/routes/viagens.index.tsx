@@ -131,6 +131,14 @@ function ViagemCard({ v, rows }: { v: Viagem; rows: Agendamento[] }) {
         </div>
         <div className="flex items-center gap-2">
           <button
+            onClick={() => setEditandoHorarios(true)}
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded border text-xs"
+            title="Editar horários de saída e retorno desta viagem"
+          >
+            <Pencil className="h-3.5 w-3.5" /> Editar viagem
+          </button>
+
+          <button
             onClick={() => setAdicionando(true)}
             disabled={lotado}
             className="inline-flex items-center gap-1.5 h-9 px-3 rounded text-xs font-semibold bg-primary text-primary-foreground disabled:bg-muted disabled:text-muted-foreground"
@@ -152,9 +160,13 @@ function ViagemCard({ v, rows }: { v: Viagem; rows: Agendamento[] }) {
       {adicionando && (
         <AdicionarAgendadosViagemDialog viagem={v} rows={rows} onClose={() => setAdicionando(false)} />
       )}
+      {editandoHorarios && (
+        <EditarHorariosViagemDialog viagem={v} rows={rows} onClose={() => setEditandoHorarios(false)} />
+      )}
     </div>
   );
 }
+
 
 
 function CriarViagemDialog({ dataInicial, onClose }: { dataInicial: string; onClose: () => void }) {
