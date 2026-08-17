@@ -142,24 +142,37 @@ export async function listarAgendamentos() {
 export async function listarAgendamentosPorTipo(
   tipo: "intermunicipal" | "municipal" | "hemodialise" | "todos",
 ) {
-  let q = supabase
-    .from("agendamentos")
-    .select(`
-      *,
-      pacientes!paciente_id (
-        id, nome, cpf, cns, telefone, data_nascimento,
-        cep, logradouro, numero, complemento, bairro, cidade, estado,
-        comorbidades
-      ),
-      veiculos:veiculo_id (
-        tipo
-      )
-    `)
-    .order("data_viagem", { ascending: true })
-    .order("horario_procedimento", { ascending: true });
-  if (tipo !== "todos") q = q.eq("tipo_transporte", tipo);
-  const { data, error } = await q;
-  if (error) throw error;
+  // O Data API limita cada requisição a 1.000 linhas. Sem paginação, os
+  // agendamentos das datas mais distantes (ordenação ascendente) eram
+  // silenciosamente truncados. Paginamos até esgotar os registros.
+  const PAGE = 1000;
+  const linhas: any[] = [];
+  for (let from = 0; ; from += PAGE) {
+    let q = supabase
+      .from("agendamentos")
+      .select(`
+        *,
+        pacientes!paciente_id (
+          id, nome, cpf, cns, telefone, data_nascimento,
+          cep, logradouro, numero, complemento, bairro, cidade, estado,
+          comorbidades
+        ),
+        veiculos:veiculo_id (
+          tipo
+        )
+      `)
+      .order("data_viagem", { ascending: true })
+      .order("horario_procedimento", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, from + PAGE - 1);
+    if (tipo !== "todos") q = q.eq("tipo_transporte", tipo);
+    const { data: lote, error } = await q;
+    if (error) throw error;
+    linhas.push(...(lote ?? []));
+    if ((lote?.length ?? 0) < PAGE) break;
+  }
+  const data = linhas;
+
 
   // Pegar referências de CEP para preencher bairros vazios via Base de CEP (Fonte Oficial)
   const cepsParaBuscar = Array.from(new Set(
