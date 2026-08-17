@@ -12,6 +12,7 @@ import { agruparViagens, ocupacaoDaViagem, type Viagem } from "@/lib/viagens";
 import { PageHeader } from "@/components/AppShell";
 import { Truck, FileText, Plus, UserPlus, X, Save, AlertTriangle, Users, Pencil, Briefcase, UserCheck, Ban } from "lucide-react";
 import { UtilizacaoExtraDialog } from "@/components/UtilizacaoExtraDialog";
+import { RelatorioDiarioViagensDialog } from "@/components/RelatorioDiarioViagensDialog";
 import { IdentificarMotoristaDialog } from "@/components/IdentificarMotoristaDialog";
 import {
   listarUtilizacoesExtras,
@@ -52,6 +53,7 @@ function ViagensPage() {
   const [filtroPaciente, setFiltroPaciente] = useState("");
   const [criando, setCriando] = useState(false);
   const [registrandoExtra, setRegistrandoExtra] = useState(false);
+  const [relatorioDia, setRelatorioDia] = useState(false);
   const [editandoExtra, setEditandoExtra] = useState<UtilizacaoExtra | null>(null);
   const [filtroTipoUso, setFiltroTipoUso] = useState<"todos" | "pacientes" | "extra">("todos");
   const [filtroTipoExtra, setFiltroTipoExtra] = useState("");
@@ -112,9 +114,19 @@ function ViagensPage() {
             >
               <Briefcase className="h-4 w-4" /> Registrar utilização extra
             </button>
+            <button
+              onClick={() => setRelatorioDia(true)}
+              className="inline-flex items-center gap-2 h-9 px-3 rounded border text-sm font-semibold"
+              title="Relação gerencial de todas as viagens do dia (PDF/Excel)"
+            >
+              <FileText className="h-4 w-4" /> Relatório do Dia
+            </button>
           </div>
         }
       />
+      {relatorioDia && (
+        <RelatorioDiarioViagensDialog dataInicial={data} onClose={() => setRelatorioDia(false)} />
+      )}
       <div className="p-8 space-y-4">
         <div className="rounded-xl border bg-card p-3 grid grid-cols-1 md:grid-cols-4 gap-2">
           <input placeholder="Veículo / placa" value={filtroVeiculo} onChange={(e) => setFiltroVeiculo(e.target.value)} className="filter" />
