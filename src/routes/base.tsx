@@ -19,6 +19,9 @@ import {
 } from "@/lib/veiculos";
 import { listarMotoristas } from "@/lib/motoristas";
 import { motoristaPendente, rotuloMotorista } from "@/lib/utilizacoesExtras";
+
+/** Valor sentinela do seletor para o modo operacional PLANTÃO (não é um motorista real). */
+const PLANTAO = "__plantao__";
 import { exportarExcel, gerarRelatorioPDF } from "@/lib/exporters";
 import { PageHeader } from "@/components/AppShell";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -178,7 +181,6 @@ function BaseDados() {
       if (filtrosBai.size > 0 && !filtrosBai.has(bairroExibido)) return false;
       if (filtrosPac.size > 0 && !filtrosPac.has(r.paciente_id || "")) return false;
 
-      const exigeMot = motoristaEhObrigatorio((r as any).veiculo_tipo);
       const situacaoAg = !temTransporte ? "sem_veiculo" : (!motoristaPendente(r) ? "completo" : "sem_motorista");
       if (filtrosSit.size > 0 && !filtrosSit.has(situacaoAg)) return false;
 
