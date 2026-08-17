@@ -604,3 +604,98 @@ export async function listarAgendamentosDoBloco(grupoId: string) {
   if (error) throw error;
   return data ?? [];
 }
+
+// ============================================================
+// Edição de horários de uma viagem já criada
+//
+// A "viagem" é derivada dos agendamentos (data + veículo + motorista +
+// saída + retorno). Editar os horários faz UPDATE apenas dos campos
+// logísticos `horario_saida` e `horario_retorno_previsto` de TODOS os
+// agendamentos da viagem. NUNCA altera horario_procedimento (horário do
+// atendimento), paciente, unidade, município, acompanhantes, veículo ou
+// motorista, e nunca cria/remove associações.
+// ============================================================
+
+export type ConflitoViagem = { tipo: "veiculo" | "motorista"; saida: string; retorno: string };
+
+/** Detecta conflito de veículo/motorista ignorando os agendamentos da própria viagem. */
+export function detectarConflitoEdicaoViagem(params: {
+  data: string;
+  veiculo_id: string;
+  motorista_id: string | null;
+  validarMotorista: boolean;
+  saida: string;
+  retorno: string | null;
+  idsDaViagem: string[];
+  agendamentos: Agendamento[];
+}): ConflitoViagem | null {
+  const min = (t?: string | null) => {
+    const m = String(t ?? "").match(/^(\d{1,2}):(\d{2})/);
+    return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+  };
+  const s = min(params.saida);
+  const r = min(params.retorno);
+  if (s === null || r === null) return null;
+  const ids = new Set(params.idsDaViagem);
+  for (const a of params.agendamentos) {
+    if (ids.has(a.id)) continue;
+    if (a.data_viagem !== params.data) continue;
+    if (a.status === "Cancelado") continue;
+    const as = min(a.horario_saida);
+    const ar = min(a.horario_retorno_previsto);
+    if (as === null || ar === null) continue;
+    if (!(as < r && s < ar)) continue;
+    if (a.veiculo_id === params.veiculo_id) {
+      return { tipo: "veiculo", saida: String(a.horario_saida), retorno: String(a.horario_retorno_previsto) };
+    }
+    if (params.validarMotorista && params.motorista_id && a.motorista_id === params.motorista_id) {
+      return { tipo: "motorista", saida: String(a.horario_saida), retorno: String(a.horario_retorno_previsto) };
+    }
+  }
+  return null;
+}
+
+export async function atualizarHorariosDaViagem(
+  ids: string[],
+  novo: { horario_saida: string; horario_retorno_previsto: string | null },
+): Promise<number> {
+  if (ids.length === 0) throw new Error("Viagem sem agendamentos associados.");
+  const usuario = await getUsuarioAtual();
+
+  const { data: anteriores, error: errAnt } = await supabase
+    .from("agendamentos")
+    .select("id, horario_saida, horario_retorno_previsto, veiculo, veiculo_placa, data_viagem")
+    .in("id", ids);
+  if (errAnt) throw errAnt;
+
+  const { error } = await supabase
+    .from("agendamentos")
+    .update({
+      horario_saida: novo.horario_saida,
+      horario_retorno_previsto: novo.horario_retorno_previsto,
+      atualizado_por: usuario,
+    })
+    .in("id", ids);
+  if (error) throw error;
+
+  const registros = (anteriores ?? []).map((a) => ({
+    agendamento_id: a.id,
+    usuario_responsavel: usuario,
+    acao: `Horário da viagem alterado de ${String(a.horario_saida ?? "—").slice(0, 5)}–${String(a.horario_retorno_previsto ?? "—").slice(0, 5)} para ${novo.horario_saida.slice(0, 5)}–${(novo.horario_retorno_previsto ?? "—").slice(0, 5)}`,
+    dados_anteriores: {
+      data_viagem: a.data_viagem,
+      veiculo: a.veiculo,
+      veiculo_placa: a.veiculo_placa,
+      horario_saida: a.horario_saida,
+      horario_retorno_previsto: a.horario_retorno_previsto,
+    } as never,
+    dados_novos: {
+      horario_saida: novo.horario_saida,
+      horario_retorno_previsto: novo.horario_retorno_previsto,
+    } as never,
+  }));
+  if (registros.length > 0) {
+    await supabase.from("historico_alteracoes").insert(registros);
+  }
+  return ids.length;
+}

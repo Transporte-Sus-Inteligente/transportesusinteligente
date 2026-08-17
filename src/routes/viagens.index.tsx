@@ -4,12 +4,13 @@ import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { listarAgendamentos, type Agendamento } from "@/lib/agendamentos";
 import { AdicionarAgendadosViagemDialog } from "@/components/AdicionarAgendadosViagemDialog";
+import { EditarHorariosViagemDialog } from "@/components/EditarHorariosViagemDialog";
 
 import { listarVeiculos, detectarConflitoHorario, lugaresDeAgendamento } from "@/lib/veiculos";
 import { listarMotoristas } from "@/lib/motoristas";
 import { agruparViagens, ocupacaoDaViagem, type Viagem } from "@/lib/viagens";
 import { PageHeader } from "@/components/AppShell";
-import { Truck, FileText, Plus, UserPlus, X, Save, AlertTriangle, Users } from "lucide-react";
+import { Truck, FileText, Plus, UserPlus, X, Save, AlertTriangle, Users, Pencil } from "lucide-react";
 import { formatarDataBR } from "@/lib/exporters";
 import { useAuth } from "@/lib/auth";
 import { MunicipioCombobox, UnidadeCombobox } from "@/components/UnidadeCombobox";
@@ -100,7 +101,9 @@ function ViagensPage() {
 
 function ViagemCard({ v, rows }: { v: Viagem; rows: Agendamento[] }) {
   const [adicionando, setAdicionando] = useState(false);
+  const [editandoHorarios, setEditandoHorarios] = useState(false);
   const ocup = v.veiculo
+
     ? { capacidade: v.veiculo.capacidade, ocupados: v.pacientes.reduce((s, p) => s + lugaresDeAgendamento(p), 0) }
     : null;
   const restantes = ocup ? Math.max(0, ocup.capacidade - ocup.ocupados) : null;
@@ -129,6 +132,14 @@ function ViagemCard({ v, rows }: { v: Viagem; rows: Agendamento[] }) {
         </div>
         <div className="flex items-center gap-2">
           <button
+            onClick={() => setEditandoHorarios(true)}
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded border text-xs"
+            title="Editar horários de saída e retorno desta viagem"
+          >
+            <Pencil className="h-3.5 w-3.5" /> Editar viagem
+          </button>
+
+          <button
             onClick={() => setAdicionando(true)}
             disabled={lotado}
             className="inline-flex items-center gap-1.5 h-9 px-3 rounded text-xs font-semibold bg-primary text-primary-foreground disabled:bg-muted disabled:text-muted-foreground"
@@ -150,9 +161,13 @@ function ViagemCard({ v, rows }: { v: Viagem; rows: Agendamento[] }) {
       {adicionando && (
         <AdicionarAgendadosViagemDialog viagem={v} rows={rows} onClose={() => setAdicionando(false)} />
       )}
+      {editandoHorarios && (
+        <EditarHorariosViagemDialog viagem={v} rows={rows} onClose={() => setEditandoHorarios(false)} />
+      )}
     </div>
   );
 }
+
 
 
 function CriarViagemDialog({ dataInicial, onClose }: { dataInicial: string; onClose: () => void }) {
