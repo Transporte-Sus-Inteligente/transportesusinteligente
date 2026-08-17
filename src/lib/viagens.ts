@@ -29,7 +29,10 @@ export type Viagem = ViagemKey & {
 
 const SEP = "|";
 
-function motoristaRef(a: Pick<Agendamento, "motorista_id" | "motorista_nome">): string {
+/** Referência do motorista na chave da viagem.
+ *  `plantao` é uma situação operacional própria — não é "sem motorista" e não usa motorista_id. */
+function motoristaRef(a: Pick<Agendamento, "motorista_id" | "motorista_nome"> & { modo_motorista?: string | null }): string {
+  if (getModoMotorista(a) === "plantao" && !a.motorista_id) return "plantao";
   if (a.motorista_id) return `id:${a.motorista_id}`;
   const nome = (a.motorista_nome ?? "").trim();
   return nome ? `nome:${nome}` : "";
