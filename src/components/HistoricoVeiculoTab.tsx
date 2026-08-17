@@ -14,7 +14,8 @@ import {
   History,
   AlertTriangle,
   Filter,
-  Search
+  Search,
+  Briefcase
 } from "lucide-react";
 import { 
   listarIntercorrencias, 
@@ -24,6 +25,7 @@ import {
   getHistoricoVeiculo,
   type VeiculoIntercorrencia
 } from "@/lib/historicoOperacional";
+import { listarUtilizacoesExtras, rotuloMotorista, hhmm } from "@/lib/utilizacoesExtras";
 import { toast } from "sonner";
 
 function UtilizacoesExtrasVeiculo({ veiculoId }: { veiculoId: string }) {
