@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -237,7 +237,7 @@ function CriarViagemDialog({ dataInicial, onClose }: { dataInicial: string; onCl
         <header className="px-6 py-4 border-b flex items-center justify-between">
           <div>
             <h2 className="font-semibold">Criar nova viagem</h2>
-            <p className="text-xs text-muted-foreground">Defina veículo, motorista, horários e destino. Depois você anexa o primeiro paciente.</p>
+            <p className="text-xs text-muted-foreground">Defina veículo, motorista, horários e destino. Depois selecione pacientes que já possuem agendamento nessa data e município.</p>
           </div>
           <button onClick={onClose} className="p-1 hover:bg-muted rounded"><X className="h-4 w-4" /></button>
         </header>
@@ -299,7 +299,7 @@ function CriarViagemDialog({ dataInicial, onClose }: { dataInicial: string; onCl
         <footer className="px-6 py-4 border-t flex justify-end gap-2">
           <button onClick={onClose} className="h-9 px-4 rounded-lg border text-sm">Cancelar</button>
           <button onClick={avancar} disabled={!!conflito} className="h-9 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-50">
-            <Save className="h-4 w-4" /> Criar e adicionar paciente
+            <Save className="h-4 w-4" /> Selecionar pacientes já agendados
           </button>
         </footer>
         <style>{`
