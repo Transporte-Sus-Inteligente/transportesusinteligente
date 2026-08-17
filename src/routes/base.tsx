@@ -80,6 +80,11 @@ function textoBusca(valor: string | null | undefined): string {
 }
 
 export const Route = createFileRoute("/base")({
+  validateSearch: (search: Record<string, unknown>) => {
+    const raw = typeof search.data === "string" ? search.data : "";
+    // Aceita apenas ISO yyyy-MM-dd; qualquer outro valor é descartado.
+    return { data: /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : undefined };
+  },
   head: () => ({
     meta: [
       { title: "Base de Dados — Transporte de Pacientes" },
@@ -88,6 +93,7 @@ export const Route = createFileRoute("/base")({
   }),
   component: BaseDados,
 });
+
 
 const MUNICIPIOS_PRIORITARIOS = ["VOLTA REDONDA", "BARRA MANSA", "RIO DE JANEIRO"];
 function prioridadeMunicipio(nome: string): number {
