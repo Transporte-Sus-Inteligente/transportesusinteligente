@@ -156,7 +156,6 @@ function ViagemCard({ v, rows }: { v: Viagem; rows: Agendamento[] }) {
 
 
 function CriarViagemDialog({ dataInicial, onClose }: { dataInicial: string; onClose: () => void }) {
-  const nav = useNavigate();
   const { data: veiculos = [] } = useQuery({ queryKey: ["veiculos"], queryFn: listarVeiculos });
   const { data: motoristas = [] } = useQuery({ queryKey: ["motoristas"], queryFn: listarMotoristas });
   const { data: agendamentos = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
@@ -170,6 +169,8 @@ function CriarViagemDialog({ dataInicial, onClose }: { dataInicial: string; onCl
   const [unidade, setUnidade] = useState("");
   const [localSaida, setLocalSaida] = useState("");
   const [obs, setObs] = useState("");
+  // Viagem "vazia" apenas para selecionar agendamentos já existentes (nenhum INSERT).
+  const [viagemNova, setViagemNova] = useState<Viagem | null>(null);
 
   const conflito = useMemo(
     () => (veiculoId && saida && retorno ? detectarConflitoHorario(veiculoId, data, saida, retorno, null, agendamentos) : null),
@@ -191,24 +192,28 @@ function CriarViagemDialog({ dataInicial, onClose }: { dataInicial: string; onCl
       );
       return;
     }
-    nav({
-      to: "/novo",
-      search: {
-        paciente: undefined,
-        viagem_data: data,
-        viagem_veiculo: veiculoId,
-        viagem_motorista: motoristaId,
-        viagem_saida: saida,
-        viagem_retorno: retorno,
-        viagem_municipio: municipio,
-        viagem_unidade: unidade,
-        viagem_local_saida: localSaida,
-        viagem_obs: obs,
-        type: undefined,
-      },
-
+    const veic = veiculos.find((v) => v.id === veiculoId) ?? null;
+    const mot = motoristas.find((m) => m.id === motoristaId) ?? null;
+    setViagemNova({
+      id: `${data}|${veiculoId}|id:${motoristaId}|${saida}|${retorno}`,
+      data_viagem: data,
+      veiculo_id: veiculoId,
+      motorista_ref: `id:${motoristaId}`,
+      motorista_nome: mot?.nome ?? "",
+      horario_saida: saida,
+      horario_retorno_previsto: retorno,
+      veiculo: veic,
+      veiculo_nome: veic?.nome ?? "Veículo",
+      veiculo_placa: veic?.placa ?? "—",
+      motorista_telefone: mot?.telefone ?? "",
+      unidade_destino_principal: unidade,
+      municipio_destino_principal: municipio,
+      pacientes: [],
+      total_pacientes: 0,
+      total_acompanhantes_solicitados: 0,
     });
   }
+
 
   const veiculo = veiculos.find((v) => v.id === veiculoId);
 
