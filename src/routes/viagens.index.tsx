@@ -4,12 +4,13 @@ import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { listarAgendamentos, type Agendamento } from "@/lib/agendamentos";
 import { AdicionarAgendadosViagemDialog } from "@/components/AdicionarAgendadosViagemDialog";
+import { EditarHorariosViagemDialog } from "@/components/EditarHorariosViagemDialog";
 
 import { listarVeiculos, detectarConflitoHorario, lugaresDeAgendamento } from "@/lib/veiculos";
 import { listarMotoristas } from "@/lib/motoristas";
 import { agruparViagens, ocupacaoDaViagem, type Viagem } from "@/lib/viagens";
 import { PageHeader } from "@/components/AppShell";
-import { Truck, FileText, Plus, UserPlus, X, Save, AlertTriangle, Users } from "lucide-react";
+import { Truck, FileText, Plus, UserPlus, X, Save, AlertTriangle, Users, Pencil } from "lucide-react";
 import { formatarDataBR } from "@/lib/exporters";
 import { useAuth } from "@/lib/auth";
 import { MunicipioCombobox, UnidadeCombobox } from "@/components/UnidadeCombobox";
