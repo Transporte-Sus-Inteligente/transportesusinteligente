@@ -53,6 +53,8 @@ import { PacienteDropdown } from "@/components/PacienteDropdown";
 import { ExcelColumnFilter } from "@/components/ExcelColumnFilter";
 import { exportarAuditoriaDuplicidades } from "@/lib/auditoriaDuplicidades";
 import { LimpezaDuplicidadesDialog } from "@/components/LimpezaDuplicidadesDialog";
+import { CalendarioOperacional } from "@/components/CalendarioOperacional";
+
 
 
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
