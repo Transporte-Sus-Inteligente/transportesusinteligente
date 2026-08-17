@@ -14,6 +14,9 @@ import {
   type Veiculo, type TipoVeiculo,
 } from "@/lib/veiculos";
 import { listarMotoristas } from "@/lib/motoristas";
+
+/** Sentinela do seletor para o modo operacional PLANTÃO (não cria motorista fictício). */
+const PLANTAO = "__plantao__";
 import {
   temAtencaoOperacional, temMaqueiro, temCuidadosEspeciais, temComorbidade,
   getComorbidades, getObservacaoTransporte,
@@ -84,6 +87,7 @@ export function PlanejarPorVeiculoDialog({
   const [data, setData] = useState(dataInicial ?? "");
   const [veiculoId, setVeiculoId] = useState(veiculoInicialId ?? "");
   const [motoristaId, setMotoristaId] = useState(motoristaInicialId ?? "");
+  const plantao = motoristaId === PLANTAO;
   const [saida, setSaida] = useState("");
   const [retorno, setRetorno] = useState("");
   const [local, setLocal] = useState("");
@@ -152,7 +156,7 @@ export function PlanejarPorVeiculoDialog({
   }, [todos, veiculo, data, saida, retorno]);
 
   const conflitosMotorista = useMemo(() => {
-    if (!motoristaId || !data || !saida || !retorno) return [] as Agendamento[];
+    if (!motoristaId || plantao || !data || !saida || !retorno) return [] as Agendamento[];
     return todos.filter((a) =>
       a.motorista_id === motoristaId && a.data_viagem === data && a.status !== "Cancelado" &&
       a.veiculo_id !== veiculoId &&
@@ -276,9 +280,14 @@ export function PlanejarPorVeiculoDialog({
             veiculo_id: veiculo.id,
             veiculo: veiculo.nome,
             veiculo_placa: veiculo.placa,
-            motorista_id: motoristaId || null,
-            motorista_nome: motorista?.nome ?? null,
-            motorista_telefone: motorista?.telefone ?? null,
+            motorista_id: plantao ? null : (motoristaId || null),
+            motorista_nome: plantao ? null : (motorista?.nome ?? null),
+            motorista_telefone: plantao ? null : (motorista?.telefone ?? null),
+            modo_motorista: !motoristaEhObrigatorio(veiculo.tipo)
+              ? "motorista_externo"
+              : plantao
+                ? "plantao"
+                : "motorista_definido",
             horario_saida: saida || null,
             horario_retorno_previsto: retorno || null,
             local_saida: local || null,
@@ -347,6 +356,7 @@ export function PlanejarPorVeiculoDialog({
                     <span className="pv-l">Motorista</span>
                     <select className="pv-i" value={motoristaId} onChange={(e) => setMotoristaId(e.target.value)}>
                       <option value="">— Sem motorista —</option>
+                      <option value={PLANTAO}>PLANTÃO (motorista definido conforme o plantão)</option>
                       {motoristas.filter((m) => m.ativo).map((m) => (
                         <option key={m.id} value={m.id}>{m.nome}{m.telefone ? ` · ${m.telefone}` : ""}</option>
                       ))}
@@ -424,7 +434,7 @@ export function PlanejarPorVeiculoDialog({
             <>
               <div className="rounded-lg border bg-muted/30 p-3 text-xs flex flex-wrap gap-x-4 gap-y-1">
                 <span><strong>{veiculo?.nome}</strong> · {veiculo?.placa}</span>
-                <span>{motorista?.nome ?? "Sem motorista"}</span>
+                <span>{plantao ? "PLANTÃO" : (motorista?.nome ?? "Sem motorista")}</span>
                 <span>{data}</span>
                 <span>Saída {saida} · Retorno {retorno}</span>
                 <span>Embarque: {local || "—"}</span>
