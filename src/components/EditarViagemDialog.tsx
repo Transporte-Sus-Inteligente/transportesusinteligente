@@ -306,7 +306,7 @@ function AbaRecursos({ viagem, onClose }: { viagem: Viagem; onClose: () => void 
   }, [externo, modo, motoristaId, veiculoId, viagem, ctx, agendamentos, extras]);
 
   const restricoesResumo = useMemo(() => {
-    const set = new Set(restricoes.filter((r) => r !== "nenhuma"));
+    const set = new Set(restricoes.filter((r) => r !== "sem_restricao"));
     return [...set].map((r) => RESTRICAO_VEICULO_LABEL[r]);
   }, [restricoes]);
 
