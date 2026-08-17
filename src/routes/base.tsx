@@ -53,6 +53,8 @@ import { PacienteDropdown } from "@/components/PacienteDropdown";
 import { ExcelColumnFilter } from "@/components/ExcelColumnFilter";
 import { exportarAuditoriaDuplicidades } from "@/lib/auditoriaDuplicidades";
 import { LimpezaDuplicidadesDialog } from "@/components/LimpezaDuplicidadesDialog";
+import { CalendarioOperacional } from "@/components/CalendarioOperacional";
+
 
 
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -78,6 +80,11 @@ function textoBusca(valor: string | null | undefined): string {
 }
 
 export const Route = createFileRoute("/base")({
+  validateSearch: (search: Record<string, unknown>) => {
+    const raw = typeof search.data === "string" ? search.data : "";
+    // Aceita apenas ISO yyyy-MM-dd; qualquer outro valor é descartado.
+    return { data: /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : undefined };
+  },
   head: () => ({
     meta: [
       { title: "Base de Dados — Transporte de Pacientes" },
@@ -86,6 +93,7 @@ export const Route = createFileRoute("/base")({
   }),
   component: BaseDados,
 });
+
 
 const MUNICIPIOS_PRIORITARIOS = ["VOLTA REDONDA", "BARRA MANSA", "RIO DE JANEIRO"];
 function prioridadeMunicipio(nome: string): number {
@@ -101,7 +109,14 @@ function BaseDados() {
   const qc = useQueryClient();
   const { data: rows = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
 
-  const [data, setData] = useState(() => new Date().toISOString().slice(0, 10));
+  // Data selecionada persistida na URL (?data=yyyy-MM-dd) — recarregar/compartilhar mantém o dia.
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const data = search.data ?? new Date().toISOString().slice(0, 10);
+  const setData = (d: string) => {
+    navigate({ to: ".", search: (prev) => ({ ...prev, data: d }) });
+  };
+
   const [aba, setAba] = useState<"pendentes" | "alocados" | "todos">("pendentes");
   
   // Filtros tipo Excel (Sets de valores selecionados)
@@ -1436,6 +1451,10 @@ function DateNavigator({ data, onDateChange, agendamentos }: {
             </button>
           </div>
           
+          <div className="ml-2">
+            <CalendarioOperacional value={data} onChange={onDateChange} />
+          </div>
+
           <button
             onClick={() => setCalendarOpen(!calendarOpen)}
             className={cn(
@@ -1444,8 +1463,9 @@ function DateNavigator({ data, onDateChange, agendamentos }: {
             )}
           >
             <Calendar className="h-3.5 w-3.5" />
-            Ver calendário de datas
+            Datas com agendamentos
           </button>
+
         </div>
 
         <div className="hidden md:flex items-center gap-6 text-xs text-muted-foreground bg-card border rounded-xl px-4 py-2">
