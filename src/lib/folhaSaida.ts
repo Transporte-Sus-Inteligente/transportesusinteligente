@@ -1,228 +1,257 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { formatarDataBR } from "./exporters";
-import { getAcompanhantes, type Agendamento } from "./agendamentos";
+import { getAcompanhantes } from "./agendamentos";
 import { type Viagem } from "./viagens";
 import { motoristaEhObrigatorio } from "./veiculos";
 import { temAtencaoOperacional } from "./alertasOperacionais";
 
 /**
- * Módulo para geração da Folha de Saída do Motorista (PDF)
- * Seguindo o modelo institucional da SMS Barra do Piraí.
+ * Folha de Saída do Motorista (PDF) — SMS Barra do Piraí
+ * Layout institucional A4 paisagem com grade de larguras fixas (sem auto-layout).
  */
 
+// ---------------------------------------------------------------------------
+// Constantes de layout (mm) — grade intencional, nunca automática
+// ---------------------------------------------------------------------------
+const PAGE_W = 297;
+const PAGE_H = 210;
+const MARGIN = 8;
+const USABLE_W = PAGE_W - MARGIN * 2; // 281 mm
+const ROWS_PER_PAGE = 15;
+const ROW_H = 8.2;
+const HEAD_H = 9;
+
+/** Larguras fixas por coluna — soma exata = 281 mm */
+const COLS = [
+  8, // Nº
+  40, // Nome do paciente
+  7, // AC
+  8, // QTD
+  48, // Endereço
+  25, // Bairro
+  15, // Atend.
+  15, // H. Saída
+  24, // Proc.
+  25, // Telefone
+  45, // Local de atendimento
+  21, // Cidade
+] as const;
+
+/** Proporções do bloco de dados da viagem (Motorista/Placa/Veículo/Saída/Data) */
+const BLOCO_PROPS = [0.3, 0.15, 0.25, 0.12, 0.18] as const;
+
 export function gerarFolhaSaidaPDF(viagem: Viagem) {
-  // Configuração: A4 Paisagem (297 x 210 mm)
-  const doc = new jsPDF({
-    orientation: "landscape",
-    unit: "mm",
-    format: "a4",
-  });
+  const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
 
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const pageHeight = doc.internal.pageSize.getHeight();
-  const margin = 10;
-  const rowsPerPage = 15;
+  const pacientes = viagem.pacientes ?? [];
+  const numPaginas = Math.max(1, Math.ceil(pacientes.length / ROWS_PER_PAGE));
 
-  const totalPacientes = viagem.pacientes.length;
-  const numPaginas = Math.ceil(Math.max(1, totalPacientes) / rowsPerPage);
-
-  // Dados do Cabeçalho
   const motorista = !motoristaEhObrigatorio(viagem.veiculo?.tipo)
     ? "MOTORISTA EXTERNO"
     : viagem.modo_motorista === "plantao"
       ? "PLANTÃO"
       : (viagem.motorista_nome || "—").toUpperCase();
-  
+
   const placa = (viagem.veiculo_placa || "—").toUpperCase();
   const veiculo = (viagem.veiculo_nome || "—").toUpperCase();
   const dataViagem = formatarDataBR(viagem.data_viagem);
-  const horaSaida = viagem.horario_saida.slice(0, 5);
+  const horaSaida = (viagem.horario_saida || "").slice(0, 5);
+
+  const totalPassageiros = pacientes.reduce((s, r) => s + 1 + getAcompanhantes(r).length, 0);
+  const temEspecial = pacientes.some(temAtencaoOperacional);
 
   for (let p = 0; p < numPaginas; p++) {
     if (p > 0) doc.addPage();
 
-    // 1. Cabeçalho Institucional (Topo Esquerdo)
+    // ---------------- BLOCO 1 — Cabeçalho institucional ----------------
+    doc.setTextColor(0);
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(10);
-    doc.text("PREFEITURA MUNICIPAL DE BARRA DO PIRAÍ", margin, margin + 2);
-    doc.text("SECRETARIA MUNICIPAL DE SAÚDE", margin, margin + 6);
-    doc.text("DEPARTAMENTO DE TRANSPORTE", margin, margin + 10);
+    doc.setFontSize(9);
+    doc.text("PREFEITURA MUNICIPAL DE BARRA DO PIRAÍ", MARGIN, MARGIN + 3);
+    doc.text("SECRETARIA MUNICIPAL DE SAÚDE", MARGIN, MARGIN + 7);
+    doc.text("DEPARTAMENTO DE TRANSPORTE", MARGIN, MARGIN + 11);
 
-    // Título Centralizado
     doc.setFontSize(14);
-    doc.text("FOLHA DE SAÍDA DO MOTORISTA", pageWidth / 2, margin + 5, { align: "center" });
+    doc.text("FOLHA DE SAÍDA DO MOTORISTA", PAGE_W / 2, MARGIN + 7, { align: "center" });
 
-    // 2. Legenda (Topo Direito)
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
-    const legendaX = pageWidth - margin - 40;
-    doc.text("AC - Acompanhante", legendaX, margin + 2);
-    doc.text("QTD - Quantidade", legendaX, margin + 6);
-    doc.text("H. - Hora / PROC. - Procedimento", legendaX, margin + 10);
+    doc.setFontSize(6.5);
+    const legX = PAGE_W - MARGIN;
+    doc.text("AC - Acompanhante", legX, MARGIN + 2, { align: "right" });
+    doc.text("QTD - Quantidade", legX, MARGIN + 5.2, { align: "right" });
+    doc.text("H. - Hora", legX, MARGIN + 8.4, { align: "right" });
+    doc.text("PROC. - Procedimento", legX, MARGIN + 11.6, { align: "right" });
 
-    // 3. Bloco Superior (Dados da Viagem)
+    // ---------------- BLOCO 2 — Dados da viagem ----------------
+    const blocoY = MARGIN + 15;
+    const blocoH = 13;
     doc.setDrawColor(0);
+    doc.setLineWidth(0.3);
+    doc.rect(MARGIN, blocoY, USABLE_W, blocoH);
     doc.setLineWidth(0.2);
-    const blocoY = margin + 15;
-    const blocoH = 12;
-    doc.rect(margin, blocoY, pageWidth - 2 * margin, blocoH);
-    
-    // Divisórias do bloco
-    const colWidth = (pageWidth - 2 * margin) / 5;
-    doc.line(margin + colWidth, blocoY, margin + colWidth, blocoY + blocoH);
-    doc.line(margin + 2 * colWidth, blocoY, margin + 2 * colWidth, blocoY + blocoH);
-    doc.line(margin + 3 * colWidth, blocoY, margin + 3 * colWidth, blocoY + blocoH);
-    doc.line(margin + 4 * colWidth, blocoY, margin + 4 * colWidth, blocoY + blocoH);
 
-    doc.setFontSize(7);
-    doc.setFont("helvetica", "bold");
-    doc.text("MOTORISTA", margin + 2, blocoY + 3);
-    doc.text("PLACA", margin + colWidth + 2, blocoY + 3);
-    doc.text("VEÍCULO", margin + 2 * colWidth + 2, blocoY + 3);
-    doc.text("H. SAÍDA", margin + 3 * colWidth + 2, blocoY + 3);
-    doc.text("DATA DA VIAGEM", margin + 4 * colWidth + 2, blocoY + 3);
+    const larguras = BLOCO_PROPS.map((f) => USABLE_W * f);
+    const titulos = ["MOTORISTA", "PLACA", "VEÍCULO", "H. SAÍDA", "DATA DA VIAGEM"];
+    const valores = [motorista, placa, veiculo, horaSaida, dataViagem];
 
-    // Valores em negrito e levemente maiores (10.5pt), ajustados à largura da coluna
-    doc.setFontSize(10.5);
-    doc.setFont("helvetica", "bold");
-    const escreverValor = (texto: string, x: number) => {
-      const linhas = doc.splitTextToSize(texto, colWidth - 4) as string[];
-      doc.text(linhas[0] ?? "", x, blocoY + 9.5);
-    };
-    escreverValor(motorista, margin + 2);
-    escreverValor(placa, margin + colWidth + 2);
-    escreverValor(veiculo, margin + 2 * colWidth + 2);
-    escreverValor(horaSaida, margin + 3 * colWidth + 2);
-    escreverValor(dataViagem, margin + 4 * colWidth + 2);
+    let x = MARGIN;
+    for (let i = 0; i < larguras.length; i++) {
+      if (i > 0) doc.line(x, blocoY, x, blocoY + blocoH);
+      const w = larguras[i]!;
 
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(6.8);
+      doc.text(titulos[i]!, x + 2, blocoY + 4);
 
-    // 4. Tabela Principal
-    const startIndex = p * rowsPerPage;
-    const endIndex = startIndex + rowsPerPage;
-    const pageRows = viagem.pacientes.slice(startIndex, endIndex);
-    
-    // Preparar dados da tabela (sempre 15 linhas)
-    const tableBody = [];
-    for (let i = 0; i < rowsPerPage; i++) {
+      doc.setFontSize(10);
+      const linhas = doc.splitTextToSize(valores[i]!, w - 4) as string[];
+      if (linhas.length > 1) doc.setFontSize(8);
+      const usadas = (doc.splitTextToSize(valores[i]!, w - 4) as string[]).slice(0, 2);
+      usadas.forEach((ln, k) => {
+        doc.text(ln, x + 2, blocoY + (usadas.length > 1 ? 8 + k * 3.6 : 10));
+      });
+
+      x += w;
+    }
+
+    // ---------------- BLOCO 3 — Tabela de pacientes ----------------
+    const startIndex = p * ROWS_PER_PAGE;
+    const body: string[][] = [];
+    for (let i = 0; i < ROWS_PER_PAGE; i++) {
       const idx = startIndex + i;
-      const r = viagem.pacientes[idx];
-      
-      if (r) {
-        const acomp = getAcompanhantes(r);
-        // Montagem do endereço conforme regra: LOGRADOURO + NÚMERO + COMPLEMENTO
-        const partesEndereco = [r.logradouro, r.numero, r.complemento].filter(Boolean);
-        const endereco = partesEndereco.join(", ");
-        const bairro = r.bairro || "";
-        const tel = formatarTelefone((r.telefone || "").replace(/\D/g, ""));
-        const especial = temAtencaoOperacional(r) ? "*" : "";
-
-        tableBody.push([
-          String(idx + 1).padStart(2, "0"),
-          `${r.nome_paciente.toUpperCase()}${especial}`,
-          acomp.length > 0 ? "S" : "N",
-          String(1 + acomp.length),
-          endereco,
-          bairro,
-          r.horario_procedimento.slice(0, 5),
-          horaSaida,
-          r.procedimento.toUpperCase(),
-          tel,
-          r.unidade_destino.toUpperCase(),
-          r.municipio_destino.toUpperCase()
-        ]);
-      } else {
-        // Linha vazia para completar 15
-        tableBody.push([String(idx + 1).padStart(2, "0"), "", "", "", "", "", "", "", "", "", "", ""]);
+      const r = pacientes[idx];
+      if (!r) {
+        body.push([String(idx + 1).padStart(2, "0"), "", "", "", "", "", "", "", "", "", "", ""]);
+        continue;
       }
+      const acomp = getAcompanhantes(r);
+      const endereco = [r.logradouro, r.numero, r.complemento].filter(Boolean).join(", ");
+      const especial = temAtencaoOperacional(r) ? " *" : "";
+      body.push([
+        String(idx + 1).padStart(2, "0"),
+        `${(r.nome_paciente || "").toUpperCase()}${especial}`,
+        acomp.length > 0 ? "S" : "N",
+        String(1 + acomp.length),
+        endereco,
+        (r.bairro || "").toUpperCase(),
+        (r.horario_procedimento || "").slice(0, 5),
+        horaSaida,
+        (r.procedimento || "").toUpperCase(),
+        formatarTelefone((r.telefone || "").replace(/\D/g, "")),
+        (r.unidade_destino || "").toUpperCase(),
+        (r.municipio_destino || "").toUpperCase(),
+      ]);
     }
 
     autoTable(doc, {
-      startY: blocoY + blocoH + 2,
+      startY: blocoY + blocoH + 3,
       head: [
-        ["Nº", "NOME DO PACIENTE", "AC", "QTD", "ENDEREÇO DO PACIENTE", "BAIRRO", "ATEND.", "H. SAÍDA", "PROC.", "TELEFONE CONTATO", "LOCAL DE ATENDIMENTO", "CIDADE"]
+        [
+          "Nº",
+          "NOME DO PACIENTE",
+          "AC",
+          "QTD",
+          "ENDEREÇO DO PACIENTE",
+          "BAIRRO",
+          "ATEND.",
+          "H. SAÍDA",
+          "PROC.",
+          "TELEFONE",
+          "LOCAL DE ATENDIMENTO",
+          "CIDADE",
+        ],
       ],
-      body: tableBody,
+      body,
       theme: "grid",
-      margin: { left: margin, right: margin },
-      tableWidth: pageWidth - 2 * margin,
+      margin: { left: MARGIN, right: MARGIN },
+      tableWidth: USABLE_W,
       styles: {
-        fontSize: 8,
-        cellPadding: { top: 1.4, right: 1.6, bottom: 1.4, left: 1.6 },
+        font: "helvetica",
+        fontSize: 7.5,
+        cellPadding: { top: 1.2, right: 1.5, bottom: 1.2, left: 1.5 },
         valign: "middle",
         textColor: 0,
         lineColor: 0,
-        lineWidth: 0.1,
-        minCellHeight: 9,
+        lineWidth: 0.15,
+        minCellHeight: ROW_H,
         overflow: "linebreak",
       },
       headStyles: {
-        fillColor: [240, 240, 240],
+        fillColor: [235, 235, 235],
         textColor: 0,
         fontStyle: "bold",
+        fontSize: 6.6,
         halign: "center",
-        fontSize: 7.5,
-        minCellHeight: 6,
-        cellPadding: 1,
+        valign: "middle",
+        minCellHeight: HEAD_H,
+        cellPadding: { top: 1, right: 0.8, bottom: 1, left: 0.8 },
       },
       columnStyles: {
-        0: { halign: "center", cellWidth: 7, fontSize: 8 }, // Nº
-        1: { cellWidth: 40, fontSize: 8.5 }, // Nome
-        2: { halign: "center", cellWidth: 7 }, // AC
-        3: { halign: "center", cellWidth: 7 }, // QTD
-        4: { cellWidth: 58, fontSize: 9 }, // Endereço
-        5: { cellWidth: 24, fontSize: 8.5 }, // Bairro
-        6: { halign: "center", cellWidth: 10 }, // Atend
-        7: { halign: "center", cellWidth: 10 }, // H. Saida
-        8: { cellWidth: 22, fontSize: 7.5 }, // Proc
-        9: { cellWidth: 22, halign: "center" }, // Tel
-        10: { cellWidth: 40, fontSize: 7.5 }, // Local
-        11: { cellWidth: 26, fontSize: 7.5 }, // Cidade
+        0: { cellWidth: COLS[0], halign: "center", fontSize: 7.5 },
+        1: { cellWidth: COLS[1], fontStyle: "bold", fontSize: 7.8 },
+        2: { cellWidth: COLS[2], halign: "center" },
+        3: { cellWidth: COLS[3], halign: "center" },
+        4: { cellWidth: COLS[4], fontSize: 7.8 },
+        5: { cellWidth: COLS[5], fontSize: 7.5 },
+        6: { cellWidth: COLS[6], halign: "center" },
+        7: { cellWidth: COLS[7], halign: "center" },
+        8: { cellWidth: COLS[8], fontSize: 7 },
+        9: { cellWidth: COLS[9], halign: "center", fontSize: 7.5 },
+        10: { cellWidth: COLS[10], fontSize: 7 },
+        11: { cellWidth: COLS[11], halign: "center", fontSize: 7 },
       },
-
+      // Ajuste pontual: reduz a fonte SOMENTE da célula muito longa (mínimo 6.5pt)
+      didParseCell: (data) => {
+        if (data.section !== "body") return;
+        const texto = Array.isArray(data.cell.raw) ? data.cell.raw.join(" ") : String(data.cell.raw ?? "");
+        const limites: Record<number, number> = { 1: 34, 4: 46, 5: 22, 8: 24, 10: 42 };
+        const limite = limites[data.column.index];
+        if (limite && texto.length > limite * 1.6) {
+          data.cell.styles.fontSize = 6.5;
+        }
+      },
     });
 
-    // 5. Rodapé (Total, Alertas, Assinatura)
-    // @ts-expect-error lastAutoTable is added by autotable plugin
-    const finalY = doc.lastAutoTable.finalY || pageHeight - margin - 20;
-    
-    // Total de Passageiros (Somente na última página ou em todas?)
-    // A regra diz: "mostrar o total de passageiros da viagem" - vamos colocar em todas.
-    const totalPassageiros = viagem.pacientes.reduce((s, r) => s + 1 + getAcompanhantes(r).length, 0);
-    
-    doc.setFontSize(8);
-    doc.setFont("helvetica", "bold");
-    doc.text(`TOTAL DE PASSAGEIROS: ${totalPassageiros}`, margin, finalY + 5);
+    // ---------------- BLOCO 4 / 5 — Total e assinatura ----------------
+    // @ts-expect-error lastAutoTable é adicionado pelo plugin autotable
+    const finalY: number = doc.lastAutoTable?.finalY ?? PAGE_H - 30;
 
-    // Aviso de cuidados especiais
-    const temEspecial = viagem.pacientes.some(temAtencaoOperacional);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8.5);
+    doc.text(`TOTAL DE PASSAGEIROS: ${totalPassageiros}`, MARGIN, finalY + 5);
+
     if (temEspecial) {
       doc.setFont("helvetica", "italic");
-      doc.setFontSize(7);
-      doc.text("* Paciente com orientação especial de transporte. Consultar equipe responsável.", margin, finalY + 10);
+      doc.setFontSize(6.8);
+      doc.text(
+        "* Paciente com orientação especial de transporte. Consultar equipe responsável.",
+        MARGIN,
+        finalY + 9.5,
+      );
     }
 
-    // Assinatura
-    const assinaturaX = pageWidth - margin - 60;
-    doc.line(assinaturaX, finalY + 15, pageWidth - margin, finalY + 15);
+    const assinaturaW = 70;
+    const assinaturaX = PAGE_W - MARGIN - assinaturaW;
+    const assinaturaY = Math.min(finalY + 14, PAGE_H - 14);
+    doc.setLineWidth(0.3);
+    doc.line(assinaturaX, assinaturaY, PAGE_W - MARGIN, assinaturaY);
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(8);
-    doc.text("RESPONSÁVEL P/ DIVISÃO DE VEÍCULOS", assinaturaX + 30, finalY + 19, { align: "center" });
+    doc.setFontSize(7.5);
+    doc.text("RESPONSÁVEL P/ DIVISÃO DE VEÍCULOS", assinaturaX + assinaturaW / 2, assinaturaY + 4, {
+      align: "center",
+    });
 
-    // Numeração da página
     doc.setFont("helvetica", "normal");
     doc.setFontSize(6);
-    doc.text(`Página ${p + 1} de ${numPaginas}`, pageWidth / 2, pageHeight - 5, { align: "center" });
-    doc.text(`Emitido em: ${new Date().toLocaleString("pt-BR")}`, margin, pageHeight - 5);
+    doc.text(`Página ${p + 1} de ${numPaginas}`, PAGE_W / 2, PAGE_H - 4, { align: "center" });
+    doc.text(`Emitido em: ${new Date().toLocaleString("pt-BR")}`, MARGIN, PAGE_H - 4);
   }
 
-  // Nome do Arquivo: Folha_Saida_DD-MM-AAAA_PLACA_MOTORISTA.pdf
   const dataFmt = viagem.data_viagem.split("-").reverse().join("-");
-  const placaFmt = placa.replace("-", "");
+  const placaFmt = placa.replace(/-/g, "");
   const motFmt = motorista.replace(/\s+/g, "_");
-  const fileName = `Folha_Saida_${dataFmt}_${placaFmt}_${motFmt}.pdf`;
-
-  doc.save(fileName);
+  doc.save(`Folha_Saida_${dataFmt}_${placaFmt}_${motFmt}.pdf`);
 }
 
 function formatarTelefone(v: string) {
