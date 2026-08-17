@@ -10,7 +10,20 @@ import { listarVeiculos, detectarConflitoHorario, lugaresDeAgendamento } from "@
 import { listarMotoristas } from "@/lib/motoristas";
 import { agruparViagens, ocupacaoDaViagem, type Viagem } from "@/lib/viagens";
 import { PageHeader } from "@/components/AppShell";
-import { Truck, FileText, Plus, UserPlus, X, Save, AlertTriangle, Users, Pencil } from "lucide-react";
+import { Truck, FileText, Plus, UserPlus, X, Save, AlertTriangle, Users, Pencil, Briefcase, UserCheck, Ban } from "lucide-react";
+import { UtilizacaoExtraDialog } from "@/components/UtilizacaoExtraDialog";
+import { IdentificarMotoristaDialog } from "@/components/IdentificarMotoristaDialog";
+import {
+  listarUtilizacoesExtras,
+  cancelarUtilizacaoExtra,
+  detectarConflitoUtilizacaoExtra,
+  mensagemConflitoExtra,
+  TIPOS_UTILIZACAO,
+  rotuloMotorista,
+  hhmm,
+  type ModoMotorista,
+  type UtilizacaoExtra,
+} from "@/lib/utilizacoesExtras";
 import { formatarDataBR } from "@/lib/exporters";
 import { useAuth } from "@/lib/auth";
 import { MunicipioCombobox, UnidadeCombobox } from "@/components/UnidadeCombobox";
@@ -38,9 +51,18 @@ function ViagensPage() {
   const [filtroUnidade, setFiltroUnidade] = useState("");
   const [filtroPaciente, setFiltroPaciente] = useState("");
   const [criando, setCriando] = useState(false);
+  const [registrandoExtra, setRegistrandoExtra] = useState(false);
+  const [editandoExtra, setEditandoExtra] = useState<UtilizacaoExtra | null>(null);
+  const [filtroTipoUso, setFiltroTipoUso] = useState<"todos" | "pacientes" | "extra">("todos");
+  const [filtroTipoExtra, setFiltroTipoExtra] = useState("");
 
   const { data: rows = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
   const { data: veiculos = [] } = useQuery({ queryKey: ["veiculos"], queryFn: listarVeiculos });
+
+  const { data: extras = [] } = useQuery({
+    queryKey: ["utilizacoes-extras", data],
+    queryFn: () => listarUtilizacoesExtras({ data, incluirCanceladas: true }),
+  });
 
   const { data: viagens = [] } = useQuery({
     queryKey: ["viagens-agrupadas", data, rows, veiculos],
@@ -56,6 +78,19 @@ function ViagensPage() {
     return true;
   });
 
+  const extrasFiltradas = extras.filter((u) => {
+    if (filtroTipoUso === "pacientes") return false;
+    if (filtroTipoExtra && u.tipo_utilizacao !== filtroTipoExtra) return false;
+    const v = veiculos.find((x) => x.id === u.veiculo_id);
+    if (filtroVeiculo && !`${v?.nome ?? ""} ${v?.placa ?? ""}`.toLowerCase().includes(filtroVeiculo.toLowerCase())) return false;
+    if (filtroMotorista && !rotuloMotorista(u).toLowerCase().includes(filtroMotorista.toLowerCase())) return false;
+    if (filtroUnidade || filtroPaciente) return false;
+    return true;
+  });
+
+  const viagensVisiveis = filtroTipoUso === "extra" ? [] : filtradas;
+  const extrasAtivas = extras.filter((u) => u.status !== "cancelada").length;
+
   return (
     <>
       <PageHeader
@@ -70,6 +105,13 @@ function ViagensPage() {
             >
               <Plus className="h-4 w-4" /> Criar nova viagem
             </button>
+            <button
+              onClick={() => setRegistrandoExtra(true)}
+              className="inline-flex items-center gap-2 h-9 px-3 rounded border text-sm font-semibold"
+              title="Uso do veículo que não é transporte de pacientes"
+            >
+              <Briefcase className="h-4 w-4" /> Registrar utilização extra
+            </button>
           </div>
         }
       />
@@ -79,22 +121,60 @@ function ViagensPage() {
           <input placeholder="Motorista" value={filtroMotorista} onChange={(e) => setFiltroMotorista(e.target.value)} className="filter" />
           <input placeholder="Unidade de destino" value={filtroUnidade} onChange={(e) => setFiltroUnidade(e.target.value)} className="filter" />
           <input placeholder="Paciente" value={filtroPaciente} onChange={(e) => setFiltroPaciente(e.target.value)} className="filter" />
+          <select value={filtroTipoUso} onChange={(e) => setFiltroTipoUso(e.target.value as typeof filtroTipoUso)} className="filter">
+            <option value="todos">Tipo de utilização: todos</option>
+            <option value="pacientes">Viagem de pacientes</option>
+            <option value="extra">Utilização extra</option>
+          </select>
+          <select
+            value={filtroTipoExtra}
+            onChange={(e) => setFiltroTipoExtra(e.target.value)}
+            disabled={filtroTipoUso === "pacientes"}
+            className="filter"
+          >
+            <option value="">Utilização extra: todas as finalidades</option>
+            {TIPOS_UTILIZACAO.map((t) => <option key={t} value={t}>{t}</option>)}
+          </select>
         </div>
 
-        {filtradas.length === 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="rounded-xl border bg-card p-4">
+            <p className="text-xs text-muted-foreground">Viagens de pacientes</p>
+            <p className="text-2xl font-bold">{filtradas.length}</p>
+          </div>
+          <div className="rounded-xl border bg-card p-4">
+            <p className="text-xs text-muted-foreground">Utilizações extras</p>
+            <p className="text-2xl font-bold">{extrasAtivas}</p>
+          </div>
+        </div>
+
+        {viagensVisiveis.length === 0 && extrasFiltradas.length === 0 && (
           <div className="rounded-xl border bg-card p-10 text-center text-sm text-muted-foreground">
             Nenhuma viagem cadastrada em {formatarDataBR(data)}. Use <strong>Criar nova viagem</strong> para começar.
           </div>
         )}
 
         <div className="space-y-3">
-          {filtradas.map((v) => <ViagemCard key={v.id} v={v} rows={rows} />)}
+          {viagensVisiveis.map((v) => <ViagemCard key={v.id} v={v} rows={rows} />)}
+          {extrasFiltradas.map((u) => (
+            <UtilizacaoExtraCard
+              key={u.id}
+              u={u}
+              veiculoNome={(() => {
+                const v = veiculos.find((x) => x.id === u.veiculo_id);
+                return v ? `${v.nome} · ${v.placa}` : "Veículo";
+              })()}
+              onEditar={() => setEditandoExtra(u)}
+            />
+          ))}
         </div>
 
         <style>{`.filter { height:2.25rem; padding:0 0.625rem; border:1px solid var(--color-border); border-radius:0.375rem; font-size:0.8125rem; background:var(--color-background); outline:none; }`}</style>
       </div>
 
       {criando && <CriarViagemDialog dataInicial={data} onClose={() => setCriando(false)} />}
+      {registrandoExtra && <UtilizacaoExtraDialog dataInicial={data} onClose={() => setRegistrandoExtra(false)} />}
+      {editandoExtra && <UtilizacaoExtraDialog registro={editandoExtra} onClose={() => setEditandoExtra(null)} />}
     </>
   );
 }
