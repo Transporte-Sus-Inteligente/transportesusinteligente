@@ -2,7 +2,9 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { listarAgendamentos } from "@/lib/agendamentos";
+import { listarAgendamentos, type Agendamento } from "@/lib/agendamentos";
+import { AdicionarAgendadosViagemDialog } from "@/components/AdicionarAgendadosViagemDialog";
+
 import { listarVeiculos, detectarConflitoHorario, lugaresDeAgendamento } from "@/lib/veiculos";
 import { listarMotoristas } from "@/lib/motoristas";
 import { agruparViagens, ocupacaoDaViagem, type Viagem } from "@/lib/viagens";
