@@ -1436,6 +1436,10 @@ function DateNavigator({ data, onDateChange, agendamentos }: {
             </button>
           </div>
           
+          <div className="ml-2">
+            <CalendarioOperacional value={data} onChange={onDateChange} />
+          </div>
+
           <button
             onClick={() => setCalendarOpen(!calendarOpen)}
             className={cn(
@@ -1444,8 +1448,9 @@ function DateNavigator({ data, onDateChange, agendamentos }: {
             )}
           >
             <Calendar className="h-3.5 w-3.5" />
-            Ver calendário de datas
+            Datas com agendamentos
           </button>
+
         </div>
 
         <div className="hidden md:flex items-center gap-6 text-xs text-muted-foreground bg-card border rounded-xl px-4 py-2">
