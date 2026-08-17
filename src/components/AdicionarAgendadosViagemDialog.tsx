@@ -14,8 +14,13 @@ type Props = {
   viagem: Viagem;
   /** Todos os agendamentos carregados (nenhum novo é criado aqui). */
   rows: Agendamento[];
+  /** Dados logísticos explícitos (usados quando a viagem ainda não tem pacientes). */
+  motoristaId?: string | null;
+  localSaida?: string | null;
+  observacaoViagem?: string | null;
   onClose: () => void;
 };
+
 
 function norm(s: string | null | undefined): string {
   return (s ?? "")
