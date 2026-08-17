@@ -34,7 +34,7 @@ function norm(s: string | null | undefined): string {
  * Seleciona agendamentos JÁ EXISTENTES (mesma data, mesmo município, sem veículo)
  * e os associa à viagem. Nunca cria agendamento nem paciente.
  */
-export function AdicionarAgendadosViagemDialog({ viagem, rows, onClose }: Props) {
+export function AdicionarAgendadosViagemDialog({ viagem, rows, motoristaId, localSaida, observacaoViagem, onClose }: Props) {
   const qc = useQueryClient();
   const [busca, setBusca] = useState("");
   const [sel, setSel] = useState<Set<string>>(new Set());
@@ -104,13 +104,13 @@ export function AdicionarAgendadosViagemDialog({ viagem, rows, onClose }: Props)
         veiculo_id: viagem.veiculo_id,
         veiculo: viagem.veiculo?.nome ?? viagem.veiculo_nome ?? null,
         veiculo_placa: viagem.veiculo?.placa ?? viagem.veiculo_placa ?? null,
-        motorista_id: primeiro?.motorista_id ?? null,
+        motorista_id: motoristaId ?? primeiro?.motorista_id ?? null,
         motorista_nome: viagem.motorista_nome || null,
         motorista_telefone: viagem.motorista_telefone || null,
         horario_saida: viagem.horario_saida,
         horario_retorno_previsto: viagem.horario_retorno_previsto || null,
-        local_saida: primeiro?.local_saida ?? null,
-        observacao_viagem: primeiro?.observacao_viagem ?? null,
+        local_saida: localSaida ?? primeiro?.local_saida ?? null,
+        observacao_viagem: observacaoViagem ?? primeiro?.observacao_viagem ?? null,
       });
       if (res.ok.length > 0) {
         toast.success(`${res.ok.length} paciente(s) adicionado(s) à viagem. Nenhum novo agendamento criado.`);
