@@ -971,8 +971,11 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
 
   const excede = !!ocupacao && (ocupacao.ocupados + lugaresNecessarios) > ocupacao.capacidade;
   const restricao = getRestricaoVeiculo(row);
-  const exigeRestricao = restricao !== "sem_restricao";
-  const veiculoIncompativel = exigeRestricao && !!veiculo && !veiculoCompativelComRestricao((veiculo as { tipo?: string }).tipo, restricao);
+  const exigeRestricao = restricaoEhObrigatoria(restricao);
+  // PRIORIDADE (carro_passeio) NUNCA bloqueia: Van é permitida.
+  const veiculoIncompativel = !!veiculo && veiculoBloqueadoPorRestricao((veiculo as { tipo?: string }).tipo, restricao);
+  const prioridadePendente = !!veiculo && prioridadeNaoAtendida((veiculo as { tipo?: string }).tipo, restricao);
+
 
   // Divergências apenas quando o período coincide (mesma viagem existente)
   const divergencias = useMemo(() => {
