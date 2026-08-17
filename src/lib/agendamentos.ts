@@ -311,6 +311,7 @@ export async function retirarDaViagem(id: string): Promise<Agendamento> {
       motorista_id: null,
       motorista_nome: null,
       motorista_telefone: null,
+      modo_motorista: "motorista_definido",
       horario_saida: null,
       horario_retorno_previsto: null,
       local_saida: null,
@@ -371,6 +372,8 @@ export type DadosViagemAssociacao = {
   motorista_id: string | null;
   motorista_nome: string | null;
   motorista_telefone: string | null;
+  /** motorista_definido | plantao | motorista_externo */
+  modo_motorista?: string | null;
   horario_saida: string;
   horario_retorno_previsto: string | null;
   local_saida: string | null;
@@ -405,6 +408,7 @@ export async function associarAgendamentosAViagem(
         motorista_id: viagem.motorista_id,
         motorista_nome: viagem.motorista_nome,
         motorista_telefone: viagem.motorista_telefone,
+        modo_motorista: viagem.modo_motorista ?? "motorista_definido",
         horario_saida: viagem.horario_saida,
         horario_retorno_previsto: viagem.horario_retorno_previsto,
         local_saida: viagem.local_saida,
@@ -697,5 +701,59 @@ export async function atualizarHorariosDaViagem(
   if (registros.length > 0) {
     await supabase.from("historico_alteracoes").insert(registros);
   }
+  return ids.length;
+}
+
+
+// ============================================================
+// IDENTIFICAÇÃO POSTERIOR DO MOTORISTA (viagem em PLANTÃO)
+// Preserva a mesma viagem: pacientes, veículo, horários e destinos.
+// ============================================================
+
+export async function identificarMotoristaDaViagem(
+  ids: string[],
+  motorista: { id: string; nome: string; telefone: string | null },
+): Promise<number> {
+  if (ids.length === 0) throw new Error("Viagem sem agendamentos associados.");
+  const usuario = await getUsuarioAtual();
+
+  const { data: anteriores, error: errAnt } = await supabase
+    .from("agendamentos")
+    .select("id, motorista_id, motorista_nome, modo_motorista, data_viagem, veiculo, horario_saida, horario_retorno_previsto")
+    .in("id", ids);
+  if (errAnt) throw errAnt;
+
+  const { error } = await supabase
+    .from("agendamentos")
+    .update({
+      motorista_id: motorista.id,
+      motorista_nome: motorista.nome,
+      motorista_telefone: motorista.telefone,
+      modo_motorista: "motorista_definido",
+      atualizado_por: usuario,
+    })
+    .in("id", ids);
+  if (error) throw error;
+
+  const registros = (anteriores ?? []).map((a) => ({
+    agendamento_id: a.id,
+    usuario_responsavel: usuario,
+    acao: `Motorista identificado: PLANTÃO → ${motorista.nome}`,
+    dados_anteriores: {
+      motorista_id: a.motorista_id,
+      motorista_nome: a.motorista_nome,
+      modo_motorista: a.modo_motorista,
+      data_viagem: a.data_viagem,
+      veiculo: a.veiculo,
+      horario_saida: a.horario_saida,
+      horario_retorno_previsto: a.horario_retorno_previsto,
+    } as never,
+    dados_novos: {
+      motorista_id: motorista.id,
+      motorista_nome: motorista.nome,
+      modo_motorista: "motorista_definido",
+    } as never,
+  }));
+  if (registros.length > 0) await supabase.from("historico_alteracoes").insert(registros);
   return ids.length;
 }
