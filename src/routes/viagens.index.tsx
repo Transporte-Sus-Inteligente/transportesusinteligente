@@ -87,7 +87,7 @@ function ViagensPage() {
         )}
 
         <div className="space-y-3">
-          {filtradas.map((v) => <ViagemCard key={v.id} v={v} />)}
+          {filtradas.map((v) => <ViagemCard key={v.id} v={v} rows={rows} />)}
         </div>
 
         <style>{`.filter { height:2.25rem; padding:0 0.625rem; border:1px solid var(--color-border); border-radius:0.375rem; font-size:0.8125rem; background:var(--color-background); outline:none; }`}</style>
