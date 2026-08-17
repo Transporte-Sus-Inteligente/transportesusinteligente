@@ -757,3 +757,86 @@ export async function identificarMotoristaDaViagem(
   if (registros.length > 0) await supabase.from("historico_alteracoes").insert(registros);
   return ids.length;
 }
+
+
+// ============================================================
+// TROCA DE VEÍCULO / MOTORISTA DE UMA VIAGEM JÁ CRIADA
+// Atualiza SOMENTE os campos logísticos de todos os agendamentos da
+// viagem, em uma única operação (statement atômico). Não altera dados
+// do paciente, horário de procedimento, unidade ou destino, e nunca
+// cria/remove associações.
+// ============================================================
+
+export const MOTIVOS_ALTERACAO_VIAGEM = [
+  "Manutenção do veículo",
+  "Pane / problema mecânico",
+  "Motorista indisponível",
+  "Troca operacional de escala",
+  "Reorganização logística",
+  "Capacidade / necessidade do paciente",
+] as const;
+
+export type RecursosViagem = {
+  veiculo_id: string;
+  veiculo: string;
+  veiculo_placa: string;
+  motorista_id: string | null;
+  motorista_nome: string | null;
+  motorista_telefone: string | null;
+  modo_motorista: string;
+};
+
+export async function alterarRecursosDaViagem(
+  ids: string[],
+  novo: RecursosViagem,
+  motivo: string,
+): Promise<number> {
+  if (ids.length === 0) throw new Error("Viagem sem agendamentos associados.");
+  const motivoLimpo = motivo.trim();
+  if (!motivoLimpo) throw new Error("Informe o motivo da alteração da viagem.");
+  const usuario = await getUsuarioAtual();
+
+  const { data: anteriores, error: errAnt } = await supabase
+    .from("agendamentos")
+    .select(
+      "id, veiculo_id, veiculo, veiculo_placa, motorista_id, motorista_nome, motorista_telefone, modo_motorista, data_viagem, horario_saida, horario_retorno_previsto",
+    )
+    .in("id", ids);
+  if (errAnt) throw errAnt;
+
+  const { error } = await supabase
+    .from("agendamentos")
+    .update({
+      veiculo_id: novo.veiculo_id,
+      veiculo: novo.veiculo,
+      veiculo_placa: novo.veiculo_placa,
+      motorista_id: novo.motorista_id,
+      motorista_nome: novo.motorista_nome,
+      motorista_telefone: novo.motorista_telefone,
+      modo_motorista: novo.modo_motorista,
+      atualizado_por: usuario,
+    })
+    .in("id", ids);
+  if (error) throw error;
+
+  const registros = (anteriores ?? []).map((a) => ({
+    agendamento_id: a.id,
+    usuario_responsavel: usuario,
+    acao: `Viagem alterada: veículo ${a.veiculo ?? "—"} → ${novo.veiculo}; motorista ${a.motorista_nome ?? (a.modo_motorista === "plantao" ? "PLANTÃO" : "—")} → ${novo.motorista_nome ?? (novo.modo_motorista === "plantao" ? "PLANTÃO" : "—")}. Motivo: ${motivoLimpo}`,
+    dados_anteriores: {
+      veiculo_id: a.veiculo_id,
+      veiculo: a.veiculo,
+      veiculo_placa: a.veiculo_placa,
+      motorista_id: a.motorista_id,
+      motorista_nome: a.motorista_nome,
+      motorista_telefone: a.motorista_telefone,
+      modo_motorista: a.modo_motorista,
+      data_viagem: a.data_viagem,
+      horario_saida: a.horario_saida,
+      horario_retorno_previsto: a.horario_retorno_previsto,
+    } as never,
+    dados_novos: { ...novo, motivo: motivoLimpo } as never,
+  }));
+  if (registros.length > 0) await supabase.from("historico_alteracoes").insert(registros);
+  return ids.length;
+}

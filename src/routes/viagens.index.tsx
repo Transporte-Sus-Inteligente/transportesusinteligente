@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { listarAgendamentos, type Agendamento } from "@/lib/agendamentos";
 import { AdicionarAgendadosViagemDialog } from "@/components/AdicionarAgendadosViagemDialog";
-import { EditarHorariosViagemDialog } from "@/components/EditarHorariosViagemDialog";
+import { EditarViagemDialog } from "@/components/EditarViagemDialog";
 
 import { listarVeiculos, detectarConflitoHorario, lugaresDeAgendamento } from "@/lib/veiculos";
 import { listarMotoristas } from "@/lib/motoristas";
@@ -230,7 +230,7 @@ function ViagemCard({ v, rows }: { v: Viagem; rows: Agendamento[] }) {
           <button
             onClick={() => setEditandoHorarios(true)}
             className="inline-flex items-center gap-1.5 h-9 px-3 rounded border text-xs"
-            title="Editar horários de saída e retorno desta viagem"
+            title="Editar horários, veículo e motorista desta viagem"
           >
             <Pencil className="h-3.5 w-3.5" /> Editar viagem
           </button>
@@ -258,7 +258,7 @@ function ViagemCard({ v, rows }: { v: Viagem; rows: Agendamento[] }) {
         <AdicionarAgendadosViagemDialog viagem={v} rows={rows} onClose={() => setAdicionando(false)} />
       )}
       {editandoHorarios && (
-        <EditarHorariosViagemDialog viagem={v} rows={rows} onClose={() => setEditandoHorarios(false)} />
+        <EditarViagemDialog viagem={v} rows={rows} onClose={() => setEditandoHorarios(false)} />
       )}
       {identificando && (
         <IdentificarMotoristaDialog viagem={v} rows={rows} onClose={() => setIdentificando(false)} />
