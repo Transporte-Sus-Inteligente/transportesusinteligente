@@ -156,7 +156,7 @@ export function PlanejarPorVeiculoDialog({
   }, [todos, veiculo, data, saida, retorno]);
 
   const conflitosMotorista = useMemo(() => {
-    if (!motoristaId || !data || !saida || !retorno) return [] as Agendamento[];
+    if (!motoristaId || plantao || !data || !saida || !retorno) return [] as Agendamento[];
     return todos.filter((a) =>
       a.motorista_id === motoristaId && a.data_viagem === data && a.status !== "Cancelado" &&
       a.veiculo_id !== veiculoId &&
