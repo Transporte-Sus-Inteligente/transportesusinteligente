@@ -142,24 +142,43 @@ export async function listarAgendamentos() {
 export async function listarAgendamentosPorTipo(
   tipo: "intermunicipal" | "municipal" | "hemodialise" | "todos",
 ) {
-  let q = supabase
-    .from("agendamentos")
-    .select(`
-      *,
-      pacientes!paciente_id (
-        id, nome, cpf, cns, telefone, data_nascimento,
-        cep, logradouro, numero, complemento, bairro, cidade, estado,
-        comorbidades
-      ),
-      veiculos:veiculo_id (
-        tipo
-      )
-    `)
-    .order("data_viagem", { ascending: true })
-    .order("horario_procedimento", { ascending: true });
-  if (tipo !== "todos") q = q.eq("tipo_transporte", tipo);
-  const { data, error } = await q;
-  if (error) throw error;
+  // O Data API limita cada requisição a 1.000 linhas. Sem paginação, os
+  // agendamentos das datas mais distantes (ordenação ascendente) eram
+  // silenciosamente truncados. Paginamos até esgotar os registros.
+  const PAGE = 1000;
+
+  async function buscarPagina(from: number) {
+    let q = supabase
+      .from("agendamentos")
+      .select(`
+        *,
+        pacientes!paciente_id (
+          id, nome, cpf, cns, telefone, data_nascimento,
+          cep, logradouro, numero, complemento, bairro, cidade, estado,
+          comorbidades
+        ),
+        veiculos:veiculo_id (
+          tipo
+        )
+      `)
+      .order("data_viagem", { ascending: true })
+      .order("horario_procedimento", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, from + PAGE - 1);
+    if (tipo !== "todos") q = q.eq("tipo_transporte", tipo);
+    const { data, error } = await q;
+    if (error) throw error;
+    return data ?? [];
+  }
+
+  const data: Awaited<ReturnType<typeof buscarPagina>> = [];
+  for (let from = 0; ; from += PAGE) {
+    const lote = await buscarPagina(from);
+    data.push(...lote);
+    if (lote.length < PAGE) break;
+  }
+
+
 
   // Pegar referências de CEP para preencher bairros vazios via Base de CEP (Fonte Oficial)
   const cepsParaBuscar = Array.from(new Set(
