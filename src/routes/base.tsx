@@ -109,7 +109,14 @@ function BaseDados() {
   const qc = useQueryClient();
   const { data: rows = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
 
-  const [data, setData] = useState(() => new Date().toISOString().slice(0, 10));
+  // Data selecionada persistida na URL (?data=yyyy-MM-dd) — recarregar/compartilhar mantém o dia.
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const data = search.data ?? new Date().toISOString().slice(0, 10);
+  const setData = (d: string) => {
+    navigate({ to: ".", search: (prev) => ({ ...prev, data: d }) });
+  };
+
   const [aba, setAba] = useState<"pendentes" | "alocados" | "todos">("pendentes");
   
   // Filtros tipo Excel (Sets de valores selecionados)
