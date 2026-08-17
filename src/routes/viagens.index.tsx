@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { listarAgendamentos, type Agendamento } from "@/lib/agendamentos";
 import { AdicionarAgendadosViagemDialog } from "@/components/AdicionarAgendadosViagemDialog";
@@ -10,7 +10,20 @@ import { listarVeiculos, detectarConflitoHorario, lugaresDeAgendamento } from "@
 import { listarMotoristas } from "@/lib/motoristas";
 import { agruparViagens, ocupacaoDaViagem, type Viagem } from "@/lib/viagens";
 import { PageHeader } from "@/components/AppShell";
-import { Truck, FileText, Plus, UserPlus, X, Save, AlertTriangle, Users, Pencil } from "lucide-react";
+import { Truck, FileText, Plus, UserPlus, X, Save, AlertTriangle, Users, Pencil, Briefcase, UserCheck, Ban } from "lucide-react";
+import { UtilizacaoExtraDialog } from "@/components/UtilizacaoExtraDialog";
+import { IdentificarMotoristaDialog } from "@/components/IdentificarMotoristaDialog";
+import {
+  listarUtilizacoesExtras,
+  cancelarUtilizacaoExtra,
+  detectarConflitoUtilizacaoExtra,
+  mensagemConflitoExtra,
+  TIPOS_UTILIZACAO,
+  rotuloMotorista,
+  hhmm,
+  type ModoMotorista,
+  type UtilizacaoExtra,
+} from "@/lib/utilizacoesExtras";
 import { formatarDataBR } from "@/lib/exporters";
 import { useAuth } from "@/lib/auth";
 import { MunicipioCombobox, UnidadeCombobox } from "@/components/UnidadeCombobox";
@@ -38,9 +51,18 @@ function ViagensPage() {
   const [filtroUnidade, setFiltroUnidade] = useState("");
   const [filtroPaciente, setFiltroPaciente] = useState("");
   const [criando, setCriando] = useState(false);
+  const [registrandoExtra, setRegistrandoExtra] = useState(false);
+  const [editandoExtra, setEditandoExtra] = useState<UtilizacaoExtra | null>(null);
+  const [filtroTipoUso, setFiltroTipoUso] = useState<"todos" | "pacientes" | "extra">("todos");
+  const [filtroTipoExtra, setFiltroTipoExtra] = useState("");
 
   const { data: rows = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
   const { data: veiculos = [] } = useQuery({ queryKey: ["veiculos"], queryFn: listarVeiculos });
+
+  const { data: extras = [] } = useQuery({
+    queryKey: ["utilizacoes-extras", data],
+    queryFn: () => listarUtilizacoesExtras({ data, incluirCanceladas: true }),
+  });
 
   const { data: viagens = [] } = useQuery({
     queryKey: ["viagens-agrupadas", data, rows, veiculos],
@@ -56,6 +78,19 @@ function ViagensPage() {
     return true;
   });
 
+  const extrasFiltradas = extras.filter((u) => {
+    if (filtroTipoUso === "pacientes") return false;
+    if (filtroTipoExtra && u.tipo_utilizacao !== filtroTipoExtra) return false;
+    const v = veiculos.find((x) => x.id === u.veiculo_id);
+    if (filtroVeiculo && !`${v?.nome ?? ""} ${v?.placa ?? ""}`.toLowerCase().includes(filtroVeiculo.toLowerCase())) return false;
+    if (filtroMotorista && !rotuloMotorista(u).toLowerCase().includes(filtroMotorista.toLowerCase())) return false;
+    if (filtroUnidade || filtroPaciente) return false;
+    return true;
+  });
+
+  const viagensVisiveis = filtroTipoUso === "extra" ? [] : filtradas;
+  const extrasAtivas = extras.filter((u) => u.status !== "cancelada").length;
+
   return (
     <>
       <PageHeader
@@ -70,6 +105,13 @@ function ViagensPage() {
             >
               <Plus className="h-4 w-4" /> Criar nova viagem
             </button>
+            <button
+              onClick={() => setRegistrandoExtra(true)}
+              className="inline-flex items-center gap-2 h-9 px-3 rounded border text-sm font-semibold"
+              title="Uso do veículo que não é transporte de pacientes"
+            >
+              <Briefcase className="h-4 w-4" /> Registrar utilização extra
+            </button>
           </div>
         }
       />
@@ -79,22 +121,60 @@ function ViagensPage() {
           <input placeholder="Motorista" value={filtroMotorista} onChange={(e) => setFiltroMotorista(e.target.value)} className="filter" />
           <input placeholder="Unidade de destino" value={filtroUnidade} onChange={(e) => setFiltroUnidade(e.target.value)} className="filter" />
           <input placeholder="Paciente" value={filtroPaciente} onChange={(e) => setFiltroPaciente(e.target.value)} className="filter" />
+          <select value={filtroTipoUso} onChange={(e) => setFiltroTipoUso(e.target.value as typeof filtroTipoUso)} className="filter">
+            <option value="todos">Tipo de utilização: todos</option>
+            <option value="pacientes">Viagem de pacientes</option>
+            <option value="extra">Utilização extra</option>
+          </select>
+          <select
+            value={filtroTipoExtra}
+            onChange={(e) => setFiltroTipoExtra(e.target.value)}
+            disabled={filtroTipoUso === "pacientes"}
+            className="filter"
+          >
+            <option value="">Utilização extra: todas as finalidades</option>
+            {TIPOS_UTILIZACAO.map((t) => <option key={t} value={t}>{t}</option>)}
+          </select>
         </div>
 
-        {filtradas.length === 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="rounded-xl border bg-card p-4">
+            <p className="text-xs text-muted-foreground">Viagens de pacientes</p>
+            <p className="text-2xl font-bold">{filtradas.length}</p>
+          </div>
+          <div className="rounded-xl border bg-card p-4">
+            <p className="text-xs text-muted-foreground">Utilizações extras</p>
+            <p className="text-2xl font-bold">{extrasAtivas}</p>
+          </div>
+        </div>
+
+        {viagensVisiveis.length === 0 && extrasFiltradas.length === 0 && (
           <div className="rounded-xl border bg-card p-10 text-center text-sm text-muted-foreground">
             Nenhuma viagem cadastrada em {formatarDataBR(data)}. Use <strong>Criar nova viagem</strong> para começar.
           </div>
         )}
 
         <div className="space-y-3">
-          {filtradas.map((v) => <ViagemCard key={v.id} v={v} rows={rows} />)}
+          {viagensVisiveis.map((v) => <ViagemCard key={v.id} v={v} rows={rows} />)}
+          {extrasFiltradas.map((u) => (
+            <UtilizacaoExtraCard
+              key={u.id}
+              u={u}
+              veiculoNome={(() => {
+                const v = veiculos.find((x) => x.id === u.veiculo_id);
+                return v ? `${v.nome} · ${v.placa}` : "Veículo";
+              })()}
+              onEditar={() => setEditandoExtra(u)}
+            />
+          ))}
         </div>
 
         <style>{`.filter { height:2.25rem; padding:0 0.625rem; border:1px solid var(--color-border); border-radius:0.375rem; font-size:0.8125rem; background:var(--color-background); outline:none; }`}</style>
       </div>
 
       {criando && <CriarViagemDialog dataInicial={data} onClose={() => setCriando(false)} />}
+      {registrandoExtra && <UtilizacaoExtraDialog dataInicial={data} onClose={() => setRegistrandoExtra(false)} />}
+      {editandoExtra && <UtilizacaoExtraDialog registro={editandoExtra} onClose={() => setEditandoExtra(null)} />}
     </>
   );
 }
@@ -102,6 +182,7 @@ function ViagensPage() {
 function ViagemCard({ v, rows }: { v: Viagem; rows: Agendamento[] }) {
   const [adicionando, setAdicionando] = useState(false);
   const [editandoHorarios, setEditandoHorarios] = useState(false);
+  const [identificando, setIdentificando] = useState(false);
   const ocup = v.veiculo
 
     ? { capacidade: v.veiculo.capacidade, ocupados: v.pacientes.reduce((s, p) => s + lugaresDeAgendamento(p), 0) }
@@ -118,7 +199,12 @@ function ViagemCard({ v, rows }: { v: Viagem; rows: Agendamento[] }) {
           </h3>
           <p className="text-xs text-muted-foreground">
             Saída <strong>{v.horario_saida.slice(0, 5)}</strong> · Retorno <strong>{v.horario_retorno_previsto.slice(0, 5) || "—"}</strong> ·
-            {" "}Motorista <strong>{v.motorista_nome || "—"}</strong> ·
+            {" "}Motorista <strong>{v.motorista_label}</strong>
+            {v.modo_motorista === "plantao" && (
+              <span className="ml-1 inline-flex items-center rounded-full border border-warning/40 bg-warning/15 px-2 py-0.5 text-[10px] font-semibold uppercase text-warning-foreground">
+                Plantão
+              </span>
+            )} ·
             {" "}Destino: {v.unidade_destino_principal} ({v.municipio_destino_principal})
           </p>
           <p className="text-xs text-muted-foreground flex items-center gap-2">
@@ -131,6 +217,16 @@ function ViagemCard({ v, rows }: { v: Viagem; rows: Agendamento[] }) {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          {v.modo_motorista === "plantao" && (
+            <button
+              onClick={() => setIdentificando(true)}
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded border border-warning/50 text-xs font-semibold"
+              title="Informar o motorista que realizou esta viagem"
+            >
+              <UserCheck className="h-3.5 w-3.5" /> Identificar motorista
+            </button>
+          )}
+
           <button
             onClick={() => setEditandoHorarios(true)}
             className="inline-flex items-center gap-1.5 h-9 px-3 rounded border text-xs"
@@ -164,11 +260,82 @@ function ViagemCard({ v, rows }: { v: Viagem; rows: Agendamento[] }) {
       {editandoHorarios && (
         <EditarHorariosViagemDialog viagem={v} rows={rows} onClose={() => setEditandoHorarios(false)} />
       )}
+      {identificando && (
+        <IdentificarMotoristaDialog viagem={v} rows={rows} onClose={() => setIdentificando(false)} />
+      )}
     </div>
   );
 }
 
 
+
+function UtilizacaoExtraCard({
+  u,
+  veiculoNome,
+  onEditar,
+}: {
+  u: UtilizacaoExtra;
+  veiculoNome: string;
+  onEditar: () => void;
+}) {
+  const qc = useQueryClient();
+  const cancelada = u.status === "cancelada";
+
+  async function cancelar() {
+    const motivo = window.prompt("Motivo do cancelamento da utilização extra:");
+    if (motivo === null) return;
+    try {
+      await cancelarUtilizacaoExtra(u.id, motivo);
+      toast.success("Utilização extra cancelada. O veículo volta a ficar disponível.");
+      qc.invalidateQueries({ queryKey: ["utilizacoes-extras"] });
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }
+
+  return (
+    <div className={`rounded-xl border bg-card overflow-hidden ${cancelada ? "opacity-60" : "border-info/40"}`}>
+      <div className="px-5 py-3 flex items-center justify-between gap-3 flex-wrap bg-info/5">
+        <div>
+          <h3 className="font-semibold flex items-center gap-2 flex-wrap">
+            <Briefcase className="h-4 w-4 text-info" /> {veiculoNome}
+            <span className="inline-flex items-center rounded-full border border-info/40 bg-info/10 px-2 py-0.5 text-[10px] font-semibold uppercase text-info">
+              Utilização extra
+            </span>
+            {cancelada && (
+              <span className="inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase text-muted-foreground">
+                Cancelada
+              </span>
+            )}
+          </h3>
+          <p className="text-xs text-muted-foreground">
+            Saída <strong>{hhmm(u.hora_saida)}</strong> · Retorno <strong>{hhmm(u.hora_retorno)}</strong> ·
+            {" "}Motorista <strong>{rotuloMotorista(u)}</strong> · {u.tipo_utilizacao}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {u.finalidade}
+            {u.destino ? ` · ${u.destino}` : ""}
+            {u.municipio ? ` (${u.municipio})` : ""}
+            {u.solicitante ? ` · Solicitante: ${u.solicitante}` : ""}
+          </p>
+          {cancelada && u.motivo_cancelamento && (
+            <p className="text-xs text-muted-foreground">Motivo do cancelamento: {u.motivo_cancelamento}</p>
+          )}
+        </div>
+        {!cancelada && (
+          <div className="flex items-center gap-2">
+            <button onClick={onEditar} className="inline-flex items-center gap-1.5 h-9 px-3 rounded border text-xs">
+              <Pencil className="h-3.5 w-3.5" /> Editar
+            </button>
+            <button onClick={cancelar} className="inline-flex items-center gap-1.5 h-9 px-3 rounded border text-xs text-destructive">
+              <Ban className="h-3.5 w-3.5" /> Cancelar
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 function CriarViagemDialog({ dataInicial, onClose }: { dataInicial: string; onClose: () => void }) {
   const { data: veiculos = [] } = useQuery({ queryKey: ["veiculos"], queryFn: listarVeiculos });
@@ -178,6 +345,7 @@ function CriarViagemDialog({ dataInicial, onClose }: { dataInicial: string; onCl
   const [data, setData] = useState(dataInicial);
   const [veiculoId, setVeiculoId] = useState("");
   const [motoristaId, setMotoristaId] = useState("");
+  const [modo, setModo] = useState<ModoMotorista>("motorista_definido");
   const [saida, setSaida] = useState("06:00");
   const [retorno, setRetorno] = useState("18:00");
   const [municipio, setMunicipio] = useState("");
@@ -187,18 +355,37 @@ function CriarViagemDialog({ dataInicial, onClose }: { dataInicial: string; onCl
   // Viagem "vazia" apenas para selecionar agendamentos já existentes (nenhum INSERT).
   const [viagemNova, setViagemNova] = useState<Viagem | null>(null);
 
+  const { data: extras = [] } = useQuery({
+    queryKey: ["utilizacoes-extras", data],
+    queryFn: () => listarUtilizacoesExtras({ data, incluirCanceladas: true }),
+  });
+
   const conflito = useMemo(
     () => (veiculoId && saida && retorno ? detectarConflitoHorario(veiculoId, data, saida, retorno, null, agendamentos) : null),
     [veiculoId, data, saida, retorno, agendamentos],
   );
 
+  // O veículo também fica indisponível quando há utilização extra no mesmo período.
+  const conflitoExtra = useMemo(
+    () => (veiculoId && saida && retorno ? detectarConflitoUtilizacaoExtra(veiculoId, data, saida, retorno, null, extras) : null),
+    [veiculoId, data, saida, retorno, extras],
+  );
+
   function avancar() {
-    if (!data || !veiculoId || !motoristaId || !saida || !retorno || !municipio || !unidade) {
-      toast.error("Preencha data, veículo, motorista, horários e destino.");
+    if (!data || !veiculoId || !saida || !retorno || !municipio || !unidade) {
+      toast.error("Preencha data, veículo, horários e destino.");
+      return;
+    }
+    if (modo === "motorista_definido" && !motoristaId) {
+      toast.error("Selecione o motorista ou marque a viagem como PLANTÃO.");
       return;
     }
     if (saida >= retorno) {
       toast.error("Horário de retorno deve ser maior que o de saída.");
+      return;
+    }
+    if (conflitoExtra) {
+      toast.error(mensagemConflitoExtra(conflitoExtra));
       return;
     }
     if (conflito) {
@@ -209,18 +396,23 @@ function CriarViagemDialog({ dataInicial, onClose }: { dataInicial: string; onCl
     }
     const veic = veiculos.find((v) => v.id === veiculoId) ?? null;
     const mot = motoristas.find((m) => m.id === motoristaId) ?? null;
+    const plantao = modo === "plantao";
+    const ref = plantao ? "plantao" : `id:${motoristaId}`;
     setViagemNova({
-      id: `${data}|${veiculoId}|id:${motoristaId}|${saida}|${retorno}`,
+      id: `${data}|${veiculoId}|${ref}|${saida}|${retorno}`,
       data_viagem: data,
       veiculo_id: veiculoId,
-      motorista_ref: `id:${motoristaId}`,
-      motorista_nome: mot?.nome ?? "",
+      motorista_ref: ref,
+      motorista_id: plantao ? null : motoristaId,
+      modo_motorista: modo,
+      motorista_label: plantao ? "PLANTÃO" : (mot?.nome ?? "—"),
+      motorista_nome: plantao ? "" : (mot?.nome ?? ""),
       horario_saida: saida,
       horario_retorno_previsto: retorno,
       veiculo: veic,
       veiculo_nome: veic?.nome ?? "Veículo",
       veiculo_placa: veic?.placa ?? "—",
-      motorista_telefone: mot?.telefone ?? "",
+      motorista_telefone: plantao ? "" : (mot?.telefone ?? ""),
       unidade_destino_principal: unidade,
       municipio_destino_principal: municipio,
       pacientes: [],
@@ -237,7 +429,7 @@ function CriarViagemDialog({ dataInicial, onClose }: { dataInicial: string; onCl
       <AdicionarAgendadosViagemDialog
         viagem={viagemNova}
         rows={agendamentos}
-        motoristaId={motoristaId}
+        motoristaId={modo === "plantao" ? null : motoristaId}
         localSaida={localSaida || null}
         observacaoViagem={obs || null}
         onClose={onClose}
@@ -276,12 +468,26 @@ function CriarViagemDialog({ dataInicial, onClose }: { dataInicial: string; onCl
             )}
           </L>
           <L label="Motorista">
-            <select className="i" value={motoristaId} onChange={(e) => setMotoristaId(e.target.value)}>
+            <select
+              className="i"
+              value={modo === "plantao" ? "__plantao__" : motoristaId}
+              onChange={(e) => {
+                if (e.target.value === "__plantao__") { setModo("plantao"); setMotoristaId(""); return; }
+                setModo("motorista_definido");
+                setMotoristaId(e.target.value);
+              }}
+            >
               <option value="">— Selecione o motorista —</option>
+              <option value="__plantao__">PLANTÃO (motorista definido conforme o plantão)</option>
               {motoristas.filter((m) => m.ativo).map((m) => (
                 <option key={m.id} value={m.id}>{m.nome}{m.cpf ? ` · CPF ${m.cpf}` : ""}</option>
               ))}
             </select>
+            {modo === "plantao" && (
+              <p className="text-[11px] text-muted-foreground mt-1">
+                A viagem será registrada como <strong>PLANTÃO</strong> e o motorista poderá ser identificado depois, sem recriar a viagem.
+              </p>
+            )}
           </L>
           <L label="Município de destino">
             <MunicipioCombobox value={municipio} onChange={setMunicipio} />
@@ -300,6 +506,12 @@ function CriarViagemDialog({ dataInicial, onClose }: { dataInicial: string; onCl
             <textarea className="i min-h-16" value={obs} onChange={(e) => setObs(e.target.value)} />
           </L>
 
+          {conflitoExtra && (
+            <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-xs flex items-start gap-2">
+              <AlertTriangle className="h-4 w-4 text-destructive shrink-0 mt-0.5" />
+              <span>{mensagemConflitoExtra(conflitoExtra)}</span>
+            </div>
+          )}
           {conflito && (
             <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-xs flex items-start gap-2">
               <AlertTriangle className="h-4 w-4 text-destructive shrink-0 mt-0.5" />
@@ -313,7 +525,7 @@ function CriarViagemDialog({ dataInicial, onClose }: { dataInicial: string; onCl
         </div>
         <footer className="px-6 py-4 border-t flex justify-end gap-2">
           <button onClick={onClose} className="h-9 px-4 rounded-lg border text-sm">Cancelar</button>
-          <button onClick={avancar} disabled={!!conflito} className="h-9 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-50">
+          <button onClick={avancar} disabled={!!conflito || !!conflitoExtra} className="h-9 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-50">
             <Save className="h-4 w-4" /> Selecionar pacientes já agendados
           </button>
         </footer>

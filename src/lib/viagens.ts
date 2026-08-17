@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { getAcompanhantes, type Agendamento } from "@/lib/agendamentos";
 import { detectarConflitoHorario, lugaresDeAgendamento, type Veiculo } from "@/lib/veiculos";
+import { getModoMotorista, rotuloMotorista, type ModoMotorista } from "@/lib/utilizacoesExtras";
 
 /** Chave da viagem: data + veiculo + motorista (id ou nome legado) + horário de saída + horário de retorno.
  *  O mesmo veículo pode ter MAIS DE UMA viagem no mesmo dia, desde que os horários (saída/retorno)
@@ -16,6 +17,9 @@ export type ViagemKey = {
 
 export type Viagem = ViagemKey & {
   id: string;
+  modo_motorista: ModoMotorista;
+  motorista_id: string | null;
+  motorista_label: string;
   veiculo?: Veiculo | null;
   veiculo_nome: string;
   veiculo_placa: string;
@@ -29,7 +33,10 @@ export type Viagem = ViagemKey & {
 
 const SEP = "|";
 
-function motoristaRef(a: Pick<Agendamento, "motorista_id" | "motorista_nome">): string {
+/** Referência do motorista na chave da viagem.
+ *  `plantao` é uma situação operacional própria — não é "sem motorista" e não usa motorista_id. */
+function motoristaRef(a: Pick<Agendamento, "motorista_id" | "motorista_nome"> & { modo_motorista?: string | null }): string {
+  if (getModoMotorista(a) === "plantao" && !a.motorista_id) return "plantao";
   if (a.motorista_id) return `id:${a.motorista_id}`;
   const nome = (a.motorista_nome ?? "").trim();
   return nome ? `nome:${nome}` : "";
@@ -74,7 +81,9 @@ function unidadeProximaScore(pretendida: string | null | undefined, existente: s
 }
 
 export function viagemKey(
-  a: Pick<Agendamento, "data_viagem" | "veiculo_id" | "motorista_id" | "motorista_nome" | "horario_saida" | "horario_retorno_previsto">,
+  a: Pick<Agendamento, "data_viagem" | "veiculo_id" | "motorista_id" | "motorista_nome" | "horario_saida" | "horario_retorno_previsto"> & {
+    modo_motorista?: string | null;
+  },
 ): string | null {
   if (!a.veiculo_id || !a.horario_saida) return null;
   return [
@@ -166,6 +175,9 @@ export async function agruparViagens(rows: Agendamento[], veiculos: Veiculo[]): 
     viagens.push({
       ...key,
       id,
+      modo_motorista: getModoMotorista(first),
+      motorista_id: first.motorista_id ?? null,
+      motorista_label: rotuloMotorista(first),
       motorista_nome: first.motorista_nome ?? "",
       veiculo: v,
       veiculo_nome: v?.nome ?? first.veiculo ?? "Veículo",

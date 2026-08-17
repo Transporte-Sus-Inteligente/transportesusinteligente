@@ -14,7 +14,8 @@ import {
   History,
   AlertTriangle,
   Filter,
-  Search
+  Search,
+  Briefcase
 } from "lucide-react";
 import { 
   listarIntercorrencias, 
@@ -24,7 +25,57 @@ import {
   getHistoricoVeiculo,
   type VeiculoIntercorrencia
 } from "@/lib/historicoOperacional";
+import { listarUtilizacoesExtras, rotuloMotorista, hhmm } from "@/lib/utilizacoesExtras";
 import { toast } from "sonner";
+
+function UtilizacoesExtrasVeiculo({ veiculoId }: { veiculoId: string }) {
+  const { data: extras = [], isLoading } = useQuery({
+    queryKey: ["veiculo-utilizacoes-extras", veiculoId],
+    queryFn: () => listarUtilizacoesExtras({ veiculoId, incluirCanceladas: true }),
+  });
+
+  return (
+    <div className="space-y-4">
+      <h4 className="text-xs font-bold uppercase text-muted-foreground flex items-center gap-2">
+        <Briefcase className="h-3.5 w-3.5" /> Utilizações extras (uso não clínico)
+      </h4>
+      <div className="rounded-xl border bg-card overflow-hidden">
+        {isLoading ? (
+          <div className="p-8 text-center text-xs text-muted-foreground">Carregando...</div>
+        ) : extras.length === 0 ? (
+          <div className="p-8 text-center text-xs text-muted-foreground">Sem utilizações extras registradas.</div>
+        ) : (
+          <ul className="divide-y max-h-[400px] overflow-y-auto">
+            {extras.map((u) => (
+              <li key={u.id} className={`p-3 text-xs ${u.status === "cancelada" ? "opacity-60" : ""}`}>
+                <div className="flex justify-between items-start mb-1 gap-2">
+                  <div>
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase mr-2 bg-info/10 text-info">
+                      {u.tipo_utilizacao}
+                    </span>
+                    <span className="font-semibold">{format(new Date(u.data_utilizacao + "T12:00:00"), "dd/MM/yyyy")}</span>
+                  </div>
+                  <span className="text-muted-foreground font-mono">{hhmm(u.hora_saida)}–{hhmm(u.hora_retorno)}</span>
+                </div>
+                <p className="text-muted-foreground font-medium">{u.finalidade}</p>
+                <p className="text-[11px] text-muted-foreground/80">
+                  Motorista: {rotuloMotorista(u)}
+                  {u.destino ? ` · ${u.destino}` : ""}
+                  {u.municipio ? ` (${u.municipio})` : ""}
+                </p>
+                {u.status === "cancelada" && (
+                  <p className="mt-1 text-[10px] font-bold uppercase text-destructive">
+                    Cancelada{u.motivo_cancelamento ? ` · ${u.motivo_cancelamento}` : ""}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export function HistoricoVeiculoTab({ veiculoId, veiculoNome }: { veiculoId: string; veiculoNome: string }) {
   const qc = useQueryClient();
@@ -268,6 +319,8 @@ export function HistoricoVeiculoTab({ veiculoId, veiculoNome }: { veiculoId: str
             )}
           </div>
         </div>
+
+        <UtilizacoesExtrasVeiculo veiculoId={veiculoId} />
       </div>
 
       {showIntercorrenciaDialog && (
