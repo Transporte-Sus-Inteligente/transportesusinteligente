@@ -64,6 +64,7 @@ export type Database = {
           idade: number | null
           local_saida: string | null
           logradouro: string | null
+          modo_motorista: string
           motorista_id: string | null
           motorista_nome: string | null
           motorista_telefone: string | null
@@ -118,6 +119,7 @@ export type Database = {
           idade?: number | null
           local_saida?: string | null
           logradouro?: string | null
+          modo_motorista?: string
           motorista_id?: string | null
           motorista_nome?: string | null
           motorista_telefone?: string | null
@@ -172,6 +174,7 @@ export type Database = {
           idade?: number | null
           local_saida?: string | null
           logradouro?: string | null
+          modo_motorista?: string
           motorista_id?: string | null
           motorista_nome?: string | null
           motorista_telefone?: string | null
@@ -1026,6 +1029,90 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      utilizacoes_veiculo_extra: {
+        Row: {
+          created_at: string
+          criado_por_nome: string | null
+          criado_por_user_id: string | null
+          data_utilizacao: string
+          destino: string | null
+          finalidade: string
+          hora_retorno: string | null
+          hora_saida: string
+          id: string
+          modo_motorista: string
+          motivo_cancelamento: string | null
+          motorista_id: string | null
+          motorista_nome: string | null
+          municipio: string | null
+          observacoes: string | null
+          solicitante: string | null
+          status: string
+          tipo_utilizacao: string
+          updated_at: string
+          veiculo_id: string
+        }
+        Insert: {
+          created_at?: string
+          criado_por_nome?: string | null
+          criado_por_user_id?: string | null
+          data_utilizacao: string
+          destino?: string | null
+          finalidade: string
+          hora_retorno?: string | null
+          hora_saida: string
+          id?: string
+          modo_motorista?: string
+          motivo_cancelamento?: string | null
+          motorista_id?: string | null
+          motorista_nome?: string | null
+          municipio?: string | null
+          observacoes?: string | null
+          solicitante?: string | null
+          status?: string
+          tipo_utilizacao: string
+          updated_at?: string
+          veiculo_id: string
+        }
+        Update: {
+          created_at?: string
+          criado_por_nome?: string | null
+          criado_por_user_id?: string | null
+          data_utilizacao?: string
+          destino?: string | null
+          finalidade?: string
+          hora_retorno?: string | null
+          hora_saida?: string
+          id?: string
+          modo_motorista?: string
+          motivo_cancelamento?: string | null
+          motorista_id?: string | null
+          motorista_nome?: string | null
+          municipio?: string | null
+          observacoes?: string | null
+          solicitante?: string | null
+          status?: string
+          tipo_utilizacao?: string
+          updated_at?: string
+          veiculo_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "utilizacoes_veiculo_extra_motorista_id_fkey"
+            columns: ["motorista_id"]
+            isOneToOne: false
+            referencedRelation: "motoristas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "utilizacoes_veiculo_extra_veiculo_id_fkey"
+            columns: ["veiculo_id"]
+            isOneToOne: false
+            referencedRelation: "veiculos"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       veiculo_intercorrencias: {
         Row: {
