@@ -1,8 +1,10 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { listarAgendamentos } from "@/lib/agendamentos";
+import { listarAgendamentos, type Agendamento } from "@/lib/agendamentos";
+import { AdicionarAgendadosViagemDialog } from "@/components/AdicionarAgendadosViagemDialog";
+
 import { listarVeiculos, detectarConflitoHorario, lugaresDeAgendamento } from "@/lib/veiculos";
 import { listarMotoristas } from "@/lib/motoristas";
 import { agruparViagens, ocupacaoDaViagem, type Viagem } from "@/lib/viagens";
@@ -85,7 +87,7 @@ function ViagensPage() {
         )}
 
         <div className="space-y-3">
-          {filtradas.map((v) => <ViagemCard key={v.id} v={v} />)}
+          {filtradas.map((v) => <ViagemCard key={v.id} v={v} rows={rows} />)}
         </div>
 
         <style>{`.filter { height:2.25rem; padding:0 0.625rem; border:1px solid var(--color-border); border-radius:0.375rem; font-size:0.8125rem; background:var(--color-background); outline:none; }`}</style>
@@ -96,27 +98,13 @@ function ViagensPage() {
   );
 }
 
-function ViagemCard({ v }: { v: Viagem }) {
+function ViagemCard({ v, rows }: { v: Viagem; rows: Agendamento[] }) {
+  const [adicionando, setAdicionando] = useState(false);
   const ocup = v.veiculo
     ? { capacidade: v.veiculo.capacidade, ocupados: v.pacientes.reduce((s, p) => s + lugaresDeAgendamento(p), 0) }
     : null;
   const restantes = ocup ? Math.max(0, ocup.capacidade - ocup.ocupados) : null;
   const lotado = ocup ? ocup.ocupados >= ocup.capacidade : false;
-
-  const primeiro = v.pacientes[0];
-  const anexarSearch = {
-    viagem_data: v.data_viagem,
-    viagem_veiculo: v.veiculo_id,
-    viagem_motorista: v.motorista_ref?.startsWith("id:")
-      ? v.motorista_ref.slice(3)
-      : (primeiro?.motorista_id ?? ""),
-    viagem_saida: v.horario_saida.slice(0, 5),
-    viagem_retorno: v.horario_retorno_previsto.slice(0, 5),
-    viagem_municipio: v.municipio_destino_principal,
-    viagem_unidade: v.unidade_destino_principal,
-    viagem_local_saida: primeiro?.local_saida ?? "",
-    viagem_obs: primeiro?.observacao_viagem ?? "",
-  };
 
   return (
     <div className="rounded-xl border bg-card overflow-hidden">
@@ -140,14 +128,15 @@ function ViagemCard({ v }: { v: Viagem }) {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Link
-            to="/novo"
-            search={{ ...anexarSearch, paciente: undefined, type: undefined }}
-            className={`inline-flex items-center gap-1.5 h-9 px-3 rounded text-xs font-semibold ${lotado ? "bg-muted text-muted-foreground pointer-events-none" : "bg-primary text-primary-foreground"}`}
-            title={lotado ? "Viagem lotada" : "Anexar paciente a esta viagem"}
+          <button
+            onClick={() => setAdicionando(true)}
+            disabled={lotado}
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded text-xs font-semibold bg-primary text-primary-foreground disabled:bg-muted disabled:text-muted-foreground"
+            title={lotado ? "Viagem lotada" : "Adicionar pacientes já agendados a esta viagem"}
           >
-            <UserPlus className="h-3.5 w-3.5" /> Adicionar paciente
-          </Link>
+            <UserPlus className="h-3.5 w-3.5" /> Adicionar pacientes já agendados
+          </button>
+
           <Link
             to="/viagens/$data/$veiculoId"
             params={{ data: v.data_viagem, veiculoId: v.veiculo_id }}
@@ -158,12 +147,15 @@ function ViagemCard({ v }: { v: Viagem }) {
           </Link>
         </div>
       </div>
+      {adicionando && (
+        <AdicionarAgendadosViagemDialog viagem={v} rows={rows} onClose={() => setAdicionando(false)} />
+      )}
     </div>
   );
 }
 
+
 function CriarViagemDialog({ dataInicial, onClose }: { dataInicial: string; onClose: () => void }) {
-  const nav = useNavigate();
   const { data: veiculos = [] } = useQuery({ queryKey: ["veiculos"], queryFn: listarVeiculos });
   const { data: motoristas = [] } = useQuery({ queryKey: ["motoristas"], queryFn: listarMotoristas });
   const { data: agendamentos = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
@@ -177,6 +169,8 @@ function CriarViagemDialog({ dataInicial, onClose }: { dataInicial: string; onCl
   const [unidade, setUnidade] = useState("");
   const [localSaida, setLocalSaida] = useState("");
   const [obs, setObs] = useState("");
+  // Viagem "vazia" apenas para selecionar agendamentos já existentes (nenhum INSERT).
+  const [viagemNova, setViagemNova] = useState<Viagem | null>(null);
 
   const conflito = useMemo(
     () => (veiculoId && saida && retorno ? detectarConflitoHorario(veiculoId, data, saida, retorno, null, agendamentos) : null),
@@ -198,34 +192,52 @@ function CriarViagemDialog({ dataInicial, onClose }: { dataInicial: string; onCl
       );
       return;
     }
-    nav({
-      to: "/novo",
-      search: {
-        paciente: undefined,
-        viagem_data: data,
-        viagem_veiculo: veiculoId,
-        viagem_motorista: motoristaId,
-        viagem_saida: saida,
-        viagem_retorno: retorno,
-        viagem_municipio: municipio,
-        viagem_unidade: unidade,
-        viagem_local_saida: localSaida,
-        viagem_obs: obs,
-        type: undefined,
-      },
-
+    const veic = veiculos.find((v) => v.id === veiculoId) ?? null;
+    const mot = motoristas.find((m) => m.id === motoristaId) ?? null;
+    setViagemNova({
+      id: `${data}|${veiculoId}|id:${motoristaId}|${saida}|${retorno}`,
+      data_viagem: data,
+      veiculo_id: veiculoId,
+      motorista_ref: `id:${motoristaId}`,
+      motorista_nome: mot?.nome ?? "",
+      horario_saida: saida,
+      horario_retorno_previsto: retorno,
+      veiculo: veic,
+      veiculo_nome: veic?.nome ?? "Veículo",
+      veiculo_placa: veic?.placa ?? "—",
+      motorista_telefone: mot?.telefone ?? "",
+      unidade_destino_principal: unidade,
+      municipio_destino_principal: municipio,
+      pacientes: [],
+      total_pacientes: 0,
+      total_acompanhantes_solicitados: 0,
     });
   }
 
+
   const veiculo = veiculos.find((v) => v.id === veiculoId);
 
+  if (viagemNova) {
+    return (
+      <AdicionarAgendadosViagemDialog
+        viagem={viagemNova}
+        rows={agendamentos}
+        motoristaId={motoristaId}
+        localSaida={localSaida || null}
+        observacaoViagem={obs || null}
+        onClose={onClose}
+      />
+    );
+  }
+
   return (
+
     <div className="fixed inset-0 z-50 bg-black/40 grid place-items-center p-4" onClick={onClose}>
       <div className="bg-card rounded-xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <header className="px-6 py-4 border-b flex items-center justify-between">
           <div>
             <h2 className="font-semibold">Criar nova viagem</h2>
-            <p className="text-xs text-muted-foreground">Defina veículo, motorista, horários e destino. Depois você anexa o primeiro paciente.</p>
+            <p className="text-xs text-muted-foreground">Defina veículo, motorista, horários e destino. Depois selecione pacientes que já possuem agendamento nessa data e município.</p>
           </div>
           <button onClick={onClose} className="p-1 hover:bg-muted rounded"><X className="h-4 w-4" /></button>
         </header>
@@ -287,7 +299,7 @@ function CriarViagemDialog({ dataInicial, onClose }: { dataInicial: string; onCl
         <footer className="px-6 py-4 border-t flex justify-end gap-2">
           <button onClick={onClose} className="h-9 px-4 rounded-lg border text-sm">Cancelar</button>
           <button onClick={avancar} disabled={!!conflito} className="h-9 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-50">
-            <Save className="h-4 w-4" /> Criar e adicionar paciente
+            <Save className="h-4 w-4" /> Selecionar pacientes já agendados
           </button>
         </footer>
         <style>{`

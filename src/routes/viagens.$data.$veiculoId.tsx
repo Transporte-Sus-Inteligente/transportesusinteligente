@@ -9,7 +9,8 @@ import { agruparViagens } from "@/lib/viagens";
 import { formatarDataBR, gerarRelatorioViagemPDF, gerarRelatorioCompactoPDF, gerarListaEmbarquePDF } from "@/lib/exporters";
 import { FolhaSaidaPreviewDialog } from "@/components/FolhaSaidaPreviewDialog";
 import { ordemSugeridaRota, agruparParadasRota, detectarProximidade, MOTIVO_LABEL, NIVEL_LABEL, type AgendamentoProximo } from "@/lib/proximidade";
-import { Printer, FileDown, ArrowLeft, MapPin, Info, ClipboardCheck, UserMinus } from "lucide-react";
+import { Printer, FileDown, ArrowLeft, MapPin, Info, ClipboardCheck, UserMinus, UserPlus } from "lucide-react";
+import { AdicionarAgendadosViagemDialog } from "@/components/AdicionarAgendadosViagemDialog";
 import { useAuth } from "@/lib/auth";
 
 export const Route = createFileRoute("/viagens/$data/$veiculoId")({
@@ -33,6 +34,7 @@ function ViagemDetalhe() {
   const qc = useQueryClient();
   // Desassociação logística: retira o paciente da viagem sem excluir o agendamento.
   const [retirando, setRetirando] = useState<string | null>(null);
+  const [adicionando, setAdicionando] = useState(false);
 
   async function onRetirar(r: Agendamento) {
     if (retirando) return;
@@ -259,9 +261,20 @@ function ViagemDetalhe() {
           </tbody>
         </table>
 
-        <h2 className="text-sm font-bold uppercase mb-1 flex items-center gap-2">
-          <MapPin className="h-3.5 w-3.5 text-primary" /> Relação de Pacientes ({viagem.total_pacientes})
-        </h2>
+        <div className="flex items-center justify-between gap-3 mb-1">
+          <h2 className="text-sm font-bold uppercase flex items-center gap-2">
+            <MapPin className="h-3.5 w-3.5 text-primary" /> Relação de Pacientes ({viagem.total_pacientes})
+          </h2>
+          <button
+            onClick={() => setAdicionando(true)}
+            className="no-print inline-flex items-center gap-1.5 h-8 px-3 rounded bg-primary text-primary-foreground text-xs font-semibold"
+          >
+            <UserPlus className="h-3.5 w-3.5" /> Adicionar pacientes já agendados
+          </button>
+        </div>
+        {adicionando && (
+          <AdicionarAgendadosViagemDialog viagem={viagem as any} rows={rows} onClose={() => setAdicionando(false)} />
+        )}
         <p className="text-[11px] text-gray-600 mb-2 italic">
           Detalhes por paciente, ordenados conforme a rota sugerida.
         </p>

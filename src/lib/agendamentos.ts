@@ -363,6 +363,78 @@ export async function retirarDaViagemEmLote(
   return resultado;
 }
 
+/** Dados logísticos de uma viagem existente (nenhum dado clínico/cadastral é alterado). */
+export type DadosViagemAssociacao = {
+  veiculo_id: string;
+  veiculo: string | null;
+  veiculo_placa: string | null;
+  motorista_id: string | null;
+  motorista_nome: string | null;
+  motorista_telefone: string | null;
+  horario_saida: string;
+  horario_retorno_previsto: string | null;
+  local_saida: string | null;
+  observacao_viagem?: string | null;
+};
+
+/**
+ * Associa agendamentos JÁ EXISTENTES a uma viagem existente.
+ * Faz apenas UPDATE dos campos logísticos — nunca INSERT em agendamentos/pacientes,
+ * e nunca altera paciente, data, horário, procedimento, município, unidade,
+ * acompanhantes ou endereço.
+ */
+export async function associarAgendamentosAViagem(
+  ids: string[],
+  viagem: DadosViagemAssociacao,
+): Promise<ResultadoRetirada> {
+  const usuario = await getUsuarioAtual();
+  const resultado: ResultadoRetirada = { ok: [], erros: [] };
+
+  for (const id of ids) {
+    try {
+      const { data: anterior, error: errAnterior } = await supabase
+        .from("agendamentos").select("*").eq("id", id).single();
+      if (errAnterior) throw errAnterior;
+      if (!anterior) throw new Error("Agendamento não encontrado.");
+      if (anterior.veiculo_id) throw new Error("Agendamento já está associado a uma viagem.");
+
+      const patch: AgendamentoUpdate = {
+        veiculo_id: viagem.veiculo_id,
+        veiculo: viagem.veiculo,
+        veiculo_placa: viagem.veiculo_placa,
+        motorista_id: viagem.motorista_id,
+        motorista_nome: viagem.motorista_nome,
+        motorista_telefone: viagem.motorista_telefone,
+        horario_saida: viagem.horario_saida,
+        horario_retorno_previsto: viagem.horario_retorno_previsto,
+        local_saida: viagem.local_saida,
+        status: "Veiculo definido" as StatusAgendamento,
+        atualizado_por: usuario,
+      };
+      if (viagem.observacao_viagem) patch.observacao_viagem = viagem.observacao_viagem;
+
+      const { error } = await supabase.from("agendamentos").update(patch).eq("id", id);
+      if (error) throw error;
+
+      await supabase.from("historico_alteracoes").insert({
+        agendamento_id: id,
+        usuario_responsavel: usuario,
+        acao: "Paciente adicionado à viagem",
+        dados_anteriores: { veiculo_id: anterior.veiculo_id, status: anterior.status } as never,
+        dados_novos: patch as never,
+      });
+
+      resultado.ok.push(id);
+    } catch (e) {
+      resultado.erros.push({ id, nome: id, mensagem: (e as Error).message });
+    }
+  }
+
+  return resultado;
+}
+
+
+
 
 export async function cancelarAgendamento(id: string, motivo?: string) {
   return atualizarAgendamento(id, {
