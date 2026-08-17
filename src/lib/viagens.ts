@@ -205,6 +205,8 @@ export async function agruparViagens(rows: Agendamento[], veiculos: Veiculo[]): 
  *  usado pelo dialog de logística para reaproveitar dados quando o usuário escolhe
  *  veículo/horários que coincidem com uma viagem já cadastrada. */
 export type ViagemExistente = {
+  /** Modo operacional de condução da viagem existente (motorista_definido | plantao | motorista_externo). */
+  modo_motorista: ModoMotorista;
   motorista_id: string | null;
   motorista_nome: string | null;
   motorista_telefone: string | null;
@@ -248,6 +250,7 @@ function resumirViagemExistente(
   const capacidade = veiculo?.capacidade ?? null;
   const restantes = capacidade === null ? null : Math.max(0, capacidade - ocupados);
   return {
+    modo_motorista: lista.length > 0 ? getModoMotorista(lista[0]) : "motorista_definido",
     motorista_id: maisFrequente(lista.map((a) => a.motorista_id)),
     motorista_nome: maisFrequente(lista.map((a) => a.motorista_nome)),
     motorista_telefone: maisFrequente(lista.map((a) => a.motorista_telefone)),
