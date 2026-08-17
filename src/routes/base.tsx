@@ -12,8 +12,9 @@ import {
 } from "@/lib/agendamentos";
 import {
   listarVeiculos, calcularOcupacao, lugaresDeAgendamento, detectarConflitoHorario,
-  getRestricaoVeiculo, veiculoCompativelComRestricao, tiposPermitidosPorRestricao,
+  getRestricaoVeiculo, classificarVeiculoParaRestricao, restricaoEhPrioridade,
   veiculoBloqueadoPorRestricao, prioridadeNaoAtendida, restricaoEhObrigatoria,
+
   RESTRICAO_VEICULO_LABEL, RESTRICAO_VEICULO_BADGE, motoristaEhObrigatorio,
   TIPO_LABEL, type TipoVeiculo, type RestricaoVeiculo,
 } from "@/lib/veiculos";
