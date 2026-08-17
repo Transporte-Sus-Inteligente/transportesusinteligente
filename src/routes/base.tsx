@@ -12,8 +12,9 @@ import {
 } from "@/lib/agendamentos";
 import {
   listarVeiculos, calcularOcupacao, lugaresDeAgendamento, detectarConflitoHorario,
-  getRestricaoVeiculo, veiculoCompativelComRestricao, tiposPermitidosPorRestricao,
+  getRestricaoVeiculo, classificarVeiculoParaRestricao, restricaoEhPrioridade,
   veiculoBloqueadoPorRestricao, prioridadeNaoAtendida, restricaoEhObrigatoria,
+
   RESTRICAO_VEICULO_LABEL, RESTRICAO_VEICULO_BADGE, motoristaEhObrigatorio,
   TIPO_LABEL, type TipoVeiculo, type RestricaoVeiculo,
 } from "@/lib/veiculos";
@@ -971,8 +972,11 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
 
   const excede = !!ocupacao && (ocupacao.ocupados + lugaresNecessarios) > ocupacao.capacidade;
   const restricao = getRestricaoVeiculo(row);
-  const exigeRestricao = restricao !== "sem_restricao";
-  const veiculoIncompativel = exigeRestricao && !!veiculo && !veiculoCompativelComRestricao((veiculo as { tipo?: string }).tipo, restricao);
+  const exigeRestricao = restricaoEhObrigatoria(restricao);
+  // PRIORIDADE (carro_passeio) NUNCA bloqueia: Van é permitida.
+  const veiculoIncompativel = !!veiculo && veiculoBloqueadoPorRestricao((veiculo as { tipo?: string }).tipo, restricao);
+  const prioridadePendente = !!veiculo && prioridadeNaoAtendida((veiculo as { tipo?: string }).tipo, restricao);
+
 
   // Divergências apenas quando o período coincide (mesma viagem existente)
   const divergencias = useMemo(() => {
@@ -1169,24 +1173,37 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
           </div>
         )}
 
+        {restricaoEhPrioridade(restricao) && (
+          <div className="rounded-lg border border-primary/40 bg-primary/10 p-3 text-xs flex items-start gap-2">
+            <Car className="h-4 w-4 text-primary mt-0.5 shrink-0" />
+            <span>
+              <strong>Prioridade: carro de passeio.</strong>{" "}
+              Preferência operacional — Van também é permitida.
+            </span>
+          </div>
+        )}
+
         <Lbl label="Veículo cadastrado">
           <select className="i" value={veiculoId} onChange={(e) => setVeiculoId(e.target.value)}>
             <option value="">— Sem veículo —</option>
             {(() => {
               const ativos = veiculos.filter((v) => v.ativo || v.id === veiculoId);
-              const permitidos = tiposPermitidosPorRestricao(restricao);
-              const ordenados = permitidos
-                ? [...ativos].sort((a, b) => {
-                    const ca = permitidos.has((a as { tipo?: string }).tipo as TipoVeiculo) ? 0 : 1;
-                    const cb = permitidos.has((b as { tipo?: string }).tipo as TipoVeiculo) ? 0 : 1;
-                    return ca - cb;
-                  })
-                : ativos;
+              // Ordena por classificação central: recomendado → permitido → bloqueado.
+              const peso: Record<string, number> = { recomendado: 0, permitido: 1, bloqueado: 2 };
+              const ordenados = [...ativos].sort(
+                (a, b) =>
+                  peso[classificarVeiculoParaRestricao((a as { tipo?: string }).tipo, restricao)] -
+                  peso[classificarVeiculoParaRestricao((b as { tipo?: string }).tipo, restricao)],
+              );
               return ordenados.map((v) => {
-                const compat = veiculoCompativelComRestricao((v as { tipo?: string }).tipo, restricao);
+                const cls = classificarVeiculoParaRestricao((v as { tipo?: string }).tipo, restricao);
+                const sufixo =
+                  cls === "bloqueado" ? " — incompatível"
+                  : cls === "recomendado" && restricao !== "sem_restricao" ? " — recomendado"
+                  : "";
                 return (
                   <option key={v.id} value={v.id}>
-                    {compat ? "" : "⚠ "}{v.nome} · {v.placa} · {v.capacidade} lugares{v.ativo ? "" : " (inativo)"}{!compat ? " — incompatível" : ""}
+                    {cls === "bloqueado" ? "⚠ " : ""}{v.nome} · {v.placa} · {v.capacidade} lugares{v.ativo ? "" : " (inativo)"}{sufixo}
                   </option>
                 );
               });
@@ -1198,6 +1215,10 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
           {veiculoIncompativel && (
             <p className="text-[11px] text-destructive mt-1 font-semibold">Veículo incompatível com a necessidade ({RESTRICAO_VEICULO_LABEL[restricao]}).</p>
           )}
+          {prioridadePendente && !veiculoIncompativel && (
+            <p className="text-[11px] text-muted-foreground mt-1">Prioridade por carro de passeio não atendida — transporte permitido.</p>
+          )}
+
           {veiculo && (
             <p className="text-[11px] text-muted-foreground mt-1">
               Veículo: <strong>{veiculo.nome}</strong> · {veiculo.placa} · {veiculo.capacidade} lugares

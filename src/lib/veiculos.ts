@@ -290,3 +290,18 @@ export async function removerVeiculo(id: string) {
   const { error } = await supabase.from("veiculos").delete().eq("id", id);
   if (error) throw error;
 }
+
+/** Classificação central agendamento × veículo.
+ *  `recomendado` = atende a prioridade; `permitido` = válido (prioridade não atendida);
+ *  `bloqueado` = viola restrição obrigatória (ambulância / passeio ou ambulância). */
+export type CompatibilidadeVeiculo = "recomendado" | "permitido" | "bloqueado";
+
+export function classificarVeiculoParaRestricao(
+  tipo: string | null | undefined,
+  r: RestricaoVeiculo,
+): CompatibilidadeVeiculo {
+  if (veiculoBloqueadoPorRestricao(tipo, r)) return "bloqueado";
+  if (restricaoEhPrioridade(r)) return isCarroPasseio(tipo) ? "recomendado" : "permitido";
+  if (r !== "sem_restricao" && veiculoCompativelComRestricao(tipo, r)) return "recomendado";
+  return "permitido";
+}
