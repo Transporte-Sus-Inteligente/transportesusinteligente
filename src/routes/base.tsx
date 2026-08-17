@@ -18,6 +18,7 @@ import {
   TIPO_LABEL, type TipoVeiculo, type RestricaoVeiculo,
 } from "@/lib/veiculos";
 import { listarMotoristas } from "@/lib/motoristas";
+import { motoristaPendente, rotuloMotorista } from "@/lib/utilizacoesExtras";
 import { exportarExcel, gerarRelatorioPDF } from "@/lib/exporters";
 import { PageHeader } from "@/components/AppShell";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -178,17 +179,17 @@ function BaseDados() {
       if (filtrosPac.size > 0 && !filtrosPac.has(r.paciente_id || "")) return false;
 
       const exigeMot = motoristaEhObrigatorio((r as any).veiculo_tipo);
-      const situacaoAg = !temTransporte ? "sem_veiculo" : ((!exigeMot || !!(r.motorista_id || r.motorista_nome)) ? "completo" : "sem_motorista");
+      const situacaoAg = !temTransporte ? "sem_veiculo" : (!motoristaPendente(r) ? "completo" : "sem_motorista");
       if (filtrosSit.size > 0 && !filtrosSit.has(situacaoAg)) return false;
 
-      const alocado = temTransporte && (!exigeMot || !!(r.motorista_id || r.motorista_nome));
+      const alocado = temTransporte && !motoristaPendente(r);
       if (filtrosSit.size > 0) {
         // Mapeamento para as novas situações solicitadas
         const matched = Array.from(filtrosSit).some(val => {
           if (val === "em_aberto") return !alocado;
           if (val === "sem_veiculo") return !temTransporte;
-          if (val === "sem_motorista") return !r.motorista_id && !r.motorista_nome;
-          if (val === "somente_veiculo") return temTransporte && !r.motorista_id && !r.motorista_nome;
+          if (val === "sem_motorista") return motoristaPendente(r);
+          if (val === "somente_veiculo") return temTransporte && motoristaPendente(r);
           if (val === "somente_motorista") return !temTransporte && (!!r.motorista_id || !!r.motorista_nome);
           if (val === "alocado") return alocado;
           return true; // "todos" ou outros
@@ -403,9 +404,7 @@ function BaseDados() {
                     if (r.data_viagem !== data || r.status === "Cancelado") return false;
                     const temTransporte = !!(r.veiculo_id || r.veiculo_placa);
                     if (!temTransporte) return true;
-                    const exigeMot = motoristaEhObrigatorio((r as any).veiculo_tipo);
-                    const temMot = !!(r.motorista_id || r.motorista_nome);
-                    return exigeMot && !temMot;
+                    return motoristaPendente(r);
                   }).length}
                 </span>
               </TabsTrigger>
@@ -416,9 +415,7 @@ function BaseDados() {
                     if (r.data_viagem !== data || r.status === "Cancelado") return false;
                     const temTransporte = !!(r.veiculo_id || r.veiculo_placa);
                     if (!temTransporte) return false;
-                    const exigeMot = motoristaEhObrigatorio((r as any).veiculo_tipo);
-                    const temMot = !!(r.motorista_id || r.motorista_nome);
-                    return !exigeMot || temMot;
+                    return !motoristaPendente(r);
                   }).length}
                 </span>
               </TabsTrigger>
@@ -850,7 +847,9 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
   const { data: motoristas = [] } = useQuery({ queryKey: ["motoristas"], queryFn: listarMotoristas });
   const { data: todos = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
   const [veiculoId, setVeiculoId] = useState<string>(row.veiculo_id ?? "");
-  const [motoristaId, setMotoristaId] = useState<string>(row.motorista_id ?? "");
+  const [motoristaId, setMotoristaId] = useState<string>(
+    row.modo_motorista === "plantao" ? PLANTAO : (row.motorista_id ?? ""),
+  );
   const [buscaMot, setBuscaMot] = useState("");
   const [horarioSaida, setHorarioSaida] = useState<string>(row.horario_saida?.slice(0, 5) ?? "");
   const [horarioRetorno, setHorarioRetorno] = useState<string>(row.horario_retorno_previsto?.slice(0, 5) ?? "");
@@ -906,7 +905,8 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
     const motoristaLocalizado = viagemExistente.motorista_id
       ? null
       : motoristas.find((m) => textoBusca(m.nome) === textoBusca(viagemExistente.motorista_nome));
-    if (viagemExistente.motorista_id) setMotoristaId(viagemExistente.motorista_id);
+    if (viagemExistente.modo_motorista === "plantao") setMotoristaId(PLANTAO);
+    else if (viagemExistente.motorista_id) setMotoristaId(viagemExistente.motorista_id);
     else if (motoristaLocalizado) setMotoristaId(motoristaLocalizado.id);
     else setMotoristaId("");
     if (viagemExistente.horario_saida) setHorarioSaida(viagemExistente.horario_saida);
@@ -1012,15 +1012,22 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
 
     setSaving(true);
     try {
-      const motoristaNomeEfetivo = motorista?.nome ?? viagemExistente?.motorista_nome ?? (motoristaId ? null : row.motorista_nome ?? null);
-      const motoristaTelefoneEfetivo = motorista?.telefone ?? viagemExistente?.motorista_telefone ?? (motoristaId ? null : row.motorista_telefone ?? null);
+      const plantao = motoristaId === PLANTAO;
+      const exigeMotorista = motoristaEhObrigatorio(veiculo?.tipo);
+      const motoristaNomeEfetivo = plantao
+        ? null
+        : motorista?.nome ?? viagemExistente?.motorista_nome ?? (motoristaId ? null : row.motorista_nome ?? null);
+      const motoristaTelefoneEfetivo = plantao
+        ? null
+        : motorista?.telefone ?? viagemExistente?.motorista_telefone ?? (motoristaId ? null : row.motorista_telefone ?? null);
       await atualizarAgendamento(row.id, {
         veiculo_id: veiculoId || null,
         veiculo: veiculo?.nome ?? null,
         veiculo_placa: veiculo?.placa ?? null,
-        motorista_id: motoristaId || null,
+        motorista_id: plantao ? null : (motoristaId || null),
         motorista_nome: motoristaNomeEfetivo,
         motorista_telefone: motoristaTelefoneEfetivo,
+        modo_motorista: !exigeMotorista ? "motorista_externo" : plantao ? "plantao" : "motorista_definido",
         horario_saida: horarioSaida || null,
         horario_retorno_previsto: horarioRetorno || null,
         local_saida: localSaida || null,
@@ -1192,6 +1199,7 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
               />
               <select className="i" value={motoristaId} onChange={(e) => setMotoristaId(e.target.value)}>
                 <option value="">— Sem motorista —</option>
+                <option value={PLANTAO}>PLANTÃO (motorista definido conforme o plantão)</option>
                 {motoristasFiltrados.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.nome}{m.cpf ? ` · CPF ${m.cpf}` : ""}{m.ativo ? "" : " (inativo)"}
@@ -1925,10 +1933,10 @@ function DataFlatTable({
                           <Truck className="h-3 w-3" />
                           <span className="truncate max-w-[100px]">{r.veiculo || r.veiculo_placa}</span>
                         </div>
-                        {r.motorista_nome && (
+                        {rotuloMotorista(r) !== "—" && (
                           <div className="flex items-center gap-1.5 text-muted-foreground text-[10px]">
                             <Users className="h-3 w-3" />
-                            <span className="truncate max-w-[100px]">{r.motorista_nome}</span>
+                            <span className="truncate max-w-[100px]">{rotuloMotorista(r)}</span>
                           </div>
                         )}
                       </div>
@@ -1941,7 +1949,7 @@ function DataFlatTable({
                   <td className="px-2 py-3">
                     {!temTransporte ? (
                       <span className="px-2 py-0.5 rounded-full bg-warning/10 text-warning text-[9px] font-bold uppercase border border-warning/20">Em aberto</span>
-                    ) : (!!(r.motorista_id || r.motorista_nome) ? (
+                    ) : (!motoristaPendente(r) ? (
                       <span className="px-2 py-0.5 rounded-full bg-success/10 text-success text-[9px] font-bold uppercase border border-success/20">Alocado</span>
                     ) : (
                       <span className="px-2 py-0.5 rounded-full bg-info/10 text-info text-[9px] font-bold uppercase border border-info/20">Em aberto</span>
