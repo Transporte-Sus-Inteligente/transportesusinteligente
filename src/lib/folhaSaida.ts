@@ -144,34 +144,42 @@ export function gerarFolhaSaidaPDF(viagem: Viagem) {
       ],
       body: tableBody,
       theme: "grid",
+      margin: { left: margin, right: margin },
+      tableWidth: pageWidth - 2 * margin,
       styles: {
-        fontSize: 7,
-        cellPadding: 1,
+        fontSize: 8,
+        cellPadding: { top: 1.4, right: 1.6, bottom: 1.4, left: 1.6 },
         valign: "middle",
         textColor: 0,
         lineColor: 0,
         lineWidth: 0.1,
+        minCellHeight: 8.6,
+        overflow: "linebreak",
       },
       headStyles: {
         fillColor: [240, 240, 240],
         textColor: 0,
         fontStyle: "bold",
         halign: "center",
+        fontSize: 7.5,
+        minCellHeight: 6,
+        cellPadding: 1,
       },
       columnStyles: {
-        0: { halign: "center", cellWidth: 8 }, // Nº
-        1: { cellWidth: 35 }, // Nome
-        2: { halign: "center", cellWidth: 8 }, // AC
-        3: { halign: "center", cellWidth: 8 }, // QTD
-        4: { cellWidth: 45 }, // Endereço
-        5: { cellWidth: 20 }, // Bairro
-        6: { halign: "center", cellWidth: 12 }, // Atend
-        7: { halign: "center", cellWidth: 12 }, // H. Saida
-        8: { cellWidth: 20 }, // Proc
-        9: { cellWidth: 25 }, // Tel
-        10: { cellWidth: 40 }, // Local
-        11: { cellWidth: 30 }, // Cidade
+        0: { halign: "center", cellWidth: 7, fontSize: 8 }, // Nº
+        1: { cellWidth: 40, fontSize: 8.5 }, // Nome
+        2: { halign: "center", cellWidth: 7 }, // AC
+        3: { halign: "center", cellWidth: 7 }, // QTD
+        4: { cellWidth: 58, fontSize: 9 }, // Endereço
+        5: { cellWidth: 24, fontSize: 8.5 }, // Bairro
+        6: { halign: "center", cellWidth: 10 }, // Atend
+        7: { halign: "center", cellWidth: 10 }, // H. Saida
+        8: { cellWidth: 22, fontSize: 7.5 }, // Proc
+        9: { cellWidth: 22, halign: "center" }, // Tel
+        10: { cellWidth: 40, fontSize: 7.5 }, // Local
+        11: { cellWidth: 26, fontSize: 7.5 }, // Cidade
       },
+
     });
 
     // 5. Rodapé (Total, Alertas, Assinatura)
