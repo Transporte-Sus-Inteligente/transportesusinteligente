@@ -205,7 +205,8 @@ function ViagemCard({ v, rows }: { v: Viagem; rows: Agendamento[] }) {
                 Plantão
               </span>
             )} ·
-            {" "}Destino: {v.unidade_destino_principal} ({v.municipio_destino_principal})
+            {" "}Destino: {v.unidade_destino_principal}
+            {" "}· Destinos: <strong>{(v.municipios_destino.length > 0 ? v.municipios_destino : [v.municipio_destino_principal]).join(" · ")}</strong>
           </p>
           <p className="text-xs text-muted-foreground flex items-center gap-2">
             <Users className="h-3 w-3" /> {v.total_pacientes} paciente(s) · {v.total_acompanhantes_solicitados} acompanhante(s)
@@ -415,6 +416,7 @@ function CriarViagemDialog({ dataInicial, onClose }: { dataInicial: string; onCl
       motorista_telefone: plantao ? "" : (mot?.telefone ?? ""),
       unidade_destino_principal: unidade,
       municipio_destino_principal: municipio,
+      municipios_destino: [municipio],
       pacientes: [],
       total_pacientes: 0,
       total_acompanhantes_solicitados: 0,
