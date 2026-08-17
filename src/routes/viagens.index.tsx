@@ -145,9 +145,13 @@ function ViagemCard({ v, rows }: { v: Viagem; rows: Agendamento[] }) {
           </Link>
         </div>
       </div>
+      {adicionando && (
+        <AdicionarAgendadosViagemDialog viagem={v} rows={rows} onClose={() => setAdicionando(false)} />
+      )}
     </div>
   );
 }
+
 
 function CriarViagemDialog({ dataInicial, onClose }: { dataInicial: string; onClose: () => void }) {
   const nav = useNavigate();
