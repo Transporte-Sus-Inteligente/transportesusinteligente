@@ -243,6 +243,19 @@ function AtendimentoPage() {
           }}
         />
       )}
+
+      {confirmandoLote && (
+        <ConfirmacaoLoteDialog
+          ids={selecionadosVisiveis.map((r) => r.id)}
+          onClose={() => setConfirmandoLote(false)}
+          onDone={() => {
+            setConfirmandoLote(false);
+            setSelecionados(new Set());
+            void qc.invalidateQueries({ queryKey: ["agendamentos"] });
+          }}
+        />
+      )}
+
     </>
   );
 }
