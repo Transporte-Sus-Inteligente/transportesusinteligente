@@ -347,3 +347,84 @@ function ContatoDialog({
     </div>
   );
 }
+
+function ConfirmacaoLoteDialog({
+  ids,
+  onClose,
+  onDone,
+}: {
+  ids: string[];
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [salvando, setSalvando] = useState(false);
+  const [resultado, setResultado] = useState<ResultadoConfirmacaoLote | null>(null);
+
+  async function confirmar() {
+    setSalvando(true);
+    try {
+      const res = await confirmarAgendamentosEmLote(ids);
+      setResultado(res);
+      toast.success(`${res.confirmados} paciente(s) confirmado(s).`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erro ao confirmar em lote.");
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/50 grid place-items-center p-4" onClick={resultado ? onDone : onClose}>
+      <div className="bg-card rounded-xl border w-full max-w-lg p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
+        {!resultado ? (
+          <>
+            <div>
+              <h2 className="text-lg font-semibold">Confirmar pacientes</h2>
+              <p className="text-sm mt-1">
+                {ids.length} agendamento(s) serão marcados como <strong>Confirmado</strong>.
+              </p>
+              <p className="text-xs text-muted-foreground mt-2">
+                Nenhum agendamento será excluído ou alterado além do status de confirmação.
+              </p>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button onClick={onClose} className="h-9 px-3 rounded-md border text-sm">Cancelar</button>
+              <button
+                onClick={confirmar}
+                disabled={salvando}
+                className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-50"
+              >
+                {salvando ? "Confirmando…" : `Confirmar ${ids.length} paciente(s)`}
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div>
+              <h2 className="text-lg font-semibold">Confirmação concluída</h2>
+              <p className="text-sm mt-1">{resultado.confirmados} paciente(s) confirmado(s)</p>
+              {resultado.naoAlterados.length > 0 && (
+                <p className="text-sm text-muted-foreground">
+                  {resultado.naoAlterados.length} registro(s) não alterado(s) porque já possuíam outro status
+                </p>
+              )}
+            </div>
+            {resultado.naoAlterados.length > 0 && (
+              <ul className="max-h-48 overflow-auto rounded-md border divide-y text-xs">
+                {resultado.naoAlterados.map((n) => (
+                  <li key={n.id} className="px-3 py-2 flex items-center justify-between gap-2">
+                    <span>{n.nome_paciente}</span>
+                    <span className="text-muted-foreground">{n.status}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="flex justify-end pt-2">
+              <button onClick={onDone} className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm">Fechar</button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
