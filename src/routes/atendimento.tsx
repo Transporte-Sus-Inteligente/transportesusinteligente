@@ -46,6 +46,9 @@ function AtendimentoPage() {
   const [busca, setBusca] = useState("");
   const [filtroStatus, setFiltroStatus] = useState<"" | StatusAgendamento>("");
   const [editando, setEditando] = useState<Agendamento | null>(null);
+  const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
+  const [confirmandoLote, setConfirmandoLote] = useState(false);
+
 
   const qc = useQueryClient();
   const { data: rows = [], isLoading } = useQuery({
