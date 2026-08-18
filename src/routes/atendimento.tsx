@@ -135,10 +135,50 @@ function AtendimentoPage() {
           </div>
         </div>
 
+        <div className="rounded-xl border bg-card p-3 flex flex-wrap items-center justify-between gap-3">
+          <label className="inline-flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="h-4 w-4"
+              checked={todosPendentesSelecionados}
+              onChange={alternarTodosPendentes}
+              disabled={pendentesVisiveis.length === 0}
+            />
+            <span>
+              Selecionar pendentes
+              <span className="ml-1 text-xs text-muted-foreground">({pendentesVisiveis.length} pendente(s))</span>
+            </span>
+          </label>
+          <div className="flex items-center gap-2">
+            {selecionadosVisiveis.length > 0 && (
+              <button onClick={() => setSelecionados(new Set())} className="h-9 px-3 rounded-md border text-sm">
+                Limpar seleção
+              </button>
+            )}
+            <button
+              onClick={() => setConfirmandoLote(true)}
+              disabled={selecionadosVisiveis.length === 0}
+              className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-40"
+            >
+              Confirmar selecionados ({selecionadosVisiveis.length})
+            </button>
+          </div>
+        </div>
+
         <div className="rounded-xl border bg-card overflow-hidden">
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
               <tr>
+                <th className="w-10 px-3 py-2">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4"
+                    aria-label="Selecionar pendentes"
+                    checked={todosPendentesSelecionados}
+                    onChange={alternarTodosPendentes}
+                    disabled={pendentesVisiveis.length === 0}
+                  />
+                </th>
                 <th className="text-left px-3 py-2">Data</th>
                 <th className="text-left px-3 py-2">Horário</th>
                 <th className="text-left px-3 py-2">Paciente</th>
@@ -150,13 +190,26 @@ function AtendimentoPage() {
             </thead>
             <tbody>
               {isLoading && (
-                <tr><td colSpan={7} className="px-3 py-6 text-center text-muted-foreground">Carregando…</td></tr>
+                <tr><td colSpan={8} className="px-3 py-6 text-center text-muted-foreground">Carregando…</td></tr>
               )}
               {!isLoading && filtrados.length === 0 && (
-                <tr><td colSpan={7} className="px-3 py-6 text-center text-muted-foreground">Nenhum agendamento.</td></tr>
+                <tr><td colSpan={8} className="px-3 py-6 text-center text-muted-foreground">Nenhum agendamento.</td></tr>
               )}
-              {filtrados.map((r) => (
+              {filtrados.map((r) => {
+                const pendente = isConfirmavelEmLote(r);
+                return (
                 <tr key={r.id} className="border-t">
+                  <td className="px-3 py-2">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4"
+                      aria-label={`Selecionar ${r.nome_paciente}`}
+                      checked={pendente && selecionados.has(r.id)}
+                      onChange={() => alternarUm(r.id)}
+                      disabled={!pendente}
+                      title={pendente ? undefined : `Registro já ${r.status.toLowerCase()}`}
+                    />
+                  </td>
                   <td className="px-3 py-2">{r.data_viagem}</td>
                   <td className="px-3 py-2">{r.horario_procedimento}</td>
                   <td className="px-3 py-2">{r.nome_paciente}</td>
@@ -172,10 +225,12 @@ function AtendimentoPage() {
                     </button>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
+
       </div>
 
       {editando && (
