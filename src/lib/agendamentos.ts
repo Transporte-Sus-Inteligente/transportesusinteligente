@@ -859,3 +859,78 @@ export async function alterarRecursosDaViagem(
   if (registros.length > 0) await supabase.from("historico_alteracoes").insert(registros);
   return ids.length;
 }
+
+
+// ============================================================
+// CONFIRMAÇÃO EM LOTE (atendimento)
+// Aplica SOMENTE o status "Confirmado" aos agendamentos selecionados,
+// em uma única operação. A revalidação de status acontece no próprio
+// UPDATE (filtro por status pendente), de forma que registros já
+// Confirmados / Faltou / Cancelado por outro usuário NÃO são
+// sobrescritos silenciosamente. Nada mais é alterado.
+// ============================================================
+
+/** Status considerados "finalizados": nunca sobrescritos pela confirmação em lote. */
+export const STATUS_FINALIZADOS: StatusAgendamento[] = ["Confirmado", "Faltou", "Cancelado", "Realizado"];
+
+/** Um agendamento é elegível à confirmação em lote quando ainda está pendente. */
+export function isConfirmavelEmLote(r: Pick<Agendamento, "status">): boolean {
+  return !STATUS_FINALIZADOS.includes(r.status);
+}
+
+export type ResultadoConfirmacaoLote = {
+  solicitados: number;
+  confirmados: number;
+  naoAlterados: Array<{ id: string; nome_paciente: string; status: StatusAgendamento }>;
+};
+
+export async function confirmarAgendamentosEmLote(ids: string[]): Promise<ResultadoConfirmacaoLote> {
+  if (ids.length === 0) throw new Error("Nenhum agendamento selecionado.");
+  const usuario = await getUsuarioAtual();
+
+  // Estado imediatamente anterior (para histórico individual e para o relatório de exceções)
+  const { data: anteriores, error: errAnt } = await supabase
+    .from("agendamentos")
+    .select("id, nome_paciente, status")
+    .in("id", ids);
+  if (errAnt) throw errAnt;
+
+  const pendentes = (anteriores ?? []).filter((a) => isConfirmavelEmLote(a));
+  const idsPendentes = pendentes.map((a) => a.id);
+
+  let alterados: Array<{ id: string; nome_paciente: string; status: StatusAgendamento }> = [];
+  if (idsPendentes.length > 0) {
+    // Revalidação atômica: só atualiza quem AINDA não está finalizado.
+    const { data, error } = await supabase
+      .from("agendamentos")
+      .update({ status: "Confirmado", atualizado_por: usuario })
+      .in("id", idsPendentes)
+      .not("status", "in", `(${STATUS_FINALIZADOS.map((s) => `"${s}"`).join(",")})`)
+      .select("id, nome_paciente, status");
+    if (error) throw error;
+    alterados = data ?? [];
+  }
+
+  const idsAlterados = new Set(alterados.map((a) => a.id));
+
+  if (alterados.length > 0) {
+    const agora = new Date().toISOString();
+    const registros = alterados.map((a) => {
+      const antes = pendentes.find((p) => p.id === a.id);
+      return {
+        agendamento_id: a.id,
+        usuario_responsavel: usuario,
+        acao: `Confirmação em lote: ${antes?.status ?? "—"} → Confirmado`,
+        dados_anteriores: { status: antes?.status ?? null } as never,
+        dados_novos: { status: "Confirmado", origem: "Confirmação em lote", em: agora } as never,
+      };
+    });
+    await supabase.from("historico_alteracoes").insert(registros);
+  }
+
+  const naoAlterados = (anteriores ?? [])
+    .filter((a) => !idsAlterados.has(a.id))
+    .map((a) => ({ id: a.id, nome_paciente: a.nome_paciente, status: a.status }));
+
+  return { solicitados: ids.length, confirmados: alterados.length, naoAlterados };
+}

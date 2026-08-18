@@ -7,11 +7,14 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { useAuth } from "@/lib/auth";
 import {
   atualizarAgendamento,
+  confirmarAgendamentosEmLote,
   getAcompanhantes,
+  isConfirmavelEmLote,
   listarAgendamentos,
   STATUS_LIST,
   getUsuarioAtual,
   type Agendamento,
+  type ResultadoConfirmacaoLote,
   type StatusAgendamento,
 } from "@/lib/agendamentos";
 
@@ -43,6 +46,9 @@ function AtendimentoPage() {
   const [busca, setBusca] = useState("");
   const [filtroStatus, setFiltroStatus] = useState<"" | StatusAgendamento>("");
   const [editando, setEditando] = useState<Agendamento | null>(null);
+  const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
+  const [confirmandoLote, setConfirmandoLote] = useState(false);
+
 
   const qc = useQueryClient();
   const { data: rows = [], isLoading } = useQuery({
@@ -67,6 +73,38 @@ function AtendimentoPage() {
         (a.horario_procedimento || "").localeCompare(b.horario_procedimento || "")
       );
   }, [rows, data, busca, filtroStatus]);
+
+  // Somente registros pendentes (não Confirmado/Faltou/Cancelado/Realizado)
+  const pendentesVisiveis = useMemo(() => filtrados.filter(isConfirmavelEmLote), [filtrados]);
+  // A seleção efetiva considera apenas o que está visível e ainda pendente
+  const selecionadosVisiveis = useMemo(
+    () => pendentesVisiveis.filter((r) => selecionados.has(r.id)),
+    [pendentesVisiveis, selecionados],
+  );
+  const todosPendentesSelecionados =
+    pendentesVisiveis.length > 0 && selecionadosVisiveis.length === pendentesVisiveis.length;
+
+  function alternarTodosPendentes() {
+    setSelecionados((prev) => {
+      const next = new Set(prev);
+      if (todosPendentesSelecionados) {
+        for (const r of pendentesVisiveis) next.delete(r.id);
+      } else {
+        for (const r of pendentesVisiveis) next.add(r.id);
+      }
+      return next;
+    });
+  }
+
+  function alternarUm(id: string) {
+    setSelecionados((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
 
   if (loading || (!isAdmin && !isAtendente)) {
     return <div className="min-h-screen grid place-items-center text-sm text-muted-foreground">Carregando…</div>;
@@ -97,10 +135,50 @@ function AtendimentoPage() {
           </div>
         </div>
 
+        <div className="rounded-xl border bg-card p-3 flex flex-wrap items-center justify-between gap-3">
+          <label className="inline-flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="h-4 w-4"
+              checked={todosPendentesSelecionados}
+              onChange={alternarTodosPendentes}
+              disabled={pendentesVisiveis.length === 0}
+            />
+            <span>
+              Selecionar pendentes
+              <span className="ml-1 text-xs text-muted-foreground">({pendentesVisiveis.length} pendente(s))</span>
+            </span>
+          </label>
+          <div className="flex items-center gap-2">
+            {selecionadosVisiveis.length > 0 && (
+              <button onClick={() => setSelecionados(new Set())} className="h-9 px-3 rounded-md border text-sm">
+                Limpar seleção
+              </button>
+            )}
+            <button
+              onClick={() => setConfirmandoLote(true)}
+              disabled={selecionadosVisiveis.length === 0}
+              className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-40"
+            >
+              Confirmar selecionados ({selecionadosVisiveis.length})
+            </button>
+          </div>
+        </div>
+
         <div className="rounded-xl border bg-card overflow-hidden">
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
               <tr>
+                <th className="w-10 px-3 py-2">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4"
+                    aria-label="Selecionar pendentes"
+                    checked={todosPendentesSelecionados}
+                    onChange={alternarTodosPendentes}
+                    disabled={pendentesVisiveis.length === 0}
+                  />
+                </th>
                 <th className="text-left px-3 py-2">Data</th>
                 <th className="text-left px-3 py-2">Horário</th>
                 <th className="text-left px-3 py-2">Paciente</th>
@@ -112,13 +190,26 @@ function AtendimentoPage() {
             </thead>
             <tbody>
               {isLoading && (
-                <tr><td colSpan={7} className="px-3 py-6 text-center text-muted-foreground">Carregando…</td></tr>
+                <tr><td colSpan={8} className="px-3 py-6 text-center text-muted-foreground">Carregando…</td></tr>
               )}
               {!isLoading && filtrados.length === 0 && (
-                <tr><td colSpan={7} className="px-3 py-6 text-center text-muted-foreground">Nenhum agendamento.</td></tr>
+                <tr><td colSpan={8} className="px-3 py-6 text-center text-muted-foreground">Nenhum agendamento.</td></tr>
               )}
-              {filtrados.map((r) => (
+              {filtrados.map((r) => {
+                const pendente = isConfirmavelEmLote(r);
+                return (
                 <tr key={r.id} className="border-t">
+                  <td className="px-3 py-2">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4"
+                      aria-label={`Selecionar ${r.nome_paciente}`}
+                      checked={pendente && selecionados.has(r.id)}
+                      onChange={() => alternarUm(r.id)}
+                      disabled={!pendente}
+                      title={pendente ? undefined : `Registro já ${r.status.toLowerCase()}`}
+                    />
+                  </td>
                   <td className="px-3 py-2">{r.data_viagem}</td>
                   <td className="px-3 py-2">{r.horario_procedimento}</td>
                   <td className="px-3 py-2">{r.nome_paciente}</td>
@@ -134,10 +225,12 @@ function AtendimentoPage() {
                     </button>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
+
       </div>
 
       {editando && (
@@ -150,6 +243,19 @@ function AtendimentoPage() {
           }}
         />
       )}
+
+      {confirmandoLote && (
+        <ConfirmacaoLoteDialog
+          ids={selecionadosVisiveis.map((r) => r.id)}
+          onClose={() => setConfirmandoLote(false)}
+          onDone={() => {
+            setConfirmandoLote(false);
+            setSelecionados(new Set());
+            void qc.invalidateQueries({ queryKey: ["agendamentos"] });
+          }}
+        />
+      )}
+
     </>
   );
 }
@@ -237,6 +343,87 @@ function ContatoDialog({
             {salvando ? "Salvando…" : "Salvar"}
           </button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function ConfirmacaoLoteDialog({
+  ids,
+  onClose,
+  onDone,
+}: {
+  ids: string[];
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [salvando, setSalvando] = useState(false);
+  const [resultado, setResultado] = useState<ResultadoConfirmacaoLote | null>(null);
+
+  async function confirmar() {
+    setSalvando(true);
+    try {
+      const res = await confirmarAgendamentosEmLote(ids);
+      setResultado(res);
+      toast.success(`${res.confirmados} paciente(s) confirmado(s).`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erro ao confirmar em lote.");
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/50 grid place-items-center p-4" onClick={resultado ? onDone : onClose}>
+      <div className="bg-card rounded-xl border w-full max-w-lg p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
+        {!resultado ? (
+          <>
+            <div>
+              <h2 className="text-lg font-semibold">Confirmar pacientes</h2>
+              <p className="text-sm mt-1">
+                {ids.length} agendamento(s) serão marcados como <strong>Confirmado</strong>.
+              </p>
+              <p className="text-xs text-muted-foreground mt-2">
+                Nenhum agendamento será excluído ou alterado além do status de confirmação.
+              </p>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button onClick={onClose} className="h-9 px-3 rounded-md border text-sm">Cancelar</button>
+              <button
+                onClick={confirmar}
+                disabled={salvando}
+                className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-50"
+              >
+                {salvando ? "Confirmando…" : `Confirmar ${ids.length} paciente(s)`}
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div>
+              <h2 className="text-lg font-semibold">Confirmação concluída</h2>
+              <p className="text-sm mt-1">{resultado.confirmados} paciente(s) confirmado(s)</p>
+              {resultado.naoAlterados.length > 0 && (
+                <p className="text-sm text-muted-foreground">
+                  {resultado.naoAlterados.length} registro(s) não alterado(s) porque já possuíam outro status
+                </p>
+              )}
+            </div>
+            {resultado.naoAlterados.length > 0 && (
+              <ul className="max-h-48 overflow-auto rounded-md border divide-y text-xs">
+                {resultado.naoAlterados.map((n) => (
+                  <li key={n.id} className="px-3 py-2 flex items-center justify-between gap-2">
+                    <span>{n.nome_paciente}</span>
+                    <span className="text-muted-foreground">{n.status}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="flex justify-end pt-2">
+              <button onClick={onDone} className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm">Fechar</button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
