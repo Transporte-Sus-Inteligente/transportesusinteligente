@@ -74,6 +74,38 @@ function AtendimentoPage() {
       );
   }, [rows, data, busca, filtroStatus]);
 
+  // Somente registros pendentes (não Confirmado/Faltou/Cancelado/Realizado)
+  const pendentesVisiveis = useMemo(() => filtrados.filter(isConfirmavelEmLote), [filtrados]);
+  // A seleção efetiva considera apenas o que está visível e ainda pendente
+  const selecionadosVisiveis = useMemo(
+    () => pendentesVisiveis.filter((r) => selecionados.has(r.id)),
+    [pendentesVisiveis, selecionados],
+  );
+  const todosPendentesSelecionados =
+    pendentesVisiveis.length > 0 && selecionadosVisiveis.length === pendentesVisiveis.length;
+
+  function alternarTodosPendentes() {
+    setSelecionados((prev) => {
+      const next = new Set(prev);
+      if (todosPendentesSelecionados) {
+        for (const r of pendentesVisiveis) next.delete(r.id);
+      } else {
+        for (const r of pendentesVisiveis) next.add(r.id);
+      }
+      return next;
+    });
+  }
+
+  function alternarUm(id: string) {
+    setSelecionados((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+
   if (loading || (!isAdmin && !isAtendente)) {
     return <div className="min-h-screen grid place-items-center text-sm text-muted-foreground">Carregando…</div>;
   }
