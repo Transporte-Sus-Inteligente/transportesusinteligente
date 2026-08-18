@@ -7,11 +7,14 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { useAuth } from "@/lib/auth";
 import {
   atualizarAgendamento,
+  confirmarAgendamentosEmLote,
   getAcompanhantes,
+  isConfirmavelEmLote,
   listarAgendamentos,
   STATUS_LIST,
   getUsuarioAtual,
   type Agendamento,
+  type ResultadoConfirmacaoLote,
   type StatusAgendamento,
 } from "@/lib/agendamentos";
 
