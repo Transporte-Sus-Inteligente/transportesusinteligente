@@ -281,11 +281,17 @@ function PacientesPage() {
             const semCep = avals.filter((a) => a.status === "sem_cep").length;
             const cepInvalido = avals.filter((a) => a.status === "cep_invalido").length;
             const cards = [
-              { label: "Total", val: total, cls: "border" },
+              {
+                label: filtroAtivo
+                  ? `Total de pacientes cadastrados · Exibidos: ${listaFiltrada.length.toLocaleString("pt-BR")} de ${totalCadastrados.toLocaleString("pt-BR")}`
+                  : "Total de pacientes cadastrados",
+                val: totalCadastrados.toLocaleString("pt-BR"),
+                cls: "border-primary/40 bg-primary/5",
+              },
               { label: "Endereços completos", val: completos, cls: "border-success/40 bg-success/5 text-success" },
               { label: "Endereços incompletos", val: incompletos, cls: "border-warning/40 bg-warning/5" },
               { label: "Sem CEP", val: semCep, cls: "border-muted" },
-              { label: "CEP inválido", val: cepInvalido, cls: "border-destructive/40 bg-destructive/5 text-destructive" },
+              { label: "CEP inválido", val: cepInvalido, cls: `border-destructive/40 bg-destructive/5 text-destructive${total ? "" : ""}` },
             ];
             return cards.map((c) => (
               <div key={c.label} className={`rounded-xl border p-3 ${c.cls}`}>
