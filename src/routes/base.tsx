@@ -17,7 +17,7 @@ import {
   veiculoBloqueadoPorRestricao, prioridadeNaoAtendida, restricaoEhObrigatoria,
 
   RESTRICAO_VEICULO_LABEL, RESTRICAO_VEICULO_BADGE, motoristaEhObrigatorio,
-  TIPO_LABEL, type TipoVeiculo, type RestricaoVeiculo,
+  TIPO_LABEL, CAPACIDADE_POR_TIPO, type TipoVeiculo, type RestricaoVeiculo,
 } from "@/lib/veiculos";
 import { listarMotoristas } from "@/lib/motoristas";
 import { motoristaPendente, rotuloMotorista } from "@/lib/utilizacoesExtras";
@@ -641,7 +641,7 @@ function BaseDados() {
         />
       )}
 
-      {editing && <EditDialog row={editing} onClose={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["agendamentos"] }); }} />}
+      {editing && <EditDialog row={editing} rows={rows} onClose={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["agendamentos"] }); }} />}
 
       {transp && <TransporteDialog row={transp} onClose={() => { setTransp(null); qc.invalidateQueries({ queryKey: ["agendamentos"] }); }} />}
       {loteOpen && (
