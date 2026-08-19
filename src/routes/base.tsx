@@ -39,6 +39,7 @@ import { localizarViagemPorHorarioPaciente, viagensDoVeiculoNaData, type ViagemE
 import { FolhaSaidaPreviewDialog } from "@/components/FolhaSaidaPreviewDialog";
 import { gerarFolhaDiariaPDF } from "@/lib/folhaDiaria";
 import { FolhaDiariaPreviewDialog } from "@/components/FolhaDiariaPreviewDialog";
+import { atualizarDiariaViagem } from "@/lib/diaria.functions";
 
 import { detectarProximidade, MOTIVO_LABEL, type AgendamentoProximo } from "@/lib/proximidade";
 import { useAuth } from "@/lib/auth";
@@ -59,7 +60,6 @@ import { ExcelColumnFilter } from "@/components/ExcelColumnFilter";
 import { exportarAuditoriaDuplicidades } from "@/lib/auditoriaDuplicidades";
 import { LimpezaDuplicidadesDialog } from "@/components/LimpezaDuplicidadesDialog";
 import { CalendarioOperacional } from "@/components/CalendarioOperacional";
-import { FolhaDiariaPreviewDialog } from "@/components/FolhaDiariaPreviewDialog";
 
 
 

@@ -37,7 +37,7 @@ export async function gerarFolhaDiariaPDF(viagem: Viagem, valorDiaria: number | 
   doc.text(`CPF: —`, margin + 200, 32);
 
   doc.text(`Veículo: ${viagem.veiculo_nome} (${viagem.veiculo_placa})`, margin + 2, 38);
-  doc.text(`Tipo: ${viagem.veiculo_tipo}`, margin + 100, 38);
+  doc.text(`Tipo: ${viagem.veiculo?.tipo || "—"}`, margin + 100, 38);
   doc.text(`Frota: ${(viagem as any).veiculo_oficial ? "OFICIAL" : "TERCEIRIZADO"}`, margin + 200, 38);
 
   doc.text(`Data da Viagem: ${formatarDataBR(viagem.data_viagem)}`, margin + 2, 44);
@@ -50,14 +50,14 @@ export async function gerarFolhaDiariaPDF(viagem: Viagem, valorDiaria: number | 
     const principal = [[
       p.nome_paciente,
       p.telefone || "—",
-      p.bairro_base || "—",
+      p.bairro || "—",
       p.unidade_destino || "—",
       "P"
     ]];
     const acompanhantes = acs.map(a => [
       `Acomp: ${a.nome}`,
       a.telefone || "—",
-      p.bairro_base || "—",
+      p.bairro || "—",
       p.unidade_destino || "—",
       "A"
     ]);
