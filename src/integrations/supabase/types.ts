@@ -55,6 +55,8 @@ export type Database = {
           criado_por_user_id: string | null
           data_nascimento: string | null
           data_viagem: string
+          diaria_atualizado_em: string | null
+          diaria_atualizado_por: string | null
           estado: string | null
           grupo_agendamento_id: string | null
           horario_procedimento: string
@@ -79,6 +81,7 @@ export type Database = {
           observacoes: string | null
           observacoes_comorbidades_transporte: string | null
           paciente_id: string | null
+          possui_diaria: boolean
           procedimento: string
           programacao_hemodialise_id: string | null
           raca_cor: string | null
@@ -90,6 +93,7 @@ export type Database = {
           unidade_destino: string
           unidade_solicitante: string
           updated_at: string
+          valor_diaria: number | null
           veiculo: string | null
           veiculo_id: string | null
           veiculo_placa: string | null
@@ -110,6 +114,8 @@ export type Database = {
           criado_por_user_id?: string | null
           data_nascimento?: string | null
           data_viagem: string
+          diaria_atualizado_em?: string | null
+          diaria_atualizado_por?: string | null
           estado?: string | null
           grupo_agendamento_id?: string | null
           horario_procedimento: string
@@ -134,6 +140,7 @@ export type Database = {
           observacoes?: string | null
           observacoes_comorbidades_transporte?: string | null
           paciente_id?: string | null
+          possui_diaria?: boolean
           procedimento: string
           programacao_hemodialise_id?: string | null
           raca_cor?: string | null
@@ -145,6 +152,7 @@ export type Database = {
           unidade_destino: string
           unidade_solicitante: string
           updated_at?: string
+          valor_diaria?: number | null
           veiculo?: string | null
           veiculo_id?: string | null
           veiculo_placa?: string | null
@@ -165,6 +173,8 @@ export type Database = {
           criado_por_user_id?: string | null
           data_nascimento?: string | null
           data_viagem?: string
+          diaria_atualizado_em?: string | null
+          diaria_atualizado_por?: string | null
           estado?: string | null
           grupo_agendamento_id?: string | null
           horario_procedimento?: string
@@ -189,6 +199,7 @@ export type Database = {
           observacoes?: string | null
           observacoes_comorbidades_transporte?: string | null
           paciente_id?: string | null
+          possui_diaria?: boolean
           procedimento?: string
           programacao_hemodialise_id?: string | null
           raca_cor?: string | null
@@ -200,6 +211,7 @@ export type Database = {
           unidade_destino?: string
           unidade_solicitante?: string
           updated_at?: string
+          valor_diaria?: number | null
           veiculo?: string | null
           veiculo_id?: string | null
           veiculo_placa?: string | null
@@ -368,6 +380,7 @@ export type Database = {
           created_at: string
           criado_por_user_id: string | null
           id: string
+          matricula: string | null
           nome: string
           observacoes: string | null
           telefone: string | null
@@ -380,6 +393,7 @@ export type Database = {
           created_at?: string
           criado_por_user_id?: string | null
           id?: string
+          matricula?: string | null
           nome: string
           observacoes?: string | null
           telefone?: string | null
@@ -392,6 +406,7 @@ export type Database = {
           created_at?: string
           criado_por_user_id?: string | null
           id?: string
+          matricula?: string | null
           nome?: string
           observacoes?: string | null
           telefone?: string | null
@@ -1179,6 +1194,7 @@ export type Database = {
           motorista_nome: string | null
           motorista_telefone: string | null
           nome: string
+          oficial: boolean
           placa: string
           tipo: string
           updated_at: string
@@ -1191,6 +1207,7 @@ export type Database = {
           motorista_nome?: string | null
           motorista_telefone?: string | null
           nome: string
+          oficial?: boolean
           placa: string
           tipo: string
           updated_at?: string
@@ -1203,6 +1220,7 @@ export type Database = {
           motorista_nome?: string | null
           motorista_telefone?: string | null
           nome?: string
+          oficial?: boolean
           placa?: string
           tipo?: string
           updated_at?: string
