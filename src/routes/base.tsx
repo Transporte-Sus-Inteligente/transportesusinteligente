@@ -418,14 +418,6 @@ function BaseDados() {
             onOpenChange={setFolhaDiariaOpen} 
             viagem={viagemSelecionada} 
           />
-        )}
-        {viagemSelecionada && (
-          <FolhaDiariaPreviewDialog 
-            open={folhaDiariaOpen} 
-            onOpenChange={setFolhaDiariaOpen} 
-            viagem={viagemSelecionada} 
-          />
-        )}
         {/* Navegação entre datas */}
         <DateNavigator 
           data={data} 
