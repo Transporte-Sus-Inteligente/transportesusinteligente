@@ -197,6 +197,41 @@ function PacientesPage() {
       if (fileRef.current) fileRef.current.value = "";
     }
   }
+  const listaFiltrada = useMemo(() => {
+    const cepBusca = normalizarCEP(termo);
+    const termoLower = termo.trim().toLowerCase();
+    const lista = pacientes
+      .map((p) => ({ p, aval: avaliarCompletudeEndereco(p) }))
+      .filter(({ p, aval }) => {
+        if (filtroSituacao === "completo" && aval.status !== "completo") return false;
+        if (filtroSituacao === "sem_cep" && aval.status !== "sem_cep") return false;
+        if (filtroSituacao === "cep_invalido" && aval.status !== "cep_invalido") return false;
+        if (filtroSituacao === "incompleto_qualquer" && aval.completo) return false;
+        if (filtroSituacao === "sem_logradouro" && (p.logradouro ?? "").trim()) return false;
+        if (filtroSituacao === "sem_numero" && numeroInformado(p.numero)) return false;
+        if (filtroSituacao === "sem_bairro" && (p.bairro ?? "").trim()) return false;
+        if (cepBusca.length >= 3 && !normalizarCEP(p.cep).includes(cepBusca)) {
+          if (!(p.nome ?? "").toLowerCase().includes(termoLower)) return false;
+        }
+        return true;
+      });
+    const statusRank: Record<SituacaoEndereco, number> = { cep_invalido: 0, sem_cep: 1, incompleto: 2, completo: 3 };
+    lista.sort((a, b) => {
+      switch (ordenacao) {
+        case "cep": return normalizarCEP(a.p.cep).localeCompare(normalizarCEP(b.p.cep));
+        case "bairro": return (a.p.bairro ?? "").localeCompare(b.p.bairro ?? "");
+        case "situacao": return statusRank[a.aval.status] - statusRank[b.aval.status];
+        case "incompletos_primeiro": {
+          const d = (a.aval.completo ? 1 : 0) - (b.aval.completo ? 1 : 0);
+          return d !== 0 ? d : (a.p.nome ?? "").localeCompare(b.p.nome ?? "", "pt-BR");
+        }
+        default: return (a.p.nome ?? "").localeCompare(b.p.nome ?? "", "pt-BR");
+      }
+    });
+    return lista;
+  }, [pacientes, termo, filtroSituacao, ordenacao]);
+
+  const filtroAtivo = termo.trim().length > 0 || filtroSituacao !== "todos";
 
   return (
     <>
