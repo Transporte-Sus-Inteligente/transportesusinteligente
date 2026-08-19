@@ -1,22 +1,23 @@
-
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { type Viagem } from "@/lib/viagens";
 import { gerarFolhaDiariaPDF } from "@/lib/folhaDiaria";
-import { atualizarDiariaViagem } from "@/lib/diaria";
+import { atualizarDiariaViagem } from "@/lib/diaria.functions";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { useAuth } from "@/lib/auth";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogFooter,
+  DialogDescription,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
-import { FileText, Save, Loader2 } from "lucide-react";
+import { FileText, Save, Loader2, Download, AlertCircle } from "lucide-react";
 
 interface Props {
   open: boolean;
@@ -26,36 +27,61 @@ interface Props {
 
 export function FolhaDiariaPreviewDialog({ open, onOpenChange, viagem }: Props) {
   const qc = useQueryClient();
-  const firstPac = viagem.pacientes[0] as any;
-  const [possuiDiaria, setPossuiDiaria] = useState(firstPac?.possui_diaria ?? false);
-  const [valorDiaria, setValorDiaria] = useState(String(firstPac?.valor_diaria ?? ""));
+  const { user } = useAuth();
+  
+  const agendamentoReferencia = viagem.pacientes?.[0];
+  
+  const [possuiDiaria, setPossuiDiaria] = useState(agendamentoReferencia?.possui_diaria || false);
+  const [valorDiaria, setValorDiaria] = useState<string>(
+    agendamentoReferencia?.valor_diaria?.toString() || ""
+  );
   const [saving, setSaving] = useState(false);
 
+  useEffect(() => {
+    if (open && agendamentoReferencia) {
+      setPossuiDiaria(agendamentoReferencia.possui_diaria || false);
+      setValorDiaria(agendamentoReferencia.valor_diaria?.toString() || "");
+    }
+  }, [open, agendamentoReferencia]);
+
   const handleSave = async () => {
+    if (!viagem.pacientes?.length) return;
+    
+    setSaving(true);
     try {
-      setSaving(true);
-      const val = possuiDiaria ? parseFloat(valorDiaria.replace(",", ".")) : null;
-      if (possuiDiaria && (val === null || isNaN(val))) {
-        toast.error("Informe um valor de diária válido.");
-        return;
-      }
-      await atualizarDiariaViagem(viagem.id, possuiDiaria, val);
-      toast.success("Diária atualizada com sucesso.");
-      qc.invalidateQueries({ queryKey: ["agendamentos"] });
-    } catch (e) {
-      toast.error((e as Error).message);
+      const ids = viagem.pacientes.map(p => p.id);
+      const valorNum = valorDiaria ? parseFloat(valorDiaria.replace(",", ".")) : null;
+      
+      await atualizarDiariaViagem({
+        ids,
+        possuiDiaria,
+        valorDiaria: valorNum,
+        usuario: user?.email || "admin"
+      });
+      
+      await qc.invalidateQueries({ queryKey: ["agendamentos"] });
+      toast.success("Diária atualizada com sucesso!");
+    } catch (error) {
+      console.error(error);
+      toast.error("Erro ao salvar diária.");
     } finally {
       setSaving(false);
     }
   };
 
   const handleDownload = async () => {
-    const val = possuiDiaria ? parseFloat(valorDiaria.replace(",", ".")) : null;
-    const doc = await gerarFolhaDiariaPDF(viagem, val);
-    const dataFmt = viagem.data_viagem.split("-").reverse().join("-");
-    const placaFmt = (viagem.veiculo_placa || "SEM_PLACA").replace(/-/g, "");
-    doc.save(`Folha_Diaria_${dataFmt}_${placaFmt}.pdf`);
+    try {
+      const valorNum = valorDiaria ? parseFloat(valorDiaria.replace(",", ".")) : null;
+      const doc = await gerarFolhaDiariaPDF(viagem, valorNum);
+      doc.save(`Folha_Diaria_${viagem.motorista_nome || "Externo"}_${viagem.data_viagem}.pdf`);
+      onOpenChange(false);
+    } catch (error) {
+      console.error(error);
+      toast.error("Erro ao gerar PDF.");
+    }
   };
+
+  const isPlantao = viagem.motorista_nome === "PLANTÃO";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -63,57 +89,61 @@ export function FolhaDiariaPreviewDialog({ open, onOpenChange, viagem }: Props) 
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <FileText className="h-5 w-5 text-primary" />
-            Gestão de Diária da Viagem
+            Configurar Diária da Viagem
           </DialogTitle>
+          <DialogDescription>
+            Gerencie o pagamento de diária ou ajuda de custo para esta viagem.
+          </DialogDescription>
         </DialogHeader>
 
-        <div className="py-4 space-y-6">
-          <div className="bg-muted/30 p-4 rounded-lg space-y-2 text-sm border">
-            <p><strong>Veículo:</strong> {viagem.veiculo_nome} ({viagem.veiculo_placa})</p>
-            <p><strong>Motorista:</strong> {viagem.motorista_label}</p>
-            <p><strong>Destinos:</strong> {viagem.municipios_destino.join(", ")}</p>
+        <div className="space-y-6 py-4">
+          {isPlantao && (
+            <div className="flex items-center gap-2 p-3 bg-amber-50 text-amber-800 rounded-lg text-sm border border-amber-200">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>Motoristas em modo <strong>PLANTÃO</strong> geralmente não recebem diária avulsa por viagem.</span>
+            </div>
+          )}
+
+          <div className="flex items-start space-x-3 space-y-0">
+            <Checkbox 
+              id="possui_diaria" 
+              checked={possuiDiaria} 
+              onCheckedChange={(checked) => setPossuiDiaria(!!checked)}
+            />
+            <div className="grid gap-1.5 leading-none">
+              <Label htmlFor="possui_diaria" className="font-semibold cursor-pointer">
+                Habilitar Diária / Ajuda de Custo
+              </Label>
+              <p className="text-xs text-muted-foreground">
+                Marque para incluir este motorista na lista de pagamentos do dia.
+              </p>
+            </div>
           </div>
 
-          <div className="space-y-4">
-            <div className="flex items-center space-x-2">
-              <Checkbox 
-                id="possui_diaria" 
-                checked={possuiDiaria} 
-                onCheckedChange={(checked) => setPossuiDiaria(!!checked)} 
-              />
-              <Label htmlFor="possui_diaria" className="font-semibold cursor-pointer">Possui Diária / Ajuda de Custo</Label>
-            </div>
-
-            {possuiDiaria && (
-              <div className="space-y-2 animate-in fade-in slide-in-from-top-1 duration-200">
-                <Label htmlFor="valor_diaria">Valor da Diária (R$)</Label>
-                <Input
-                  id="valor_diaria"
-                  type="text"
-                  placeholder="0,00"
-                  value={valorDiaria}
-                  onChange={(e) => setValorDiaria(e.target.value)}
-                  className="font-mono"
-                />
-                <p className="text-[10px] text-muted-foreground italic">
-                  * O valor será aplicado a todos os pacientes desta viagem para consistência do PDF.
-                </p>
-              </div>
-            )}
+          <div className="space-y-2">
+            <Label htmlFor="valor_diaria">Valor da Diária (R$)</Label>
+            <Input
+              id="valor_diaria"
+              type="text"
+              placeholder="Ex: 50,00"
+              value={valorDiaria}
+              onChange={(e) => setValorDiaria(e.target.value)}
+              disabled={!possuiDiaria}
+            />
           </div>
         </div>
 
-        <DialogFooter className="gap-2">
+        <DialogFooter className="gap-2 sm:gap-0">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Fechar
+            Voltar
           </Button>
-          <Button variant="secondary" onClick={handleSave} disabled={saving}>
-            {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
-            Salvar Dados
+          <Button onClick={handleSave} disabled={saving} className="gap-2">
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+            Salvar
           </Button>
-          <Button onClick={handleDownload}>
-            <FileText className="h-4 w-4 mr-2" />
-            Gerar PDF
+          <Button onClick={handleDownload} className="gap-2 bg-primary">
+            <Download className="h-4 w-4" />
+            PDF Diária
           </Button>
         </DialogFooter>
       </DialogContent>

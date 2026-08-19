@@ -1,17 +1,8 @@
-
-import jsPDF from "jspdf";
+import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
-import { format, parseISO } from "date-fns";
-import { ptBR } from "date-fns/locale";
-import { type Viagem } from "./viagens";
-
-/**
- * Largura útil para A4 Paisagem (297mm - margens)
- * 281mm é o valor usado na folha de saída para consistência.
- */
-const LARGURA_UTIL = 281;
-const MARGEM_X = 8;
-const MARGEM_Y = 8;
+import { type Viagem } from "@/lib/viagens";
+import { formatarDataBR } from "@/lib/exporters";
+import { getAcompanhantes } from "@/lib/agendamentos";
 
 export async function gerarFolhaDiariaPDF(viagem: Viagem, valorDiaria: number | null): Promise<jsPDF> {
   const doc = new jsPDF({
@@ -20,65 +11,106 @@ export async function gerarFolhaDiariaPDF(viagem: Viagem, valorDiaria: number | 
     format: "a4",
   });
 
-  const motorista = viagem.motorista_label || "Não informado";
-  const veiculo = `${viagem.veiculo_nome} (${viagem.veiculo_placa})`;
-  const data = format(parseISO(viagem.data_viagem), "dd/MM/yyyy", { locale: ptBR });
-  
-  // Cabeçalho
-  doc.setFontSize(12);
+  const margin = 8;
+  const pageWidth = 297;
+  const usefulWidth = pageWidth - (margin * 2); // ~281mm
+
+  // Cabeçalho Institucional
   doc.setFont("helvetica", "bold");
-  doc.text("VIAGEM A SERVIÇO - PRESTAÇÃO DE CONTAS - DIÁRIA", MARGEM_X + LARGURA_UTIL / 2, MARGEM_Y + 5, { align: "center" });
+  doc.setFontSize(14);
+  doc.text("SOLICITAÇÃO DE DIÁRIAS / AJUDA DE CUSTO", pageWidth / 2, 12, { align: "center" });
   
   doc.setFontSize(9);
-  doc.rect(MARGEM_X, MARGEM_Y + 12, LARGURA_UTIL, 18);
-  doc.text(`Motorista: ${motorista}`, MARGEM_X + 2, MARGEM_Y + 18);
-  doc.text(`Veículo: ${veiculo}`, MARGEM_X + 2, MARGEM_Y + 25);
-  doc.text(`Data: ${data}`, MARGEM_X + LARGURA_UTIL - 40, MARGEM_Y + 18);
+  doc.setFont("helvetica", "normal");
+  doc.text("SECRETARIA MUNICIPAL DE SAÚDE - SETOR DE TRANSPORTES", pageWidth / 2, 17, { align: "center" });
 
-  // Informações da Viagem
-  doc.setFontSize(10);
-  doc.text("DADOS DA VIAGEM", MARGEM_X, MARGEM_Y + 38);
+  // Bloco de Informações da Viagem
+  doc.setDrawColor(200);
+  doc.rect(margin, 22, usefulWidth, 25);
   
-  const destinos = viagem.municipios_destino.join(", ");
-  const saida = viagem.horario_saida.slice(0, 5);
-  const retorno = viagem.horario_retorno_previsto.slice(0, 5);
+  doc.setFont("helvetica", "bold");
+  doc.text("DADOS DO MOTORISTA E VEÍCULO", margin + 2, 26);
+  
+  doc.setFont("helvetica", "normal");
+  doc.text(`Motorista: ${viagem.motorista_nome || "PLANTÃO"}`, margin + 2, 32);
+  doc.text(`Matrícula: ${(viagem as any).motorista_matricula || "—"}`, margin + 100, 32);
+  doc.text(`CPF: —`, margin + 200, 32);
 
-  autoTable(doc, {
-    startY: MARGEM_Y + 42,
-    margin: { left: MARGEM_X },
-    tableWidth: LARGURA_UTIL,
-    styles: { fontSize: 9, cellPadding: 2 },
-    head: [["Itinerário / Destinos", "Saída", "Retorno Previsto", "Valor da Diária (R$)"]],
-    body: [[
-      destinos,
-      saida,
-      retorno,
-      valorDiaria !== null ? valorDiaria.toLocaleString("pt-BR", { minimumFractionDigits: 2 }) : "—"
-    ]],
+  doc.text(`Veículo: ${viagem.veiculo_nome} (${viagem.veiculo_placa})`, margin + 2, 38);
+  doc.text(`Tipo: ${viagem.veiculo_tipo}`, margin + 100, 38);
+  doc.text(`Frota: ${(viagem as any).veiculo_oficial ? "OFICIAL" : "TERCEIRIZADO"}`, margin + 200, 38);
+
+  doc.text(`Data da Viagem: ${formatarDataBR(viagem.data_viagem)}`, margin + 2, 44);
+  doc.text(`Saída: ${viagem.horario_saida.slice(0,5)}`, margin + 100, 44);
+  doc.text(`Destino: ${viagem.municipio_destino_principal} - ${viagem.unidade_destino_principal}`, margin + 200, 44, { maxWidth: 75 });
+
+  // Tabela de Passageiros
+  const passageirosData = (viagem.pacientes || []).flatMap((p) => {
+    const acs = getAcompanhantes(p);
+    const principal = [[
+      p.nome_paciente,
+      p.telefone || "—",
+      p.bairro_base || "—",
+      p.unidade_destino || "—",
+      "P"
+    ]];
+    const acompanhantes = acs.map(a => [
+      `Acomp: ${a.nome}`,
+      a.telefone || "—",
+      p.bairro_base || "—",
+      p.unidade_destino || "—",
+      "A"
+    ]);
+    return [...principal, ...acompanhantes];
   });
 
-  // Campos para preenchimento manual / Prestação de contas
-  const currentY = (doc as any).lastAutoTable.finalY + 10;
-  doc.text("PRESTAÇÃO DE CONTAS (USO DO MOTORISTA)", MARGEM_X, currentY);
-  
   autoTable(doc, {
-    startY: currentY + 4,
-    margin: { left: MARGEM_X },
-    tableWidth: LARGURA_UTIL,
-    styles: { fontSize: 8, cellPadding: 5 },
-    body: [
-      ["KM Inicial:", "KM Final:", "Total KM:", "Assinatura:"],
-      [{ content: "Observações:", colSpan: 4, styles: { minCellHeight: 20 } }]
-    ],
+    startY: 50,
+    margin: { left: margin, right: margin },
+    theme: "grid",
+    head: [["Nome do Passageiro", "Telefone", "Bairro", "Unidade de Destino", "Tipo"]],
+    body: passageirosData,
+    styles: { fontSize: 8, cellPadding: 1.5 },
+    headStyles: { fillColor: [240, 240, 240], textColor: [0, 0, 0], fontStyle: "bold" },
+    columnStyles: {
+      0: { cellWidth: 80 },
+      1: { cellWidth: 35 },
+      2: { cellWidth: 50 },
+      3: { cellWidth: 100 },
+      4: { cellWidth: 16, halign: "center" }
+    }
   });
 
-  // Rodapé / Assinaturas
-  const footerY = 180;
-  doc.line(MARGEM_X + 20, footerY, MARGEM_X + 100, footerY);
-  doc.text("Assinatura do Motorista", MARGEM_X + 60, footerY + 5, { align: "center" });
+  const finalY = (doc as any).lastAutoTable.finalY + 10;
 
-  doc.line(MARGEM_X + 160, footerY, MARGEM_X + 260, footerY);
-  doc.text("Autorização da Chefia", MARGEM_X + 210, footerY + 5, { align: "center" });
+  // Bloco de Controle Manual
+  doc.setFont("helvetica", "bold");
+  doc.text("CONTROLE DE QUILOMETRAGEM E VALORES", margin, finalY);
+  
+  doc.setDrawColor(200);
+  doc.rect(margin, finalY + 2, 80, 20);
+  doc.setFont("helvetica", "normal");
+  doc.text("KM INICIAL: ________________", margin + 2, finalY + 10);
+  doc.text("KM FINAL:   ________________", margin + 2, finalY + 18);
+
+  doc.rect(margin + 90, finalY + 2, 80, 20);
+  doc.text("SAÍDA: ____:____", margin + 92, finalY + 10);
+  doc.text("CHEGADA: ____:____", margin + 92, finalY + 18);
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(12);
+  doc.text(`VALOR TOTAL DIÁRIA: R$ ${valorDiaria?.toFixed(2) || "0,00"}`, margin + 180, finalY + 12);
+  doc.setFontSize(8);
+  doc.setFont("helvetica", "normal");
+  doc.text("* Valor sujeito a conferência administrativa conforme decreto vigente.", margin + 180, finalY + 18);
+
+  // Assinaturas
+  const sigY = 190;
+  doc.line(margin + 20, sigY, margin + 100, sigY);
+  doc.text("Assinatura do Motorista", margin + 60, sigY + 5, { align: "center" });
+  
+  doc.line(pageWidth - margin - 100, sigY, pageWidth - margin - 20, sigY);
+  doc.text("Autorização (Setor de Transportes)", pageWidth - margin - 60, sigY + 5, { align: "center" });
 
   return doc;
 }
