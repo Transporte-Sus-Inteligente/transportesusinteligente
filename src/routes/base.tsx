@@ -700,7 +700,7 @@ function BaseDados() {
 
 
 
-function EditDialog({ row, onClose }: { row: Agendamento; onClose: () => void }) {
+function EditDialog({ row, onClose, rows }: { row: Agendamento; onClose: () => void; rows: Agendamento[] }) {
   const [form, setForm] = useState<Agendamento>(row);
   const [saving, setSaving] = useState(false);
   const acompAtuais = useMemo(() => getAcompanhantes(form), [form]);
@@ -731,8 +731,8 @@ function EditDialog({ row, onClose }: { row: Agendamento; onClose: () => void })
           r.data_viagem === row.data_viagem && 
           r.status !== "Cancelado"
         );
-        const cap = CAPACIDADE_POR_TIPO[row.veiculo_tipo as TipoVeiculo] || 0;
-        const ocupacaoAtual = agendamentosDaViagem.reduce((s, r) => s + (r.id === row.id ? (1 + acompAtuais.length) : lugaresDeAgendamento(r)), 0);
+        const cap = CAPACIDADE_POR_TIPO[(row as any).veiculo_tipo as TipoVeiculo] || 0;
+        const ocupacaoAtual = agendamentosDaViagem.reduce((s: number, r: Agendamento) => s + (r.id === row.id ? (1 + acompAtuais.length) : lugaresDeAgendamento(r)), 0);
         const novaOcupacao = ocupacaoAtual + (novaLista.length - acompAtuais.length);
         
         if (cap > 0 && novaOcupacao > cap) {
