@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState, useEffect } from "react";
+import { useRef, useState, useEffect, useMemo } from "react";
 import { useEnderecoAutoFill } from "@/hooks/useEnderecoAutoFill";
 import { toast } from "sonner";
 import { corrigirPacientesPorCeps } from "@/lib/ceps.functions";
