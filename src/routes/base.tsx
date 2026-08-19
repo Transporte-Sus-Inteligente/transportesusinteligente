@@ -59,6 +59,7 @@ import { ExcelColumnFilter } from "@/components/ExcelColumnFilter";
 import { exportarAuditoriaDuplicidades } from "@/lib/auditoriaDuplicidades";
 import { LimpezaDuplicidadesDialog } from "@/components/LimpezaDuplicidadesDialog";
 import { CalendarioOperacional } from "@/components/CalendarioOperacional";
+import { FolhaDiariaPreviewDialog } from "@/components/FolhaDiariaPreviewDialog";
 
 
 
