@@ -158,9 +158,13 @@ export async function listarAgendamentosPorTipo(
           comorbidades
         ),
         veiculos:veiculo_id (
-          tipo
+          tipo, oficial
+        ),
+        motoristas:motorista_id (
+          matricula
         )
       `)
+
       .order("data_viagem", { ascending: true })
       .order("horario_procedimento", { ascending: true })
       .order("id", { ascending: true })

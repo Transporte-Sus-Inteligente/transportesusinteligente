@@ -1,9 +1,10 @@
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
-import { formatarDataBR } from "./exporters";
+import { supabase } from "@/integrations/supabase/client";
+import { getAcompanhantes, type Agendamento } from "./agendamentos";
 import { type Viagem } from "./viagens";
 import { motoristaEhObrigatorio } from "./veiculos";
 import { gerarFolhaSaidaPDF } from "./folhaSaida";
+import jsPDF from "jspdf";
+import { formatarDataBR } from "./exporters";
 
 /**
  * Módulo de geração da "Folha de Diária" SMS Barra do Piraí.
@@ -46,19 +47,9 @@ export function gerarFolhaDiariaPDF(viagem: Viagem, save = true): jsPDF | null {
  * Gera um PDF único contendo a Folha de Saída seguida da Folha de Diária.
  */
 export async function gerarSaidaEDiariaConjunto(viagem: Viagem) {
-  // 1. Gerar Folha de Saída (que já pode ter múltiplas páginas)
-  // Como gerarFolhaSaidaPDF salva direto, precisamos de uma versão que retorne o doc.
-  // Vou refatorar a folhaSaida para suportar isso ou usar um artifício.
-  // Para manter a simplicidade sem quebrar a lib atual:
-  
-  // Nota: a folhaSaida.ts atual não retorna o doc, ela dá .save(). 
-  // Vou assumir que por enquanto o usuário aceita dois downloads ou vou ajustar a folhaSaida.
-  
-  // AJUSTE: Vou chamar a folha de saída normal e depois a de diária.
-  // No futuro, se necessário, unificamos em um único buffer.
   gerarFolhaSaidaPDF(viagem);
   
-  if (viagem.pacientes.some(p => p.possui_diaria)) {
+  if ((viagem.pacientes[0] as any)?.possui_diaria) {
     gerarFolhaDiariaPDF(viagem);
   }
 }
@@ -92,9 +83,8 @@ function renderPaginaDiaria(doc: jsPDF, viagem: Viagem) {
   doc.text("NOME DO SERVIDOR / COMISSIONADO", MARGIN + 42, y + 3);
   
   doc.setFontSize(10);
-  const matricula = (viagem.pacientes[0]?.motoristas?.matricula || "").toUpperCase();
-  doc.text(matricula, MARGIN + 2, y + 8);
-
+  const matricula = (viagem.pacientes[0] as any)?.motoristas?.matricula || "";
+  doc.text(String(matricula).toUpperCase(), MARGIN + 2, y + 8);
   doc.text((viagem.motorista_nome || "").toUpperCase(), MARGIN + 42, y + 8);
 
   y += rowH;
@@ -121,9 +111,8 @@ function renderPaginaDiaria(doc: jsPDF, viagem: Viagem) {
   doc.setFontSize(10);
   const isOficial = (viagem.veiculo as any)?.oficial !== false;
   doc.text(isOficial ? "SIM" : "NÃO", MARGIN + 2, y + 8);
-
   doc.text((viagem.veiculo_placa || "").toUpperCase(), MARGIN + colW + 2, y + 8);
-  doc.text(matricula, MARGIN + colW * 2 + 2, y + 8);
+  doc.text(String(matricula).toUpperCase(), MARGIN + colW * 2 + 2, y + 8);
   doc.text((viagem.motorista_nome || "").toUpperCase(), MARGIN + colW * 3 + 2, y + 8);
 
   y += rowH;
@@ -204,7 +193,7 @@ function renderPaginaDiaria(doc: jsPDF, viagem: Viagem) {
   y += 25;
 
   // Valor da Diária
-  const diariaVal = viagem.pacientes[0]?.valor_diaria;
+  const diariaVal = (viagem.pacientes[0] as any)?.valor_diaria;
   if (diariaVal) {
     doc.setFillColor(240, 240, 240);
     doc.rect(MARGIN + USABLE_W - 80, y, 80, 15, "F");
@@ -229,4 +218,3 @@ function renderPaginaDiaria(doc: jsPDF, viagem: Viagem) {
   doc.setFontSize(6);
   doc.text(`Emitido em: ${new Date().toLocaleString("pt-BR")}`, MARGIN, 210 - 4);
 }
-
