@@ -725,10 +725,35 @@ function EditDialog({ row, onClose }: { row: Agendamento; onClose: () => void })
     setSaving(true);
     try {
       await atualizarAgendamento(row.id, {
-        ...form,
+        status: form.status,
         acompanhantes: novaLista as never,
         necessita_acompanhante: novaLista.length > 0,
         nome_acompanhante: novaLista.find((a) => (a.nome ?? "").trim())?.nome ?? null,
+        observacoes: form.observacoes,
+        necessidade_especial: form.necessidade_especial,
+        necessita_maqueiro: form.necessita_maqueiro,
+        restricao_veiculo: form.restricao_veiculo,
+        observacoes_comorbidades_transporte: form.observacoes_comorbidades_transporte,
+        // Mantemos os campos de horário e data se alterados
+        data_viagem: form.data_viagem,
+        horario_procedimento: form.horario_procedimento,
+        procedimento: form.procedimento,
+        municipio_destino: form.municipio_destino,
+        unidade_destino: form.unidade_destino,
+        // Dados de endereço (se o sistema permitir editar aqui)
+        cep: form.cep,
+        logradouro: form.logradouro,
+        numero: form.numero,
+        bairro: form.bairro,
+        cidade: form.cidade,
+        estado: form.estado,
+        complemento: form.complemento,
+        // Dados do paciente
+        nome_paciente: form.nome_paciente,
+        cpf: form.cpf,
+        telefone: form.telefone,
+        data_nascimento: form.data_nascimento,
+        cns: form.cns,
       });
       toast.success("Agendamento atualizado.");
       onClose();
