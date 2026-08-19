@@ -277,7 +277,27 @@ export async function atualizarAgendamento(id: string, patch: AgendamentoUpdate)
   const { data: anterior } = await supabase
     .from("agendamentos").select("*").eq("id", id).single();
 
-  const finalPatch: AgendamentoUpdate = { ...patch, atualizado_por: usuario };
+  // Campos válidos para UPDATE na tabela 'agendamentos' conforme schema
+  // (Removemos campos computados/aliados como bairro_base, veiculo_tipo, etc)
+  const allowedKeys: (keyof AgendamentoUpdate)[] = [
+    "status", "acompanhantes", "observacoes", "data_viagem", "horario_procedimento",
+    "municipio_destino", "unidade_destino", "procedimento", "necessidade_especial",
+    "necessita_acompanhante", "necessita_maqueiro", "restricao_veiculo",
+    "observacoes_comorbidades_transporte", "nome_paciente", "cpf", "telefone",
+    "data_nascimento", "cns", "idade", "cep", "logradouro", "numero",
+    "bairro", "cidade", "estado", "complemento", "raca_cor", "unidade_solicitante",
+    "veiculo_id", "veiculo", "veiculo_placa", "motorista_id", "motorista_nome",
+    "motorista_telefone", "modo_motorista", "horario_saida", "horario_retorno_previsto",
+    "local_saida", "observacao_viagem", "nome_acompanhante", "atualizado_por"
+  ];
+
+  const finalPatch: AgendamentoUpdate = { atualizado_por: usuario };
+  for (const key of allowedKeys) {
+    if (patch[key] !== undefined) {
+      (finalPatch as any)[key] = patch[key];
+    }
+  }
+
   if (patch.data_nascimento !== undefined) {
     finalPatch.idade = calcularIdade(patch.data_nascimento);
   }
