@@ -721,40 +721,41 @@ function EditDialog({ row, onClose }: { row: Agendamento; onClose: () => void })
         if (!ok) return;
       }
     }
-    const novaLista = ajustarQuantidadeAcompanhantes(acompAtuais, qtdAcomp);
-    setSaving(true);
-    try {
-      await atualizarAgendamento(row.id, {
-        status: form.status,
-        acompanhantes: novaLista as never,
-        necessita_acompanhante: novaLista.length > 0,
-        nome_acompanhante: novaLista.find((a) => (a.nome ?? "").trim())?.nome ?? null,
-        observacoes: form.observacoes,
-        necessidade_especial: form.necessidade_especial,
-        necessita_maqueiro: form.necessita_maqueiro,
-        restricao_veiculo: form.restricao_veiculo,
-        observacoes_comorbidades_transporte: form.observacoes_comorbidades_transporte,
-        // Mantemos os campos de horário e data se alterados
-        data_viagem: form.data_viagem,
-        horario_procedimento: form.horario_procedimento,
-        procedimento: form.procedimento,
-        municipio_destino: form.municipio_destino,
-        unidade_destino: form.unidade_destino,
-        // Dados de endereço (se o sistema permitir editar aqui)
-        cep: form.cep,
-        logradouro: form.logradouro,
-        numero: form.numero,
-        bairro: form.bairro,
-        cidade: form.cidade,
-        estado: form.estado,
-        complemento: form.complemento,
-        // Dados do paciente
-        nome_paciente: form.nome_paciente,
-        cpf: form.cpf,
-        telefone: form.telefone,
-        data_nascimento: form.data_nascimento,
-        cns: form.cns,
-      });
+      const novaLista = ajustarQuantidadeAcompanhantes(acompAtuais, qtdAcomp);
+      
+      // Validação de capacidade se a quantidade de passageiros aumentou e já há viagem
+      if (novaLista.length > acompAtuais.length && row.veiculo_id && row.veiculo_placa) {
+        const agendamentosDaViagem = rows.filter(r => 
+          r.veiculo_id === row.veiculo_id && 
+          r.data_viagem === row.data_viagem && 
+          r.status !== "Cancelado"
+        );
+        const cap = CAPACIDADE_POR_TIPO[row.veiculo_tipo as TipoVeiculo] || 0;
+        const ocupacaoAtual = agendamentosDaViagem.reduce((s, r) => s + (r.id === row.id ? (1 + acompAtuais.length) : lugaresDeAgendamento(r)), 0);
+        const novaOcupacao = ocupacaoAtual + (novaLista.length - acompAtuais.length);
+        
+        if (cap > 0 && novaOcupacao > cap) {
+          toast.error(`A alteração adicionaria passageiros acima da capacidade do veículo (${novaOcupacao}/${cap}).`);
+          setSaving(false);
+          return;
+        }
+      }
+
+      setSaving(true);
+      try {
+        await atualizarAgendamento(row.id, {
+          status: form.status,
+          acompanhantes: novaLista as Json,
+          necessita_acompanhante: novaLista.length > 0,
+          nome_acompanhante: novaLista.find((a) => (a.nome ?? "").trim())?.nome ?? null,
+          observacoes: form.observacoes,
+          necessidade_especial: form.necessidade_especial,
+          necessita_maqueiro: form.necessita_maqueiro,
+          restricao_veiculo: form.restricao_veiculo,
+          observacoes_comorbidades_transporte: form.observacoes_comorbidades_transporte,
+          // Não enviamos campos de endereço e cadastrais para evitar erros de schema e sobrescrita indevida
+          // Apenas os campos editáveis no modal que pertencem à tabela agendamentos
+        });
       toast.success("Agendamento atualizado.");
       onClose();
     } catch (e) { toast.error((e as Error).message); }
