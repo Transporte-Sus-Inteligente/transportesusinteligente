@@ -118,12 +118,38 @@ function PacientesPage() {
   const [relatorio, setRelatorio] = useState<RelatorioImportacao | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [importSusOpen, setImportSusOpen] = useState(false);
-
+  const [exportando, setExportando] = useState(false);
+  const [progressoExport, setProgressoExport] = useState<{ carregados: number; total: number } | null>(null);
 
   const { data: pacientes = [], isFetching } = useQuery({
     queryKey: ["pacientes", termo],
     queryFn: () => listarPacientes(termo),
   });
+
+  // Contagem REAL da tabela pacientes (COUNT exato, sem limite de 1.000)
+  const { data: totalCadastrados = 0 } = useQuery({
+    queryKey: ["pacientes-total"],
+    queryFn: contarPacientes,
+  });
+
+  async function exportarTodos() {
+    if (exportando) return;
+    setExportando(true);
+    setProgressoExport(null);
+    const t = toast.loading("Preparando exportação…");
+    try {
+      const res = await exportarTodosPacientesExcel((carregados, total) => {
+        setProgressoExport({ carregados, total });
+        toast.loading(`${carregados.toLocaleString("pt-BR")} / ${total.toLocaleString("pt-BR")} pacientes carregados`, { id: t });
+      });
+      toast.success(`Exportação concluída: ${res.totalExportado.toLocaleString("pt-BR")} pacientes (${res.arquivo})`, { id: t });
+    } catch (e) {
+      toast.error((e as Error).message, { id: t });
+    } finally {
+      setExportando(false);
+      setProgressoExport(null);
+    }
+  }
 
   const salvarMut = useMutation({
     mutationFn: upsertPaciente,
