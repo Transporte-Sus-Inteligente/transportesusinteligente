@@ -155,6 +155,7 @@ function BaseDados() {
   // Alvo(s) da desassociação logística ("Retirar da viagem").
   const [retirarAlvo, setRetirarAlvo] = useState<Agendamento[] | null>(null);
   const [savingDiaria, setSavingDiaria] = useState<string | null>(null);
+  const [folhaDiariaOpen, setFolhaDiariaOpen] = useState(false);
 
   const [loteOpen, setLoteOpen] = useState(false);
   const [limpezaOpen, setLimpezaOpen] = useState(false);
@@ -410,6 +411,13 @@ function BaseDados() {
             viagem={viagemSelecionada} 
           />
         )}
+        {viagemSelecionada && (
+          <FolhaDiariaPreviewDialog 
+            open={folhaDiariaOpen} 
+            onOpenChange={setFolhaDiariaOpen} 
+            viagem={viagemSelecionada} 
+          />
+        )}
         {/* Navegação entre datas */}
         <DateNavigator 
           data={data} 
@@ -623,6 +631,26 @@ function BaseDados() {
                 className="h-9 px-4 rounded bg-primary text-primary-foreground text-sm font-semibold inline-flex items-center gap-2 hover:opacity-90"
               >
                 <Truck className="h-4 w-4" /> Definir transporte em lote
+              </button>
+              <button
+                onClick={async () => {
+                  const items = filtered.filter(r => selecionados.has(r.id));
+                  const veiculosList = (qc.getQueryData(["veiculos"]) as any[]) || [];
+                  const vgs = await agruparViagens(items, veiculosList);
+                  if (vgs.length > 1) {
+                    toast.error("Selecione apenas agendamentos de uma mesma viagem para a folha.");
+                    return;
+                  }
+                  if (vgs.length === 0) {
+                    toast.error("Nenhuma viagem identificada nos selecionados.");
+                    return;
+                  }
+                  setViagemSelecionada(vgs[0]);
+                  setFolhaDiariaOpen(true);
+                }}
+                className="h-9 px-4 rounded border border-primary/40 text-primary text-sm font-semibold inline-flex items-center gap-2 hover:bg-primary/5"
+              >
+                <ClipboardList className="h-4 w-4" /> Diária ({selecionados.size})
               </button>
             </div>
 
