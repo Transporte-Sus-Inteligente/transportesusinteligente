@@ -157,6 +157,7 @@ function BaseDados() {
   const [retirarAlvo, setRetirarAlvo] = useState<Agendamento[] | null>(null);
   const [savingDiaria, setSavingDiaria] = useState<string | null>(null);
   const [folhaDiariaOpen, setFolhaDiariaOpen] = useState(false);
+  const [folhaDiariaOpen, setFolhaDiariaOpen] = useState(false);
 
   const [loteOpen, setLoteOpen] = useState(false);
   const [limpezaOpen, setLimpezaOpen] = useState(false);
@@ -409,6 +410,13 @@ function BaseDados() {
           <FolhaSaidaPreviewDialog 
             open={folhaSaidaOpen} 
             onOpenChange={setFolhaSaidaOpen} 
+            viagem={viagemSelecionada} 
+          />
+        )}
+        {viagemSelecionada && (
+          <FolhaDiariaPreviewDialog 
+            open={folhaDiariaOpen} 
+            onOpenChange={setFolhaDiariaOpen} 
             viagem={viagemSelecionada} 
           />
         )}
