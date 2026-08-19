@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState, useEffect } from "react";
+import { useRef, useState, useEffect, useMemo } from "react";
 import { useEnderecoAutoFill } from "@/hooks/useEnderecoAutoFill";
 import { toast } from "sonner";
 import { corrigirPacientesPorCeps } from "@/lib/ceps.functions";
@@ -40,8 +40,9 @@ import {
   type NotaInternaPaciente,
 } from "@/lib/notasInternasPaciente";
 import { getAcompanhantesPreenchidos } from "@/lib/agendamentos";
-import { CalendarPlus, FileSpreadsheet, FileText, Plus, RotateCcw, Search, StopCircle, Trash2, Upload, X, Pencil, Lock, Users } from "lucide-react";
+import { CalendarPlus, Download, FileSpreadsheet, FileText, Plus, RotateCcw, Search, StopCircle, Trash2, Upload, X, Pencil, Lock, Users } from "lucide-react";
 import { ImportarSusCpfDialog } from "@/components/ImportarSusCpfDialog";
+import { contarPacientes, exportarTodosPacientesExcel } from "@/lib/exportarPacientes";
 
 function normalizarCEP(v?: string | null) {
   return (v ?? "").replace(/\D/g, "");
@@ -117,12 +118,38 @@ function PacientesPage() {
   const [relatorio, setRelatorio] = useState<RelatorioImportacao | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [importSusOpen, setImportSusOpen] = useState(false);
-
+  const [exportando, setExportando] = useState(false);
+  const [progressoExport, setProgressoExport] = useState<{ carregados: number; total: number } | null>(null);
 
   const { data: pacientes = [], isFetching } = useQuery({
     queryKey: ["pacientes", termo],
     queryFn: () => listarPacientes(termo),
   });
+
+  // Contagem REAL da tabela pacientes (COUNT exato, sem limite de 1.000)
+  const { data: totalCadastrados = 0 } = useQuery({
+    queryKey: ["pacientes-total"],
+    queryFn: contarPacientes,
+  });
+
+  async function exportarTodos() {
+    if (exportando) return;
+    setExportando(true);
+    setProgressoExport(null);
+    const t = toast.loading("Preparando exportação…");
+    try {
+      const res = await exportarTodosPacientesExcel((carregados, total) => {
+        setProgressoExport({ carregados, total });
+        toast.loading(`${carregados.toLocaleString("pt-BR")} / ${total.toLocaleString("pt-BR")} pacientes carregados`, { id: t });
+      });
+      toast.success(`Exportação concluída: ${res.totalExportado.toLocaleString("pt-BR")} pacientes (${res.arquivo})`, { id: t });
+    } catch (e) {
+      toast.error((e as Error).message, { id: t });
+    } finally {
+      setExportando(false);
+      setProgressoExport(null);
+    }
+  }
 
   const salvarMut = useMutation({
     mutationFn: upsertPaciente,
@@ -170,16 +197,65 @@ function PacientesPage() {
       if (fileRef.current) fileRef.current.value = "";
     }
   }
+  const listaFiltrada = useMemo(() => {
+    const cepBusca = normalizarCEP(termo);
+    const termoLower = termo.trim().toLowerCase();
+    const lista = pacientes
+      .map((p) => ({ p, aval: avaliarCompletudeEndereco(p) }))
+      .filter(({ p, aval }) => {
+        if (filtroSituacao === "completo" && aval.status !== "completo") return false;
+        if (filtroSituacao === "sem_cep" && aval.status !== "sem_cep") return false;
+        if (filtroSituacao === "cep_invalido" && aval.status !== "cep_invalido") return false;
+        if (filtroSituacao === "incompleto_qualquer" && aval.completo) return false;
+        if (filtroSituacao === "sem_logradouro" && (p.logradouro ?? "").trim()) return false;
+        if (filtroSituacao === "sem_numero" && numeroInformado(p.numero)) return false;
+        if (filtroSituacao === "sem_bairro" && (p.bairro ?? "").trim()) return false;
+        if (cepBusca.length >= 3 && !normalizarCEP(p.cep).includes(cepBusca)) {
+          if (!(p.nome ?? "").toLowerCase().includes(termoLower)) return false;
+        }
+        return true;
+      });
+    const statusRank: Record<SituacaoEndereco, number> = { cep_invalido: 0, sem_cep: 1, incompleto: 2, completo: 3 };
+    lista.sort((a, b) => {
+      switch (ordenacao) {
+        case "cep": return normalizarCEP(a.p.cep).localeCompare(normalizarCEP(b.p.cep));
+        case "bairro": return (a.p.bairro ?? "").localeCompare(b.p.bairro ?? "");
+        case "situacao": return statusRank[a.aval.status] - statusRank[b.aval.status];
+        case "incompletos_primeiro": {
+          const d = (a.aval.completo ? 1 : 0) - (b.aval.completo ? 1 : 0);
+          return d !== 0 ? d : (a.p.nome ?? "").localeCompare(b.p.nome ?? "", "pt-BR");
+        }
+        default: return (a.p.nome ?? "").localeCompare(b.p.nome ?? "", "pt-BR");
+      }
+    });
+    return lista;
+  }, [pacientes, termo, filtroSituacao, ordenacao]);
+
+  const filtroAtivo = termo.trim().length > 0 || filtroSituacao !== "todos";
 
   return (
     <>
       <PageHeader
         title="Base de Pacientes"
-        description={`${pacientes.length} paciente(s) encontrado(s)${isFetching ? " · buscando…" : ""}`}
+        description={`Total de pacientes cadastrados: ${totalCadastrados.toLocaleString("pt-BR")}${
+          filtroAtivo ? ` · Exibidos: ${listaFiltrada.length.toLocaleString("pt-BR")} de ${totalCadastrados.toLocaleString("pt-BR")} pacientes` : ""
+        }${isFetching ? " · buscando…" : ""}`}
         actions={
           <div className="flex flex-wrap gap-2">
             <button onClick={() => setEditing({ ...vazio })} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90">
               <Plus className="h-4 w-4" /> Novo Paciente
+            </button>
+            <button
+              onClick={exportarTodos}
+              disabled={exportando}
+              className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border-2 border-success text-success text-sm font-semibold hover:bg-success/10 disabled:opacity-60"
+            >
+              <Download className="h-4 w-4" />
+              {exportando
+                ? progressoExport
+                  ? `${progressoExport.carregados.toLocaleString("pt-BR")} / ${progressoExport.total.toLocaleString("pt-BR")}…`
+                  : "Preparando exportação…"
+                : "Exportar todos os pacientes"}
             </button>
             <button onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-success text-success-foreground text-sm font-semibold hover:opacity-90">
               <Upload className="h-4 w-4" /> Importar Planilha
@@ -205,11 +281,17 @@ function PacientesPage() {
             const semCep = avals.filter((a) => a.status === "sem_cep").length;
             const cepInvalido = avals.filter((a) => a.status === "cep_invalido").length;
             const cards = [
-              { label: "Total", val: total, cls: "border" },
+              {
+                label: filtroAtivo
+                  ? `Total de pacientes cadastrados · Exibidos: ${listaFiltrada.length.toLocaleString("pt-BR")} de ${totalCadastrados.toLocaleString("pt-BR")}`
+                  : "Total de pacientes cadastrados",
+                val: totalCadastrados.toLocaleString("pt-BR"),
+                cls: "border-primary/40 bg-primary/5",
+              },
               { label: "Endereços completos", val: completos, cls: "border-success/40 bg-success/5 text-success" },
               { label: "Endereços incompletos", val: incompletos, cls: "border-warning/40 bg-warning/5" },
               { label: "Sem CEP", val: semCep, cls: "border-muted" },
-              { label: "CEP inválido", val: cepInvalido, cls: "border-destructive/40 bg-destructive/5 text-destructive" },
+              { label: "CEP inválido", val: cepInvalido, cls: `border-destructive/40 bg-destructive/5 text-destructive${total ? "" : ""}` },
             ];
             return cards.map((c) => (
               <div key={c.label} className={`rounded-xl border p-3 ${c.cls}`}>
@@ -282,37 +364,7 @@ function PacientesPage() {
         )}
 
         {(() => {
-          const cepBusca = normalizarCEP(termo);
-          const termoLower = termo.trim().toLowerCase();
-          const lista = pacientes
-            .map((p) => ({ p, aval: avaliarCompletudeEndereco(p) }))
-            .filter(({ p, aval }) => {
-              if (filtroSituacao === "completo" && aval.status !== "completo") return false;
-              if (filtroSituacao === "sem_cep" && aval.status !== "sem_cep") return false;
-              if (filtroSituacao === "cep_invalido" && aval.status !== "cep_invalido") return false;
-              if (filtroSituacao === "incompleto_qualquer" && aval.completo) return false;
-              if (filtroSituacao === "sem_logradouro" && (p.logradouro ?? "").trim()) return false;
-              if (filtroSituacao === "sem_numero" && numeroInformado(p.numero)) return false;
-              if (filtroSituacao === "sem_bairro" && (p.bairro ?? "").trim()) return false;
-              if (cepBusca.length >= 3 && !normalizarCEP(p.cep).includes(cepBusca)) {
-                // ainda considerar match por nome/cpf/cns via server (já filtrou)
-                if (!(p.nome ?? "").toLowerCase().includes(termoLower)) return false;
-              }
-              return true;
-            });
-          const statusRank: Record<SituacaoEndereco, number> = { cep_invalido: 0, sem_cep: 1, incompleto: 2, completo: 3 };
-          lista.sort((a, b) => {
-            switch (ordenacao) {
-              case "cep": return normalizarCEP(a.p.cep).localeCompare(normalizarCEP(b.p.cep));
-              case "bairro": return (a.p.bairro ?? "").localeCompare(b.p.bairro ?? "");
-              case "situacao": return statusRank[a.aval.status] - statusRank[b.aval.status];
-              case "incompletos_primeiro": {
-                const d = (a.aval.completo ? 1 : 0) - (b.aval.completo ? 1 : 0);
-                return d !== 0 ? d : (a.p.nome ?? "").localeCompare(b.p.nome ?? "");
-              }
-              default: return (a.p.nome ?? "").localeCompare(b.p.nome ?? "");
-            }
-          });
+          const lista = listaFiltrada;
           return (
             <div className="rounded-xl border bg-card overflow-hidden">
               <table className="w-full text-sm">
