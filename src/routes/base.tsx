@@ -35,8 +35,11 @@ import {
   UserMinus, HeartPulse, Stethoscope, ClipboardList, Upload, AlertCircle, Check, FileSpreadsheet, Trash2, ClipboardCheck
 } from "lucide-react";
 import { UnidadeCombobox, MunicipioCombobox } from "@/components/UnidadeCombobox";
-import { localizarViagemPorHorarioPaciente, viagensDoVeiculoNaData, type ViagemExistente, agruparViagens, type Viagem } from "@/lib/viagens";
+import { localizarViagemPorHorarioPaciente, viagensDoVeiculoNaData, type ViagemExistente, agruparViagens, type Viagem, parseViagemId } from "@/lib/viagens";
 import { FolhaSaidaPreviewDialog } from "@/components/FolhaSaidaPreviewDialog";
+import { gerarFolhaDiariaPDF } from "@/lib/folhaDiaria";
+import { atualizarDiariaViagem } from "@/lib/diaria";
+
 import { detectarProximidade, MOTIVO_LABEL, type AgendamentoProximo } from "@/lib/proximidade";
 import { useAuth } from "@/lib/auth";
 import { LoteTransporteDialog } from "@/components/LoteTransporteDialog";
