@@ -35,7 +35,7 @@ export async function atualizarDiariaViagem(
 
   const ids = agendamentos.map(a => a.id);
   
-  const patch: AgendamentoUpdate = {
+  const patch: any = {
     possui_diaria: possuiDiaria,
     valor_diaria: possuiDiaria ? (valorDiaria || 0) : null,
     diaria_atualizado_por: usuario,
@@ -48,6 +48,7 @@ export async function atualizarDiariaViagem(
     .from("agendamentos")
     .update(patch)
     .in("id", ids);
+
 
   if (errUpdate) throw errUpdate;
 

@@ -92,9 +92,9 @@ function renderPaginaDiaria(doc: jsPDF, viagem: Viagem) {
   doc.text("NOME DO SERVIDOR / COMISSIONADO", MARGIN + 42, y + 3);
   
   doc.setFontSize(10);
-  // @ts-expect-error matricula adicionada via migração
   const matricula = (viagem.pacientes[0]?.motoristas?.matricula || "").toUpperCase();
   doc.text(matricula, MARGIN + 2, y + 8);
+
   doc.text((viagem.motorista_nome || "").toUpperCase(), MARGIN + 42, y + 8);
 
   y += rowH;
@@ -119,9 +119,9 @@ function renderPaginaDiaria(doc: jsPDF, viagem: Viagem) {
   doc.text("NOME DO MOTORISTA", MARGIN + colW * 3 + 2, y + 3);
   
   doc.setFontSize(10);
-  // @ts-expect-error oficial adicionada via migração
-  const isOficial = viagem.veiculo?.oficial !== false;
+  const isOficial = (viagem.veiculo as any)?.oficial !== false;
   doc.text(isOficial ? "SIM" : "NÃO", MARGIN + 2, y + 8);
+
   doc.text((viagem.veiculo_placa || "").toUpperCase(), MARGIN + colW + 2, y + 8);
   doc.text(matricula, MARGIN + colW * 2 + 2, y + 8);
   doc.text((viagem.motorista_nome || "").toUpperCase(), MARGIN + colW * 3 + 2, y + 8);
@@ -227,5 +227,6 @@ function renderPaginaDiaria(doc: jsPDF, viagem: Viagem) {
   // Rodapé
   doc.setFont("helvetica", "normal");
   doc.setFontSize(6);
-  doc.text(`Emitido em: ${new Date().toLocaleString("pt-BR")}`, MARGIN, PAGE_H - 4);
+  doc.text(`Emitido em: ${new Date().toLocaleString("pt-BR")}`, MARGIN, 210 - 4);
 }
+
