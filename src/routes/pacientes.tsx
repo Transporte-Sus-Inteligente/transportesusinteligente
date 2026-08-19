@@ -237,11 +237,25 @@ function PacientesPage() {
     <>
       <PageHeader
         title="Base de Pacientes"
-        description={`${pacientes.length} paciente(s) encontrado(s)${isFetching ? " · buscando…" : ""}`}
+        description={`Total de pacientes cadastrados: ${totalCadastrados.toLocaleString("pt-BR")}${
+          filtroAtivo ? ` · Exibidos: ${listaFiltrada.length.toLocaleString("pt-BR")} de ${totalCadastrados.toLocaleString("pt-BR")} pacientes` : ""
+        }${isFetching ? " · buscando…" : ""}`}
         actions={
           <div className="flex flex-wrap gap-2">
             <button onClick={() => setEditing({ ...vazio })} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90">
               <Plus className="h-4 w-4" /> Novo Paciente
+            </button>
+            <button
+              onClick={exportarTodos}
+              disabled={exportando}
+              className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border-2 border-success text-success text-sm font-semibold hover:bg-success/10 disabled:opacity-60"
+            >
+              <Download className="h-4 w-4" />
+              {exportando
+                ? progressoExport
+                  ? `${progressoExport.carregados.toLocaleString("pt-BR")} / ${progressoExport.total.toLocaleString("pt-BR")}…`
+                  : "Preparando exportação…"
+                : "Exportar todos os pacientes"}
             </button>
             <button onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-success text-success-foreground text-sm font-semibold hover:opacity-90">
               <Upload className="h-4 w-4" /> Importar Planilha
