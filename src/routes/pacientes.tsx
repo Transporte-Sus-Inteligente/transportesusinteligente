@@ -40,8 +40,9 @@ import {
   type NotaInternaPaciente,
 } from "@/lib/notasInternasPaciente";
 import { getAcompanhantesPreenchidos } from "@/lib/agendamentos";
-import { CalendarPlus, FileSpreadsheet, FileText, Plus, RotateCcw, Search, StopCircle, Trash2, Upload, X, Pencil, Lock, Users } from "lucide-react";
+import { CalendarPlus, Download, FileSpreadsheet, FileText, Plus, RotateCcw, Search, StopCircle, Trash2, Upload, X, Pencil, Lock, Users } from "lucide-react";
 import { ImportarSusCpfDialog } from "@/components/ImportarSusCpfDialog";
+import { contarPacientes, exportarTodosPacientesExcel } from "@/lib/exportarPacientes";
 
 function normalizarCEP(v?: string | null) {
   return (v ?? "").replace(/\D/g, "");
