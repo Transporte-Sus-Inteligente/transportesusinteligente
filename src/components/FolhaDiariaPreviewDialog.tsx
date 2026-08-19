@@ -52,7 +52,7 @@ export function FolhaDiariaPreviewDialog({ open, onOpenChange, viagem }: Props) 
       const ids = viagem.pacientes.map(p => p.id);
       const valorNum = valorDiaria ? parseFloat(valorDiaria.replace(",", ".")) : null;
       
-      await atualizarDiariaViagem.invoke({
+      await atualizarDiariaViagem({
         data: {
           ids,
           possuiDiaria,
