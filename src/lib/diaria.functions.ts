@@ -35,7 +35,13 @@ export const atualizarDiariaViagem = createServerFn({ method: "POST" })
       .in("id", ids);
 
     if (errUpd) {
-      console.error("Erro ao atualizar diária:", errUpd);
+      console.error("ERRO TECNICO SUPABASE (UPDATE DIARIA):", {
+        code: errUpd.code,
+        message: errUpd.message,
+        details: errUpd.details,
+        hint: errUpd.hint,
+        payload: { possui_diaria: possuiDiaria, valor_diaria: valorDiaria }
+      });
       throw errUpd;
     }
 

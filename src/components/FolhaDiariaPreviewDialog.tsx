@@ -69,9 +69,10 @@ export function FolhaDiariaPreviewDialog({ open, onOpenChange, viagem }: Props) 
       
       await qc.invalidateQueries({ queryKey: ["agendamentos"] });
       toast.success("Diária atualizada com sucesso!");
-    } catch (error) {
-      console.error(error);
-      toast.error("Erro ao salvar diária.");
+    } catch (error: any) {
+      console.error("ERRO AO SALVAR DIARIA (FRONTEND):", error);
+      const msg = error?.message || "Erro desconhecido";
+      toast.error(`Não foi possível salvar a diária. Detalhe: ${msg}`);
     } finally {
       setSaving(false);
     }
