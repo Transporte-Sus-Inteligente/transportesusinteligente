@@ -181,6 +181,7 @@ export async function agruparViagens(rows: Agendamento[], veiculos: Veiculo[]): 
       motorista_id: first.motorista_id ?? null,
       motorista_label: rotuloMotorista(first),
       motorista_nome: first.motorista_nome ?? "",
+      motorista_matricula: first.motorista_id ? pacientesMap.get(first.paciente_id)?.motoristas?.matricula : null,
       veiculo: v,
       veiculo_nome: v?.nome ?? first.veiculo ?? "Veículo",
       veiculo_placa: v?.placa ?? first.veiculo_placa ?? "—",
