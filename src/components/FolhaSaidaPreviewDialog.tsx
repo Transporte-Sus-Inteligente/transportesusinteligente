@@ -29,7 +29,7 @@ export function FolhaSaidaPreviewDialog({ viagem, open, onOpenChange }: FolhaSai
   const excedido = capacidade > 0 && totalPassageiros > capacidade;
 
   const handleGerar = async () => {
-    const doc = gerarFolhaSaidaPDF(viagem);
+    await gerarFolhaSaidaPDF(viagem);
     onOpenChange(false);
   };
 
@@ -38,7 +38,7 @@ export function FolhaSaidaPreviewDialog({ viagem, open, onOpenChange }: FolhaSai
     const possuiDiaria = agendamentoRef?.possui_diaria || false;
     const valorDiaria = agendamentoRef?.valor_diaria || null;
     
-    let doc = gerarFolhaSaidaPDF(viagem);
+    let doc = await gerarFolhaSaidaPDF(viagem);
     
     if (possuiDiaria) {
       await adicionarFolhaDiariaAoDocumento(doc, viagem, valorDiaria);
