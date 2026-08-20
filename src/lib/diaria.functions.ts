@@ -1,15 +1,17 @@
 import { createServerFn } from "@tanstack/react-start";
-import { supabase } from "@/integrations/supabase/client";
 import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export const atualizarDiariaViagem = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((data) => z.object({
     ids: z.array(z.string()),
     possuiDiaria: z.boolean(),
     valorDiaria: z.number().nullable(),
     usuario: z.string(),
   }).parse(data))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    const { supabase } = context;
     const { ids, possuiDiaria, valorDiaria, usuario } = data;
     
     const agora = new Date().toISOString();
@@ -35,7 +37,13 @@ export const atualizarDiariaViagem = createServerFn({ method: "POST" })
       .in("id", ids);
 
     if (errUpd) {
-      console.error("Erro ao atualizar diária:", errUpd);
+      console.error("ERRO TECNICO SUPABASE (UPDATE DIARIA):", {
+        code: errUpd.code,
+        message: errUpd.message,
+        details: errUpd.details,
+        hint: errUpd.hint,
+        payload: { possui_diaria: possuiDiaria, valor_diaria: valorDiaria }
+      });
       throw errUpd;
     }
 
@@ -58,8 +66,6 @@ export const atualizarDiariaViagem = createServerFn({ method: "POST" })
       
       await supabase.from("historico_alteracoes").insert(registros);
     }
-
-    return { success: true };
 
     return { success: true };
   });
