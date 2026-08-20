@@ -111,7 +111,7 @@ export function FolhaDiariaPreviewDialog({ open, onOpenChange, viagem }: Props) 
             <p><strong>Motorista:</strong> {viagem.motorista_nome} {viagem.motorista_matricula ? `(Mat: ${viagem.motorista_matricula})` : ""}</p>
             <p><strong>Veículo:</strong> {viagem.veiculo_nome} ({viagem.veiculo_placa})</p>
             <p><strong>Destino:</strong> {viagem.municipio_destino_principal} - {viagem.unidade_destino_principal}</p>
-            <p><strong>Horários:</strong> Saída {viagem.horario_saida.slice(0, 5)} | Retorno {viagem.horario_retorno_previsto.slice(0, 5)}</p>
+            <p><strong>Horários:</strong> Saída {(viagem.horario_saida || "").slice(0, 5)} | Retorno {(viagem.horario_retorno_previsto || "").slice(0, 5)}</p>
           </div>
 
           {isPlantao && (
