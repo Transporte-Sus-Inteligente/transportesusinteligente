@@ -241,7 +241,7 @@ function ViagemCard({ v, rows }: { v: Viagem; rows: Agendamento[] }) {
           </h3>
           <p className="text-xs text-muted-foreground">
             Saída <strong>{v.horario_saida.slice(0, 5)}</strong> · Retorno <strong>{v.horario_retorno_previsto.slice(0, 5) || "—"}</strong> ·
-            {" "}Motorista <strong>{v.motorista_label}</strong>
+            {" "}Motorista <strong>{v.motorista_label}</strong> {v.motorista_matricula ? `(Mat: ${v.motorista_matricula})` : ""}
             {v.modo_motorista === "plantao" && (
               <span className="ml-1 inline-flex items-center rounded-full border border-warning/40 bg-warning/15 px-2 py-0.5 text-[10px] font-semibold uppercase text-warning-foreground">
                 Plantão
