@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, useMemo } from "react";
 import { getAcompanhantes, listarAgendamentos, type Agendamento } from "@/lib/agendamentos";
 import { PageHeader } from "@/components/AppShell";
@@ -47,6 +47,7 @@ const FAIXAS: { label: string; min: number; max: number }[] = [
 
 function Dashboard() {
   const today = new Date().toISOString().slice(0, 10);
+  const qc = useQueryClient();
   const [inicio, setInicio] = useState(today);
   const [fim, setFim] = useState(today);
   const [backupStatus, setBackupStatus] = useState<any>(null);
@@ -55,7 +56,7 @@ function Dashboard() {
 
   const { data: rows = [], isLoading } = useQuery({
     queryKey: ["agendamentos"],
-    queryFn: listarAgendamentos,
+    queryFn: () => listarAgendamentosPorTipo("todos"),
   });
 
   const handleBackup = async () => {
