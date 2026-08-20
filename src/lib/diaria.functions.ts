@@ -7,8 +7,6 @@ export const atualizarDiariaViagem = createServerFn({ method: "POST" })
     ids: z.array(z.string()),
     possuiDiaria: z.boolean(),
     valorDiaria: z.number().nullable(),
-    kmInicial: z.number().nullable().optional(),
-    kmFinal: z.number().nullable().optional(),
     usuario: z.string(),
   }).parse(data))
   .handler(async ({ data }) => {
