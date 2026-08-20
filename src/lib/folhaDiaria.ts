@@ -32,7 +32,7 @@ async function carregarLogo(): Promise<string | null> {
 /**
  * REPRODUÇÃO DO MODELO OFICIAL DE FOLHA DE DIÁRIA INSTITUCIONAL
  * 
- * Objetivo: Fidelidade visual ao modelo fornecido (Timbrado, Brasão, Campos e Assinaturas).
+ * Objetivo: Fidelidade visual ao modelo fornecido (Logo original, Campos e Assinaturas).
  * Orientação: Retrato (A4).
  */
 
@@ -56,7 +56,6 @@ export async function adicionarFolhaDiariaAoDocumento(doc: jsPDF, viagem: Viagem
 async function desenharModeloInstitucional(doc: jsPDF, viagem: Viagem, valorDiaria: number | null) {
   const margin = 15;
   const pageWidth = 210;
-  // const pageHeight = 297;
   const usefulWidth = pageWidth - (margin * 2);
 
   // 1. TIMBRADO E CABEÇALHO (Logo oficial centralizada)
@@ -79,8 +78,6 @@ async function desenharModeloInstitucional(doc: jsPDF, viagem: Viagem, valorDiar
   doc.text("REQUERIMENTO DE DIÁRIAS / SOLICITAÇÃO", pageWidth / 2, 42, { align: "center" });
 
   doc.line(margin, 46, pageWidth - margin, 46);
-
-
 
   // 2. IDENTIFICAÇÃO DO SERVIDOR / MOTORISTA (Preenchimento Automático)
   let y = 54;

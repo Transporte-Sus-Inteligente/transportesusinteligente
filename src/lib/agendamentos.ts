@@ -454,7 +454,6 @@ export async function associarAgendamentosAViagem(
         motorista_nome: viagem.motorista_nome,
         motorista_telefone: viagem.motorista_telefone,
         modo_motorista: viagem.modo_motorista ?? "motorista_definido",
-        motorista_matricula: viagem.motorista_matricula,
         horario_saida: viagem.horario_saida,
         horario_retorno_previsto: viagem.horario_retorno_previsto,
         local_saida: viagem.local_saida,
