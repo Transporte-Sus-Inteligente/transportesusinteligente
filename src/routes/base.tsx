@@ -395,7 +395,7 @@ function BaseDados() {
                 }}
                 className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 shadow-sm"
               >
-                <ClipboardCheck className="h-4 w-4" /> Folha de Saída ({selecionados.size})
+                <Printer className="h-4 w-4" /> Gerar documentos ({selecionados.size})
               </button>
             )}
           </div>

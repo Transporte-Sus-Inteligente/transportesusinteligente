@@ -13,7 +13,7 @@ import {
 import { type Viagem } from "@/lib/viagens";
 import { gerarFolhaSaidaPDF } from "@/lib/folhaSaida";
 import { gerarFolhaDiariaPDF, adicionarFolhaDiariaAoDocumento } from "@/lib/folhaDiaria";
-import { AlertTriangle, Download, FileText, Users, Truck, Calendar, FileStack } from "lucide-react";
+import { AlertTriangle, Download, FileText, Users, Truck, Calendar, FileStack, Printer } from "lucide-react";
 import { formatarDataBR } from "@/lib/exporters";
 import { getAcompanhantes } from "@/lib/agendamentos";
 
