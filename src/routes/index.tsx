@@ -96,7 +96,7 @@ function Dashboard() {
     }
   };
 
-  const noPeriodo = rows.filter((r) => r.data_viagem >= inicio && r.data_viagem <= fim);
+  const noPeriodo = (rows as Agendamento[]).filter((r) => r.data_viagem >= inicio && r.data_viagem <= fim);
   const ativos = noPeriodo.filter((r) => r.status !== "Cancelado");
 
   const totalPacientes = ativos.length;
@@ -109,9 +109,9 @@ function Dashboard() {
   const cancelados = noPeriodo.filter((r) => r.status === "Cancelado").length;
   const faltosos = ativos.filter((r) => r.status === "Faltou").length;
 
-  const porMunicipio = useMemo(() => agrupar(ativos, (r) => r.municipio_destino), [ativos]);
-  const porUnidade = useMemo(() => agrupar(ativos, (r) => r.unidade_destino), [ativos]);
-  const porProcedimento = useMemo(() => agrupar(ativos, (r) => r.procedimento), [ativos]);
+  const porMunicipio = useMemo(() => agrupar(ativos, (r) => r.municipio_destino || ""), [ativos]);
+  const porUnidade = useMemo(() => agrupar(ativos, (r) => r.unidade_destino || ""), [ativos]);
+  const porProcedimento = useMemo(() => agrupar(ativos, (r) => r.procedimento || ""), [ativos]);
   const porRaca = useMemo(() => agrupar(ativos, (r) => r.raca_cor || "Não informada"), [ativos]);
 
   const porIdade = useMemo(() => {
