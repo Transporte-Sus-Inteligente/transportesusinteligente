@@ -37,9 +37,8 @@ import {
 import { UnidadeCombobox, MunicipioCombobox } from "@/components/UnidadeCombobox";
 import { localizarViagemPorHorarioPaciente, viagensDoVeiculoNaData, type ViagemExistente, agruparViagens, type Viagem, parseViagemId } from "@/lib/viagens";
 import { FolhaSaidaPreviewDialog } from "@/components/FolhaSaidaPreviewDialog";
-import { gerarFolhaDiariaPDF } from "@/lib/folhaDiaria";
-import { FolhaDiariaPreviewDialog } from "@/components/FolhaDiariaPreviewDialog";
-import { atualizarDiariaViagem } from "@/lib/diaria.functions";
+import { gerarFolhaSaidaPDF } from "@/lib/folhaSaida";
+import { gerarFolhaDiariaPDF, adicionarFolhaDiariaAoDocumento } from "@/lib/folhaDiaria";
 
 import { detectarProximidade, MOTIVO_LABEL, type AgendamentoProximo } from "@/lib/proximidade";
 import { useAuth } from "@/lib/auth";
