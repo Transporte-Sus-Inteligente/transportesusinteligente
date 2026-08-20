@@ -59,33 +59,31 @@ async function desenharModeloInstitucional(doc: jsPDF, viagem: Viagem, valorDiar
   // const pageHeight = 297;
   const usefulWidth = pageWidth - (margin * 2);
 
-  // 1. TIMBRADO E CABEÇALHO (Brasão oficial centralizado e identificação)
+  // 1. TIMBRADO E CABEÇALHO (Logo oficial centralizada)
   const logo = await carregarLogo();
   if (logo) {
-    const logoW = 80;
-    const logoH = 16; // proporção original 700x140 (5:1)
-    doc.addImage(logo, "PNG", (pageWidth - logoW) / 2, 8, logoW, logoH);
+    // Proporção original preservada. Ajuste de escala para caber no topo sem excesso.
+    const logoW = 70; 
+    const logoH = 22; 
+    doc.addImage(logo, "PNG", (pageWidth - logoW) / 2, 10, logoW, logoH);
+  } else {
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.text("PREFEITURA MUNICIPAL DE BARRA DO PIRAÍ", pageWidth / 2, 15, { align: "center" });
+    doc.text("SECRETARIA MUNICIPAL DE SAÚDE", pageWidth / 2, 20, { align: "center" });
   }
 
+  // Título do Documento posicionado abaixo da logo
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(11);
-  doc.text("ESTADO DO RIO DE JANEIRO", pageWidth / 2, 29, { align: "center" });
-  doc.text("PREFEITURA MUNICIPAL DE BARRA DO PIRAÍ", pageWidth / 2, 34, { align: "center" });
-  doc.setFontSize(10);
-  doc.text("SECRETARIA MUNICIPAL DE SAÚDE", pageWidth / 2, 39, { align: "center" });
-  doc.setFont("helvetica", "normal");
-  doc.text("DEPARTAMENTO DE TRANSPORTES", pageWidth / 2, 44, { align: "center" });
+  doc.setFontSize(12);
+  doc.text("REQUERIMENTO DE DIÁRIAS / SOLICITAÇÃO", pageWidth / 2, 42, { align: "center" });
 
-  doc.line(margin, 48, pageWidth - margin, 48);
+  doc.line(margin, 46, pageWidth - margin, 46);
 
-  // Título do Documento
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(14);
-  doc.text("REQUERIMENTO DE DIÁRIAS / SOLICITAÇÃO", pageWidth / 2, 56, { align: "center" });
 
 
   // 2. IDENTIFICAÇÃO DO SERVIDOR / MOTORISTA (Preenchimento Automático)
-  let y = 66;
+  let y = 54;
   doc.setFontSize(10);
   doc.setFont("helvetica", "bold");
   doc.text("IDENTIFICAÇÃO DO SERVIDOR / MOTORISTA", margin, y);
@@ -115,8 +113,8 @@ async function desenharModeloInstitucional(doc: jsPDF, viagem: Viagem, valorDiar
   
   doc.setFont("helvetica", "normal");
   doc.text(`DATA: ${formatarDataBR(viagem.data_viagem)}`, margin + 2, y + 7);
-  doc.text(`HORÁRIO SAÍDA: ${viagem.horario_saida.slice(0, 5)}`, margin + 70, y + 7);
-  doc.text(`HORÁRIO RETORNO: ${viagem.horario_retorno_previsto.slice(0, 5)}`, margin + 130, y + 7);
+  doc.text(`HORÁRIO SAÍDA:  : `, margin + 70, y + 7);
+  doc.text(`HORÁRIO CHEGADA:  : `, margin + 130, y + 7);
 
   // Destino Multimunicípio (Regra 5)
   const destinoTexto = viagem.municipios_destino?.join(", ") || viagem.municipio_destino_principal || "—";
