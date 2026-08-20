@@ -20,6 +20,7 @@ export type Viagem = ViagemKey & {
   modo_motorista: ModoMotorista;
   motorista_id: string | null;
   motorista_label: string;
+  motorista_matricula?: string | null;
   veiculo?: Veiculo | null;
   veiculo_nome: string;
   veiculo_placa: string;
@@ -126,9 +127,17 @@ export async function agruparViagens(rows: Agendamento[], veiculos: Veiculo[]): 
     if (!mapa.has(k)) mapa.set(k, []);
     mapa.get(k)!.push(r);
   }
+
+  // 1. Coletar IDs de motoristas para buscar matrículas
+  const motoristaIds = Array.from(new Set(rows.map(a => a.motorista_id).filter(Boolean))) as string[];
+  let motoristasMap = new Map<string, any>();
+  if (motoristaIds.length > 0) {
+    const { data: mData } = await supabase.from("motoristas").select("id, matricula").in("id", motoristaIds);
+    if (mData) motoristasMap = new Map(mData.map(m => [m.id, m]));
+  }
+
   const viagens: Viagem[] = [];
   for (const [id, lista] of mapa) {
-    // Buscar dados atualizados dos pacientes para garantir que a viagem reflita o cadastro
     const pacienteIds = Array.from(new Set(lista.map(a => a.paciente_id).filter(Boolean))) as string[];
     let pacientesMap = new Map<string, any>();
     
@@ -181,7 +190,7 @@ export async function agruparViagens(rows: Agendamento[], veiculos: Veiculo[]): 
       motorista_id: first.motorista_id ?? null,
       motorista_label: rotuloMotorista(first),
       motorista_nome: first.motorista_nome ?? "",
-      motorista_matricula: first.motorista_id ? pacientesMap.get(first.paciente_id)?.motoristas?.matricula : null,
+      motorista_matricula: first.motorista_id ? motoristasMap.get(first.motorista_id)?.matricula : null,
       veiculo: v,
       veiculo_nome: v?.nome ?? first.veiculo ?? "Veículo",
       veiculo_placa: v?.placa ?? first.veiculo_placa ?? "—",
