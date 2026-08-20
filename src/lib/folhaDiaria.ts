@@ -85,7 +85,7 @@ async function desenharModeloInstitucional(doc: jsPDF, viagem: Viagem, valorDiar
 
 
   // 2. IDENTIFICAÇÃO DO SERVIDOR / MOTORISTA (Preenchimento Automático)
-  let y = 55;
+  let y = 66;
   doc.setFontSize(10);
   doc.setFont("helvetica", "bold");
   doc.text("IDENTIFICAÇÃO DO SERVIDOR / MOTORISTA", margin, y);
