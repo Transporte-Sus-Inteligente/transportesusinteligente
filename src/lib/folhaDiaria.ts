@@ -3,6 +3,31 @@ import autoTable from "jspdf-autotable";
 import { type Viagem } from "@/lib/viagens";
 import { formatarDataBR } from "@/lib/exporters";
 import { getAcompanhantes } from "@/lib/agendamentos";
+import logoAsset from "@/assets/logo-barra-do-pirai.png.asset.json";
+
+/**
+ * Carrega o brasão/logotipo oficial como Data URL para uso no jsPDF.
+ * Falhas de rede não devem impedir a geração do documento (fallback textual).
+ */
+let logoCache: string | null = null;
+async function carregarLogo(): Promise<string | null> {
+  if (logoCache) return logoCache;
+  try {
+    const res = await fetch(logoAsset.url);
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+    logoCache = dataUrl;
+    return dataUrl;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * REPRODUÇÃO DO MODELO OFICIAL DE FOLHA DE DIÁRIA INSTITUCIONAL
