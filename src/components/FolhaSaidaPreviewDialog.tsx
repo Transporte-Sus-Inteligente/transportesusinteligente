@@ -1,4 +1,5 @@
 import React from "react";
+import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -11,7 +12,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { type Viagem } from "@/lib/viagens";
 import { gerarFolhaSaidaPDF } from "@/lib/folhaSaida";
-import { AlertTriangle, Download, FileText, Users, Truck, Calendar } from "lucide-react";
+import { gerarFolhaDiariaPDF, adicionarFolhaDiariaAoDocumento } from "@/lib/folhaDiaria";
+import { AlertTriangle, Download, FileText, Users, Truck, Calendar, FileStack } from "lucide-react";
 import { formatarDataBR } from "@/lib/exporters";
 import { getAcompanhantes } from "@/lib/agendamentos";
 
@@ -26,8 +28,27 @@ export function FolhaSaidaPreviewDialog({ viagem, open, onOpenChange }: FolhaSai
   const capacidade = viagem.veiculo?.capacidade ?? 0;
   const excedido = capacidade > 0 && totalPassageiros > capacidade;
 
-  const handleGerar = () => {
-    gerarFolhaSaidaPDF(viagem);
+  const handleGerar = async () => {
+    const doc = gerarFolhaSaidaPDF(viagem);
+    onOpenChange(false);
+  };
+
+  const handleGerarConjunto = async () => {
+    const agendamentoRef = viagem.pacientes?.[0];
+    const possuiDiaria = agendamentoRef?.possui_diaria || false;
+    const valorDiaria = agendamentoRef?.valor_diaria || null;
+    
+    let doc = gerarFolhaSaidaPDF(viagem);
+    
+    if (possuiDiaria) {
+      await adicionarFolhaDiariaAoDocumento(doc, viagem, valorDiaria);
+    }
+    
+    const dataFmt = viagem.data_viagem.split("-").reverse().join("-");
+    const placaFmt = (viagem.veiculo_placa || "SEM_PLACA").replace(/-/g, "").toUpperCase();
+    const motFmt = (viagem.motorista_nome || "EXTERNO").replace(/\s+/g, "_").toUpperCase();
+    
+    doc.save(`Folha_Completa_${dataFmt}_${placaFmt}_${motFmt}.pdf`);
     onOpenChange(false);
   };
 
@@ -104,9 +125,13 @@ export function FolhaSaidaPreviewDialog({ viagem, open, onOpenChange }: FolhaSai
 
         <AlertDialogFooter>
           <AlertDialogCancel>Voltar</AlertDialogCancel>
-          <AlertDialogAction onClick={handleGerar} className="gap-2">
+          <Button variant="outline" onClick={handleGerar} className="gap-2">
             <Download className="h-4 w-4" />
-            Gerar PDF
+            Apenas Saída
+          </Button>
+          <AlertDialogAction onClick={handleGerarConjunto} className="gap-2 bg-primary">
+            <FileStack className="h-4 w-4" />
+            Folha Completa {viagem.pacientes?.[0]?.possui_diaria ? "(Saída + Diária)" : "(Apenas Saída)"}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
