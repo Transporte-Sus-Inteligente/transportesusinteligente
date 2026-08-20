@@ -58,26 +58,32 @@ async function desenharModeloInstitucional(doc: jsPDF, viagem: Viagem, valorDiar
   const pageWidth = 210;
   const usefulWidth = pageWidth - (margin * 2);
 
-  // 1. TIMBRADO E CABEÇALHO (Logo oficial centralizada)
+  // 1. TIMBRADO E CABEÇALHO (Logo à esquerda, Texto à direita)
   const logo = await carregarLogo();
+  const headerY = 10;
+  
   if (logo) {
-    // Proporção original preservada. Ajuste de escala para caber no topo sem excesso.
-    const logoW = 70; 
-    const logoH = 22; 
-    doc.addImage(logo, "PNG", (pageWidth - logoW) / 2, 10, logoW, logoH);
-  } else {
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(11);
-    doc.text("PREFEITURA MUNICIPAL DE BARRA DO PIRAÍ", pageWidth / 2, 15, { align: "center" });
-    doc.text("SECRETARIA MUNICIPAL DE SAÚDE", pageWidth / 2, 20, { align: "center" });
+    const logoW = 35; // Reduzida para caber ao lado do texto
+    const logoH = 11; 
+    doc.addImage(logo, "PNG", margin, headerY, logoW, logoH);
   }
 
-  // Título do Documento posicionado abaixo da logo
+  // Texto Institucional deslocado para a direita da logo
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(12);
-  doc.text("REQUERIMENTO DE DIÁRIAS / SOLICITAÇÃO", pageWidth / 2, 42, { align: "center" });
+  doc.setFontSize(9);
+  const textX = logo ? margin + 38 : pageWidth / 2;
+  const textAlign = logo ? "left" : "center";
 
-  doc.line(margin, 46, pageWidth - margin, 46);
+  doc.text("ESTADO DO RIO DE JANEIRO", textX, headerY + 3, { align: textAlign });
+  doc.text("PREFEITURA MUNICIPAL DE BARRA DO PIRAÍ", textX, headerY + 7, { align: textAlign });
+  doc.text("SECRETARIA MUNICIPAL DE SAÚDE", textX, headerY + 11, { align: textAlign });
+  doc.text("DEPARTAMENTO DE TRANSPORTES", textX, headerY + 15, { align: textAlign });
+
+  // Título do Documento centralizado abaixo do cabeçalho
+  doc.setFontSize(12);
+  doc.text("REQUERIMENTO DE DIÁRIAS / SOLICITAÇÃO", pageWidth / 2, headerY + 28, { align: "center" });
+
+  doc.line(margin, headerY + 32, pageWidth - margin, headerY + 32);
 
   // 2. IDENTIFICAÇÃO DO SERVIDOR / MOTORISTA (Preenchimento Automático)
   let y = 54;
@@ -133,8 +139,9 @@ async function desenharModeloInstitucional(doc: jsPDF, viagem: Viagem, valorDiar
   
   doc.rect(margin, y, usefulWidth, 20);
   doc.setFont("helvetica", "normal");
-  doc.text("KM INICIAL: __________________________", margin + 5, y + 12);
-  doc.text("KM FINAL:   __________________________", margin + 100, y + 12);
+  doc.text("KM:", margin + 5, y + 7);
+  doc.text("KM INICIAL: __________________", margin + 5, y + 14);
+  doc.text("KM FINAL:   __________________", margin + 100, y + 14);
 
   y += 30;
 

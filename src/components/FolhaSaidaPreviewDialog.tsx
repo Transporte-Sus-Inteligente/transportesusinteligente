@@ -13,7 +13,7 @@ import {
 import { type Viagem } from "@/lib/viagens";
 import { gerarFolhaSaidaPDF } from "@/lib/folhaSaida";
 import { gerarFolhaDiariaPDF, adicionarFolhaDiariaAoDocumento } from "@/lib/folhaDiaria";
-import { AlertTriangle, Download, FileText, Users, Truck, Calendar, FileStack } from "lucide-react";
+import { AlertTriangle, Download, FileText, Users, Truck, Calendar, FileStack, Printer } from "lucide-react";
 import { formatarDataBR } from "@/lib/exporters";
 import { getAcompanhantes } from "@/lib/agendamentos";
 
@@ -29,17 +29,13 @@ export function FolhaSaidaPreviewDialog({ viagem, open, onOpenChange }: FolhaSai
   const excedido = capacidade > 0 && totalPassageiros > capacidade;
 
   const handleGerar = async () => {
-    await gerarFolhaSaidaPDF(viagem);
-    onOpenChange(false);
-  };
-
-  const handleGerarConjunto = async () => {
     const agendamentoRef = viagem.pacientes?.[0];
     const possuiDiaria = agendamentoRef?.possui_diaria || false;
     const valorDiaria = agendamentoRef?.valor_diaria || null;
-    
+
     let doc = await gerarFolhaSaidaPDF(viagem);
     
+    // Se possui diária, adiciona ao mesmo PDF (Página 2)
     if (possuiDiaria) {
       await adicionarFolhaDiariaAoDocumento(doc, viagem, valorDiaria);
     }
@@ -48,7 +44,11 @@ export function FolhaSaidaPreviewDialog({ viagem, open, onOpenChange }: FolhaSai
     const placaFmt = (viagem.veiculo_placa || "SEM_PLACA").replace(/-/g, "").toUpperCase();
     const motFmt = (viagem.motorista_nome || "EXTERNO").replace(/\s+/g, "_").toUpperCase();
     
-    doc.save(`Folha_Completa_${dataFmt}_${placaFmt}_${motFmt}.pdf`);
+    const fileName = possuiDiaria 
+      ? `Folha_Completa_${dataFmt}_${placaFmt}_${motFmt}.pdf`
+      : `Folha_Saida_${dataFmt}_${placaFmt}_${motFmt}.pdf`;
+      
+    doc.save(fileName);
     onOpenChange(false);
   };
 
@@ -125,13 +125,9 @@ export function FolhaSaidaPreviewDialog({ viagem, open, onOpenChange }: FolhaSai
 
         <AlertDialogFooter>
           <AlertDialogCancel>Voltar</AlertDialogCancel>
-          <Button variant="outline" onClick={handleGerar} className="gap-2">
-            <Download className="h-4 w-4" />
-            Apenas Saída
-          </Button>
-          <AlertDialogAction onClick={handleGerarConjunto} className="gap-2 bg-primary">
-            <FileStack className="h-4 w-4" />
-            Folha Completa {viagem.pacientes?.[0]?.possui_diaria ? "(Saída + Diária)" : "(Apenas Saída)"}
+          <AlertDialogAction onClick={handleGerar} className="gap-2 bg-primary">
+            <Printer className="h-4 w-4" />
+            Gerar Documentos {viagem.pacientes?.[0]?.possui_diaria ? "(Saída + Diária)" : "(Apenas Saída)"}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

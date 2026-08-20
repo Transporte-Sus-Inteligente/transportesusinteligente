@@ -68,9 +68,10 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
     doc.setTextColor(0);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(9);
-    doc.text("PREFEITURA MUNICIPAL DE BARRA DO PIRAÍ", MARGIN, MARGIN + 3);
-    doc.text("SECRETARIA MUNICIPAL DE SAÚDE", MARGIN, MARGIN + 7);
-    doc.text("DEPARTAMENTO DE TRANSPORTE", MARGIN, MARGIN + 11);
+    doc.text("ESTADO DO RIO DE JANEIRO", MARGIN, MARGIN + 3);
+    doc.text("PREFEITURA MUNICIPAL DE BARRA DO PIRAÍ", MARGIN, MARGIN + 7);
+    doc.text("SECRETARIA MUNICIPAL DE SAÚDE", MARGIN, MARGIN + 11);
+    doc.text("DEPARTAMENTO DE TRANSPORTE", MARGIN, MARGIN + 15);
 
     doc.setFontSize(14);
     doc.text("FOLHA DE SAÍDA DO MOTORISTA", PAGE_W / 2, MARGIN + 7, { align: "center" });
