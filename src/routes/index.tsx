@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, useMemo } from "react";
-import { getAcompanhantes, listarAgendamentos, type Agendamento } from "@/lib/agendamentos";
+import { getAcompanhantes, listarAgendamentosPorTipo, type Agendamento } from "@/lib/agendamentos";
 import { PageHeader } from "@/components/AppShell";
 import { DateRangeFilter, formatRangeBR } from "@/components/DateRangeFilter";
 import { exportarExcel, formatarDataBR } from "@/lib/exporters";
