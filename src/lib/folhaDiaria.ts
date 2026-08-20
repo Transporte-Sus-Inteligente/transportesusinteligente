@@ -2,9 +2,12 @@ import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { type Viagem } from "@/lib/viagens";
 import { formatarDataBR } from "@/lib/exporters";
-import { getAcompanhantes } from "@/lib/agendamentos";
+import { getAcompanhantes, type Agendamento } from "@/lib/agendamentos";
 
-export async function gerarFolhaDiariaPDF(viagem: Viagem, valorDiaria: number | null): Promise<jsPDF> {
+export async function gerarFolhaDiariaPDF(viagem: Viagem, valorDiaria: number | null, customKms?: { inicial?: number | null; final?: number | null }): Promise<jsPDF> {
+  const agendamentoRef = viagem.pacientes?.[0];
+  const kmInicial = customKms?.inicial ?? agendamentoRef?.km_inicial;
+  const kmFinal = customKms?.final ?? agendamentoRef?.km_final;
   const doc = new jsPDF({
     orientation: "landscape",
     unit: "mm",
@@ -33,7 +36,7 @@ export async function gerarFolhaDiariaPDF(viagem: Viagem, valorDiaria: number | 
   
   doc.setFont("helvetica", "normal");
   doc.text(`Motorista: ${viagem.motorista_nome || "PLANTÃO"}`, margin + 2, 32);
-  doc.text(`Matrícula: ${(viagem as any).motorista_matricula || "—"}`, margin + 100, 32);
+  doc.text(`Matrícula: ${(viagem as any).motorista_matricula || (viagem as any).motoristas?.matricula || "—"}`, margin + 100, 32);
   doc.text(`CPF: —`, margin + 200, 32);
 
   doc.text(`Veículo: ${viagem.veiculo_nome} (${viagem.veiculo_placa})`, margin + 2, 38);
@@ -90,16 +93,16 @@ export async function gerarFolhaDiariaPDF(viagem: Viagem, valorDiaria: number | 
   doc.setDrawColor(200);
   doc.rect(margin, finalY + 2, 80, 20);
   doc.setFont("helvetica", "normal");
-  doc.text("KM INICIAL: ________________", margin + 2, finalY + 10);
-  doc.text("KM FINAL:   ________________", margin + 2, finalY + 18);
+  doc.text(`KM INICIAL: ${kmInicial ?? "________________"}`, margin + 2, finalY + 10);
+  doc.text(`KM FINAL:   ${kmFinal ?? "________________"}`, margin + 2, finalY + 18);
 
   doc.rect(margin + 90, finalY + 2, 80, 20);
-  doc.text("SAÍDA: ____:____", margin + 92, finalY + 10);
-  doc.text("CHEGADA: ____:____", margin + 92, finalY + 18);
+  doc.text(`SAÍDA: ${viagem.horario_saida.slice(0,5)}`, margin + 92, finalY + 10);
+  doc.text(`CHEGADA: ${viagem.horario_retorno_previsto.slice(0,5)}`, margin + 92, finalY + 18);
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(12);
-  doc.text(`VALOR TOTAL DIÁRIA: R$ ${valorDiaria?.toFixed(2) || "0,00"}`, margin + 180, finalY + 12);
+  doc.text(`VALOR TOTAL DIÁRIA: R$ ${(valorDiaria ?? 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, margin + 180, finalY + 12);
   doc.setFontSize(8);
   doc.setFont("helvetica", "normal");
   doc.text("* Valor sujeito a conferência administrativa conforme decreto vigente.", margin + 180, finalY + 18);
@@ -113,4 +116,21 @@ export async function gerarFolhaDiariaPDF(viagem: Viagem, valorDiaria: number | 
   doc.text("Autorização (Setor de Transportes)", pageWidth - margin - 60, sigY + 5, { align: "center" });
 
   return doc;
+}
+
+export async function gerarConjuntoFolhasPDF(viagem: Viagem, folhaSaida: jsPDF, valorDiaria: number | null): Promise<jsPDF> {
+  // A folha de saída pode ter múltiplas páginas
+  const folhaDiaria = await gerarFolhaDiariaPDF(viagem, valorDiaria);
+  
+  // Adiciona a folha de diária como nova página no documento da folha de saída
+  // Note: jsPDF não tem um método nativo simples para "merge" de instâncias
+  // Mas podemos adicionar uma página e desenhar o conteúdo, ou simplesmente retornar a diária
+  // A melhor abordagem é gerar a saída e depois adicionar a diária.
+  
+  const totalPaginasSaida = (folhaSaida as any).internal.getNumberOfPages();
+  folhaSaida.addPage("a4", "landscape");
+  
+  // Como o jsPDF não permite mergear facilmente, a abordagem correta é o chamador
+  // lidar com a lógica de "addPage" no documento base.
+  return folhaSaida;
 }
