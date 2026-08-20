@@ -1,3 +1,306 @@
+HOTFIX — CORRIGIR SALVAMENTO DA DIÁRIA E REMOVER KM DO SISTEMA
+
+Faça uma correção pontual no módulo de Diária da Viagem.
+
+A tela atual está apresentando “Erro ao salvar diária” e os campos KM Inicial e KM Final foram implementados de forma diferente do fluxo desejado.
+
+1. CORRIGIR ERRO AO SALVAR DIÁRIA
+
+Primeiro investigue a causa real do erro:
+
+“Erro ao salvar diária.”
+
+Não aplique tratamento superficial apenas para esconder a mensagem.
+
+Verifique:
+
+requisição enviada pelo frontend;
+
+campos enviados;
+
+tipos dos dados;
+
+possui_diaria;
+
+valor_diaria;
+
+identificação da viagem/grupo logístico;
+
+registros de agendamento relacionados;
+
+constraints;
+
+RLS;
+
+permissões;
+
+funções/RPC utilizadas;
+
+logs do Supabase;
+
+valores NULL;
+
+conversão do valor monetário brasileiro 230,17 para valor numérico;
+
+eventual dependência indevida dos campos de KM.
+
+Corrija a causa raiz.
+
+Teste obrigatório
+
+Cadastrar:
+
+Possui diária: Sim
+Valor: R$ 230,17
+
+Resultado esperado:
+
+salvar sem erro;
+
+persistir 230.17 numericamente no banco;
+
+exibir R$ 230,17 na interface;
+
+associar corretamente à viagem;
+
+registrar a alteração no histórico.
+
+2. REMOVER KM INICIAL E KM FINAL DA INTERFACE
+
+Remover completamente do modal “Configurar Diária da Viagem”:
+
+KM Inicial;
+
+KM Final.
+
+O usuário NÃO informará quilometragem no sistema.
+
+O modal deve conter somente:
+
+Dados da viagem
+
+Motorista
+
+Matrícula, se disponível
+
+Veículo
+
+Placa
+
+Destino
+
+Horários
+
+Configuração
+
+Possui diária / ajuda de custo
+
+Valor da diária
+
+A interface deve ficar mais simples e objetiva.
+
+3. NÃO EXIGIR KM NO BANCO
+
+A quilometragem não pode:
+
+ser obrigatória;
+
+impedir salvamento;
+
+impedir edição;
+
+impedir geração do PDF;
+
+impedir fechamento da viagem.
+
+Se os campos km_inicial e km_final já foram criados no banco, NÃO faça migration destrutiva apenas para removê-los.
+
+Eles podem permanecer nullable e sem utilização neste fluxo.
+
+Não enviar KM nas operações de salvamento da diária.
+
+4. KM SOMENTE NO DOCUMENTO IMPRESSO
+
+A Folha de Diária deve continuar contendo campos destinados à quilometragem.
+
+Porém, eles devem ser campos VISUAIS EM BRANCO para preenchimento manual após a impressão.
+
+Exemplo:
+
+KM Inicial: ______________________
+
+KM Final: ______________________
+
+KM Percorrido: ______________________
+
+Não buscar esses valores no banco.
+
+Não imprimir:
+
+0;
+
+0,00;
+
+null;
+
+undefined;
+
+traços automáticos como valor.
+
+Deixar espaço físico suficiente para preenchimento com caneta.
+
+5. SIMPLIFICAR O MODAL
+
+A organização final deve ser aproximadamente:
+
+Configurar Diária da Viagem
+
+Motorista: Clayton de Souza Antonio
+Matrícula: [matrícula cadastrada]
+Veículo: ONIX J42 — TTM2J42
+Destino: Sorocaba...
+Horários: Saída 00:01 | Retorno 19:00
+
+☑ Possui Diária / Ajuda de Custo
+
+Valor da Diária (R$)
+[ 230,17 ]
+
+Ações
+
+Voltar | Salvar
+
+Não mostrar KM.
+
+6. BOTÃO PDF DIÁRIA
+
+Avalie também a posição atual do botão PDF Diária.
+
+O usuário não deve precisar gerar o documento antes de salvar a informação.
+
+Preferencialmente:
+
+Durante novo cadastro
+
+Mostrar:
+
+Voltar
+
+Salvar
+
+Depois que a diária estiver salva
+
+Disponibilizar no cartão da viagem:
+
+Editar diária
+
+Gerar documentos
+
+PDF Diária, caso seja necessário manter geração individual.
+
+Não permitir que PDF Diária gere documento com informação ainda não persistida, salvo se essa for uma regra deliberadamente implementada.
+
+7. MATRÍCULA
+
+Confirmar que a matrícula exibida no modal e na Folha de Diária seja proveniente diretamente do cadastro do motorista.
+
+Fluxo:
+
+Motorista
+→ Matrícula cadastrada
+→ Viagem
+→ Folha de Diária
+
+Não cadastrar matrícula novamente durante o registro da diária.
+
+Se o motorista não possuir matrícula cadastrada, deixar o campo correspondente em branco no documento.
+
+8. TESTES
+
+Executar:
+
+Teste A — diária com valor
+
+Possui diária = Sim
+Valor = R$ 230,17
+
+Deve salvar normalmente.
+
+Teste B — editar diária
+
+Alterar R$ 230,17 para R$ 250,00.
+
+Deve salvar e registrar histórico.
+
+Teste C — sem diária
+
+Possui diária = Não.
+
+Deve salvar sem exigir valor e sem exigir KM.
+
+Teste D — PDF
+
+Gerar Folha de Diária.
+
+Deve apresentar:
+
+KM Inicial: __________________
+KM Final: __________________
+KM Percorrido: ______________
+
+Todos em branco.
+
+Teste E — matrícula
+
+Motorista com matrícula cadastrada.
+
+A matrícula deve aparecer automaticamente no PDF.
+
+9. NÃO ALTERAR OUTROS MÓDULOS
+
+Não alterar:
+
+formação das viagens;
+
+pacientes;
+
+acompanhantes;
+
+vagas;
+
+veículos;
+
+horários;
+
+Folha de Saída;
+
+agrupamento logístico;
+
+outras funções de Relatórios por Viagem.
+
+Este é um HOTFIX pontual.
+
+CRITÉRIO DE ACEITE
+
+A correção estará concluída quando:
+
+o usuário conseguir salvar a diária sem erro;
+
+o modal não possuir KM Inicial ou KM Final;
+
+nenhum KM for exigido pelo sistema;
+
+o valor da diária for salvo corretamente;
+
+a matrícula vier do cadastro do motorista;
+
+a Folha de Diária possuir espaços em branco para preenchimento manual de KM;
+
+a geração do documento continuar funcionando;
+
+nenhuma funcionalidade de viagem for afetada.
+
+Ao final, informe a causa exata do erro de salvamento e quais arquivos foram alterados.
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, useMemo } from "react";
