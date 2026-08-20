@@ -59,10 +59,12 @@ export function FolhaDiariaPreviewDialog({ open, onOpenChange, viagem }: Props) 
       }
       
       await atualizarDiariaViagem({
-        ids,
-        possuiDiaria,
-        valorDiaria: valorNum,
-        usuario: user?.email || "admin"
+        data: {
+          ids,
+          possuiDiaria,
+          valorDiaria: valorNum,
+          usuario: user?.email || "admin"
+        }
       });
       
       await qc.invalidateQueries({ queryKey: ["agendamentos"] });
