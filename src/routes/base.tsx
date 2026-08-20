@@ -37,6 +37,7 @@ import {
 import { UnidadeCombobox, MunicipioCombobox } from "@/components/UnidadeCombobox";
 import { localizarViagemPorHorarioPaciente, viagensDoVeiculoNaData, type ViagemExistente, agruparViagens, type Viagem, parseViagemId } from "@/lib/viagens";
 import { FolhaSaidaPreviewDialog } from "@/components/FolhaSaidaPreviewDialog";
+import { FolhaDiariaPreviewDialog } from "@/components/FolhaDiariaPreviewDialog";
 import { gerarFolhaSaidaPDF } from "@/lib/folhaSaida";
 import { gerarFolhaDiariaPDF, adicionarFolhaDiariaAoDocumento } from "@/lib/folhaDiaria";
 
