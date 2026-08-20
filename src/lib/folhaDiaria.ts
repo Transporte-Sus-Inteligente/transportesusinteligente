@@ -147,9 +147,7 @@ async function desenharModeloInstitucional(doc: jsPDF, viagem: Viagem, valorDiar
   doc.text("KM INICIAL: __________________", margin + 5, y + 18);
   doc.text("KM FINAL:   __________________", margin + 100, y + 18);
 
-  y += 40;
-
-  y += 35;
+  y += 10;
 
   // 6. ASSINATURAS (Regra 10) - Reposicionadas após remoção da tabela de passageiros
   if (y > 240) {
