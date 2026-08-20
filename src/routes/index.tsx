@@ -1,3 +1,304 @@
+HOTFIX CRÍTICO — DIAGNÓSTICO E CORREÇÃO DO ERRO AO SALVAR DIÁRIA
+
+O erro “Erro ao salvar diária” continua ocorrendo mesmo após as correções anteriores.
+
+Nesta execução, NÃO faça melhorias visuais e NÃO altere outras funcionalidades.
+
+O objetivo é exclusivamente localizar e corrigir a causa real do erro de persistência.
+
+1. REPRODUZIR O ERRO
+
+Na tela Relatórios por Viagem, abra uma viagem válida e tente salvar:
+
+Possui diária: Sim
+
+Valor: R$ 230,17
+
+Reproduza o erro exatamente como o usuário está recebendo.
+
+Não avance enquanto não conseguir identificar o ponto exato da falha.
+
+2. INSPECIONAR FRONTEND
+
+Verifique o código responsável pelo botão Salvar do modal de diária.
+
+Identifique:
+
+função chamada;
+
+payload enviado;
+
+id utilizado para identificar a viagem;
+
+ids dos agendamentos envolvidos;
+
+formato de possui_diaria;
+
+formato de valor_diaria;
+
+conversão do valor 230,17;
+
+campos extras enviados;
+
+valores undefined;
+
+valores null;
+
+eventual envio ainda existente de km_inicial ou km_final.
+
+Registrar no relatório o payload real enviado.
+
+O valor monetário deve ser convertido antes de persistir:
+
+230,17 → 230.17
+
+Nunca enviar "230,17" diretamente para coluna numeric/decimal.
+
+3. INSPECIONAR A OPERAÇÃO SUPABASE
+
+Localize exatamente qual operação está sendo utilizada:
+
+.update()
+
+.upsert()
+
+RPC
+
+Edge Function
+
+outra função
+
+Verifique a resposta completa do Supabase:
+
+error.code
+
+error.message
+
+error.details
+
+error.hint
+
+Não substituir o erro técnico por uma mensagem genérica antes de registrá-lo.
+
+Durante o diagnóstico, registrar no console/log seguro a mensagem real do Supabase.
+
+4. VERIFICAR A TABELA E AS COLUNAS
+
+Confirme no banco:
+
+Tabela realmente atualizada
+
+Qual tabela recebe:
+
+possui_diaria
+
+valor_diaria
+
+Verifique se as colunas existem no ambiente atual de produção.
+
+Confirmar:
+
+nome exato;
+
+tipo;
+
+nullable;
+
+default;
+
+constraint;
+
+trigger;
+
+policy RLS.
+
+Especial atenção para o caso de a migration existir no projeto, mas ainda não ter sido aplicada ao banco utilizado pelo site publicado.
+
+5. VERIFICAR RLS
+
+Teste se o usuário logado possui permissão de UPDATE nos registros da viagem.
+
+Revisar as policies da tabela utilizada.
+
+Executar teste controlado:
+
+SELECT funciona?
+
+UPDATE simples funciona?
+
+UPDATE de possui_diaria funciona?
+
+UPDATE de valor_diaria funciona?
+
+Se SELECT funcionar e UPDATE falhar, verificar RLS imediatamente.
+
+Não desabilitar RLS como solução.
+
+Corrigir a policy com escopo mínimo necessário.
+
+6. VERIFICAR IDENTIFICAÇÃO DA VIAGEM
+
+A interface trabalha com “viagem/grupo logístico”, porém os dados podem estar armazenados em agendamentos.
+
+Confirme se o código está tentando atualizar:
+
+um viagem_id que não existe;
+
+um id de grupo calculado no frontend;
+
+vários agendamentos;
+
+um registro inexistente;
+
+uma tabela diferente da esperada.
+
+Mapeie claramente:
+
+cartão da viagem
+→ identificador utilizado
+→ registros no banco
+→ update realizado.
+
+Se a diária atualmente é replicada nos agendamentos da mesma viagem, a atualização deve encontrar corretamente todos os registros desse grupo.
+
+7. TESTE ISOLADO NO BANCO
+
+Antes de testar novamente pela interface, faça uma atualização controlada no registro real usado no teste:
+
+possui_diaria = true
+
+valor_diaria = 230.17
+
+Se falhar diretamente no banco, documente o erro.
+
+Se funcionar diretamente no banco e falhar pela aplicação, o problema está no frontend/payload/RLS/contexto.
+
+Use essa distinção para localizar a causa.
+
+8. VERIFICAR TRIGGERS E AUDITORIA
+
+Como o módulo registra histórico, verifique se algum trigger ou função de auditoria está causando rollback.
+
+Validar:
+
+trigger de UPDATE;
+
+função de histórico;
+
+foreign keys;
+
+referências de usuário;
+
+campos obrigatórios no log;
+
+JSON antigo/novo;
+
+permissões da função.
+
+Se a atualização principal estiver correta, mas o trigger de auditoria falhar, corrigir a auditoria sem perder rastreabilidade.
+
+9. TRATAMENTO DE ERRO
+
+Depois de corrigir a causa raiz, melhorar a resposta da interface.
+
+Em desenvolvimento/log técnico, registrar a mensagem real.
+
+Para o usuário, apresentar mensagem compreensível, por exemplo:
+
+“Não foi possível salvar a diária. Verifique os dados e tente novamente.”
+
+Mas não mascarar erros técnicos nos logs.
+
+10. TESTES OBRIGATÓRIOS
+
+Após a correção, executar:
+
+Teste 1
+
+Possui diária = Sim
+Valor = 230,17
+
+Esperado:
+
+salva;
+
+banco contém true e 230.17.
+
+Teste 2
+
+Editar para R$ 250,00.
+
+Esperado:
+
+salva;
+
+histórico registra valor anterior e novo.
+
+Teste 3
+
+Possui diária = Não.
+
+Esperado:
+
+salva;
+
+valor fica NULL ou conforme regra definida.
+
+Teste 4
+
+Reabrir modal.
+
+Esperado:
+
+dados salvos aparecem corretamente.
+
+Teste 5
+
+Atualizar página.
+
+Esperado:
+
+dados continuam persistidos.
+
+Teste 6
+
+Gerar PDF após salvar.
+
+Esperado:
+
+valor correto;
+
+KM permanece em branco no documento.
+
+11. ENTREGA OBRIGATÓRIA
+
+Não responda apenas “corrigido”.
+
+Informe:
+
+causa exata do erro;
+
+mensagem técnica retornada pelo Supabase;
+
+tabela afetada;
+
+coluna ou policy envolvida;
+
+se havia migration não aplicada;
+
+se havia problema de RLS;
+
+se havia erro de conversão monetária;
+
+se havia problema de identificação da viagem;
+
+arquivos alterados;
+
+migration aplicada, se houver;
+
+resultado de cada teste.
+
+Não avance para nenhuma outra melhoria até o salvamento da diária estar efetivamente funcionando no ambiente publicado.
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, useMemo } from "react";
