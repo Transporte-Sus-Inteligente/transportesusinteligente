@@ -1,12 +1,12 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { supabase } from '@/integrations/supabase/client'
 
 export const Route = createFileRoute('/api/public/debug-db')({
   server: {
     handlers: {
       GET: async () => {
         try {
-          const { data: sample, error: errSample } = await supabase
+          const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+          const { data: sample, error: errSample } = await supabaseAdmin
             .from('agendamentos')
             .select('*')
             .limit(1)
