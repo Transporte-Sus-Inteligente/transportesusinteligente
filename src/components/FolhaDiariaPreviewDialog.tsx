@@ -114,6 +114,13 @@ export function FolhaDiariaPreviewDialog({ open, onOpenChange, viagem }: Props) 
         </DialogHeader>
 
         <div className="space-y-6 py-4">
+          <div className="rounded-lg border bg-muted/20 p-3 text-xs space-y-1">
+            <p><strong>Motorista:</strong> {viagem.motorista_nome} {viagem.motorista_matricula ? `(Mat: ${viagem.motorista_matricula})` : ""}</p>
+            <p><strong>Veículo:</strong> {viagem.veiculo_nome} ({viagem.veiculo_placa})</p>
+            <p><strong>Destino:</strong> {viagem.municipio_destino_principal} - {viagem.unidade_destino_principal}</p>
+            <p><strong>Horários:</strong> Saída {viagem.horario_saida.slice(0, 5)} | Retorno {viagem.horario_retorno_previsto.slice(0, 5)}</p>
+          </div>
+
           {isPlantao && (
             <div className="flex items-center gap-2 p-3 bg-amber-50 text-amber-800 rounded-lg text-sm border border-amber-200">
               <AlertCircle className="h-4 w-4 shrink-0" />
@@ -149,27 +156,38 @@ export function FolhaDiariaPreviewDialog({ open, onOpenChange, viagem }: Props) 
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="km_inicial">KM Inicial</Label>
-              <Input
-                id="km_inicial"
-                type="text"
-                placeholder="Ex: 10500,5"
-                value={kmInicial}
-                onChange={(e) => setKmInicial(e.target.value)}
-              />
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="km_inicial">KM Inicial</Label>
+                <Input
+                  id="km_inicial"
+                  type="text"
+                  placeholder="Ex: 10500,5"
+                  value={kmInicial}
+                  onChange={(e) => setKmInicial(e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="km_final">KM Final</Label>
+                <Input
+                  id="km_final"
+                  type="text"
+                  placeholder="Ex: 10650,2"
+                  value={kmFinal}
+                  onChange={(e) => setKmFinal(e.target.value)}
+                />
+              </div>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="km_final">KM Final</Label>
-              <Input
-                id="km_final"
-                type="text"
-                placeholder="Ex: 10650,2"
-                value={kmFinal}
-                onChange={(e) => setKmFinal(e.target.value)}
-              />
-            </div>
+            
+            {kmInicial && kmFinal && (
+              <div className="bg-primary/5 border border-primary/20 rounded p-2 text-center">
+                <p className="text-xs text-muted-foreground uppercase tracking-wider font-semibold">Distância Percorrida</p>
+                <p className="text-lg font-bold text-primary">
+                  {(parseFloat(kmFinal.replace(",", ".")) - parseFloat(kmInicial.replace(",", "."))).toFixed(1).replace(".", ",")} KM
+                </p>
+              </div>
+            )}
           </div>
         </div>
 
