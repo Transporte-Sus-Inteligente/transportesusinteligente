@@ -32,6 +32,7 @@ export async function criarMotorista(input: MotoristaInsert): Promise<Motorista>
     cpf: input.cpf ? soDigitos(input.cpf) || null : null,
     cnh: input.cnh ? input.cnh.trim() : null,
     telefone: input.telefone ? input.telefone.trim() : null,
+    matricula: input.matricula ? String(input.matricula).trim() : null,
     observacoes: input.observacoes?.trim() || null,
     ativo: input.ativo ?? true,
   };
@@ -50,6 +51,7 @@ export async function atualizarMotorista(id: string, patch: MotoristaUpdate): Pr
   if (patch.cpf !== undefined) final.cpf = patch.cpf ? soDigitos(patch.cpf) || null : null;
   if (patch.cnh !== undefined) final.cnh = patch.cnh ? String(patch.cnh).trim() : null;
   if (patch.telefone !== undefined) final.telefone = patch.telefone ? String(patch.telefone).trim() : null;
+  if (patch.matricula !== undefined) final.matricula = patch.matricula ? String(patch.matricula).trim() : null;
   if (patch.observacoes !== undefined) final.observacoes = patch.observacoes ? String(patch.observacoes).trim() : null;
   const { data, error } = await supabase.from("motoristas").update(final).eq("id", id).select().single();
   if (error) {

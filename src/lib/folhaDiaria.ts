@@ -93,8 +93,8 @@ export async function gerarFolhaDiariaPDF(viagem: Viagem, valorDiaria: number | 
   doc.setDrawColor(200);
   doc.rect(margin, finalY + 2, 80, 20);
   doc.setFont("helvetica", "normal");
-  doc.text(`KM INICIAL: ${kmInicial ?? "________________"}`, margin + 2, finalY + 10);
-  doc.text(`KM FINAL:   ${kmFinal ?? "________________"}`, margin + 2, finalY + 18);
+  doc.text(`KM INICIAL: ${kmInicial != null ? kmInicial : "________________"}`, margin + 2, finalY + 10);
+  doc.text(`KM FINAL:   ${kmFinal != null ? kmFinal : "________________"}`, margin + 2, finalY + 18);
 
   doc.rect(margin + 90, finalY + 2, 80, 20);
   doc.text(`SAÍDA: ${viagem.horario_saida.slice(0,5)}`, margin + 92, finalY + 10);
@@ -204,8 +204,8 @@ export async function adicionarFolhaDiariaAoDocumento(doc: jsPDF, viagem: Viagem
   doc.setDrawColor(200);
   doc.rect(margin, finalY + 2, 80, 20);
   doc.setFont("helvetica", "normal");
-  doc.text(`KM INICIAL: ${kmInicial ?? "________________"}`, margin + 2, finalY + 10);
-  doc.text(`KM FINAL:   ${kmFinal ?? "________________"}`, margin + 2, finalY + 18);
+  doc.text(`KM INICIAL: ${kmInicial != null ? kmInicial : "________________"}`, margin + 2, finalY + 10);
+  doc.text(`KM FINAL:   ${kmFinal != null ? kmFinal : "________________"}`, margin + 2, finalY + 18);
 
   doc.rect(margin + 90, finalY + 2, 80, 20);
   doc.text(`SAÍDA: ${viagem.horario_saida.slice(0,5)}`, margin + 92, finalY + 10);
