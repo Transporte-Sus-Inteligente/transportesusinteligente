@@ -35,8 +35,6 @@ export function FolhaDiariaPreviewDialog({ open, onOpenChange, viagem }: Props) 
   const [valorDiaria, setValorDiaria] = useState<string>(
     agendamentoReferencia?.valor_diaria?.toString() || ""
   );
-  const [kmInicial, setKmInicial] = useState<string>(agendamentoReferencia?.km_inicial?.toString() || "");
-  const [kmFinal, setKmFinal] = useState<string>(agendamentoReferencia?.km_final?.toString() || "");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
