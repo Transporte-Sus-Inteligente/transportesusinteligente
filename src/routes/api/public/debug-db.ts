@@ -7,20 +7,24 @@ export const Route = createFileRoute('/api/public/debug-db')({
         try {
           const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
           
-          // Tentar ler colunas de information_schema.columns
-          const { data: columns, error: errCols } = await supabaseAdmin
-            .rpc('read_table_columns_debug'); 
-            
-          // Se não houver RPC, tentamos uma query direta no information_schema (admin pode)
-          const { data: directCols, error: errDirect } = await supabaseAdmin
-            .from('agendamentos' as any)
-            .select('*')
-            .limit(1);
+          // Registro de teste: Luis Carlos Pereira ID: b9b55e11-c5f3-48d4-9b0e-928bb11ed1e1
+          const testId = "b9b55e11-c5f3-48d4-9b0e-928bb11ed1e1";
+          
+          console.log("TESTE UPDATE ADMIN...");
+          const { data, error } = await supabaseAdmin
+            .from('agendamentos')
+            .update({
+              possui_diaria: true,
+              valor_diaria: 230.17,
+              diaria_atualizado_por: 'DEBUG_TEST'
+            })
+            .eq('id', testId)
+            .select();
 
           return new Response(JSON.stringify({
-            status: 'ok',
-            sample_keys: directCols && directCols.length > 0 ? Object.keys(directCols[0]) : [],
-            error: errDirect
+            status: error ? 'error' : 'ok',
+            error,
+            data
           }), {
             headers: { 'Content-Type': 'application/json' }
           });
