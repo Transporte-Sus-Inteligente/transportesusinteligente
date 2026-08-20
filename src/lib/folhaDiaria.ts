@@ -136,8 +136,8 @@ async function desenharModeloInstitucional(doc: jsPDF, viagem: Viagem, valorDiar
   
   doc.rect(margin, y, usefulWidth, 20);
   doc.setFont("helvetica", "normal");
-  doc.text("KM INICIAL: ___________________________", margin + 5, y + 12);
-  doc.text("KM FINAL:   ___________________________", margin + 100, y + 12);
+  doc.text("KM INICIAL: __________________________", margin + 5, y + 12);
+  doc.text("KM FINAL:   __________________________", margin + 100, y + 12);
 
   y += 30;
 
