@@ -42,6 +42,7 @@ import { Route as HemodialisePacientesIndexRouteImport } from './routes/hemodial
 import { Route as ViagensDataVeiculoIdRouteImport } from './routes/viagens.$data.$veiculoId'
 import { Route as HemodialisePacientesNovoRouteImport } from './routes/hemodialise.pacientes.novo'
 import { Route as HemodialisePacientesIdRouteImport } from './routes/hemodialise.pacientes.$id'
+import { Route as ApiPublicDebugDbRouteImport } from './routes/api/public/debug-db'
 
 const VeiculosRoute = VeiculosRouteImport.update({
   id: '/veiculos',
@@ -210,6 +211,11 @@ const HemodialisePacientesIdRoute = HemodialisePacientesIdRouteImport.update({
   path: '/pacientes/$id',
   getParentRoute: () => HemodialiseRoute,
 } as any)
+const ApiPublicDebugDbRoute = ApiPublicDebugDbRouteImport.update({
+  id: '/api/public/debug-db',
+  path: '/api/public/debug-db',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -241,6 +247,7 @@ export interface FileRoutesByFullPath {
   '/hemodialise/': typeof HemodialiseIndexRoute
   '/municipal/': typeof MunicipalIndexRoute
   '/viagens/': typeof ViagensIndexRoute
+  '/api/public/debug-db': typeof ApiPublicDebugDbRoute
   '/hemodialise/pacientes/$id': typeof HemodialisePacientesIdRoute
   '/hemodialise/pacientes/novo': typeof HemodialisePacientesNovoRoute
   '/viagens/$data/$veiculoId': typeof ViagensDataVeiculoIdRoute
@@ -274,6 +281,7 @@ export interface FileRoutesByTo {
   '/hemodialise': typeof HemodialiseIndexRoute
   '/municipal': typeof MunicipalIndexRoute
   '/viagens': typeof ViagensIndexRoute
+  '/api/public/debug-db': typeof ApiPublicDebugDbRoute
   '/hemodialise/pacientes/$id': typeof HemodialisePacientesIdRoute
   '/hemodialise/pacientes/novo': typeof HemodialisePacientesNovoRoute
   '/viagens/$data/$veiculoId': typeof ViagensDataVeiculoIdRoute
@@ -310,6 +318,7 @@ export interface FileRoutesById {
   '/hemodialise/': typeof HemodialiseIndexRoute
   '/municipal/': typeof MunicipalIndexRoute
   '/viagens/': typeof ViagensIndexRoute
+  '/api/public/debug-db': typeof ApiPublicDebugDbRoute
   '/hemodialise/pacientes/$id': typeof HemodialisePacientesIdRoute
   '/hemodialise/pacientes/novo': typeof HemodialisePacientesNovoRoute
   '/viagens/$data/$veiculoId': typeof ViagensDataVeiculoIdRoute
@@ -347,6 +356,7 @@ export interface FileRouteTypes {
     | '/hemodialise/'
     | '/municipal/'
     | '/viagens/'
+    | '/api/public/debug-db'
     | '/hemodialise/pacientes/$id'
     | '/hemodialise/pacientes/novo'
     | '/viagens/$data/$veiculoId'
@@ -380,6 +390,7 @@ export interface FileRouteTypes {
     | '/hemodialise'
     | '/municipal'
     | '/viagens'
+    | '/api/public/debug-db'
     | '/hemodialise/pacientes/$id'
     | '/hemodialise/pacientes/novo'
     | '/viagens/$data/$veiculoId'
@@ -415,6 +426,7 @@ export interface FileRouteTypes {
     | '/hemodialise/'
     | '/municipal/'
     | '/viagens/'
+    | '/api/public/debug-db'
     | '/hemodialise/pacientes/$id'
     | '/hemodialise/pacientes/novo'
     | '/viagens/$data/$veiculoId'
@@ -443,6 +455,7 @@ export interface RootRouteChildren {
   ContaSenhaRoute: typeof ContaSenhaRoute
   VoucherIdRoute: typeof VoucherIdRoute
   ViagensIndexRoute: typeof ViagensIndexRoute
+  ApiPublicDebugDbRoute: typeof ApiPublicDebugDbRoute
   ViagensDataVeiculoIdRoute: typeof ViagensDataVeiculoIdRoute
 }
 
@@ -679,6 +692,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HemodialisePacientesIdRouteImport
       parentRoute: typeof HemodialiseRoute
     }
+    '/api/public/debug-db': {
+      id: '/api/public/debug-db'
+      path: '/api/public/debug-db'
+      fullPath: '/api/public/debug-db'
+      preLoaderRoute: typeof ApiPublicDebugDbRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -746,6 +766,7 @@ const rootRouteChildren: RootRouteChildren = {
   ContaSenhaRoute: ContaSenhaRoute,
   VoucherIdRoute: VoucherIdRoute,
   ViagensIndexRoute: ViagensIndexRoute,
+  ApiPublicDebugDbRoute: ApiPublicDebugDbRoute,
   ViagensDataVeiculoIdRoute: ViagensDataVeiculoIdRoute,
 }
 export const routeTree = rootRouteImport

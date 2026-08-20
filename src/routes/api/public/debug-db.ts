@@ -6,13 +6,6 @@ export const Route = createFileRoute('/api/public/debug-db')({
     handlers: {
       GET: async () => {
         try {
-          // 1. Verificar colunas
-          const { data: cols, error: errCols } = await supabase.rpc('get_table_columns', { t_name: 'agendamentos' });
-          
-          // Se o RPC não existir (o que é provável), tentamos via query direta se possível, 
-          // mas o cliente anon geralmente não pode ler information_schema.
-          // Vamos tentar um UPDATE de teste em um registro fake ou ler um registro e ver o que volta.
-          
           const { data: sample, error: errSample } = await supabase
             .from('agendamentos')
             .select('*')
