@@ -416,6 +416,7 @@ export type DadosViagemAssociacao = {
   motorista_id: string | null;
   motorista_nome: string | null;
   motorista_telefone: string | null;
+  motorista_matricula?: string | null;
   /** motorista_definido | plantao | motorista_externo */
   modo_motorista?: string | null;
   horario_saida: string;

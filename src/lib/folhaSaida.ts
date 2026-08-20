@@ -5,6 +5,31 @@ import { getAcompanhantes } from "./agendamentos";
 import { type Viagem } from "./viagens";
 import { motoristaEhObrigatorio } from "./veiculos";
 import { temAtencaoOperacional } from "./alertasOperacionais";
+import logoAsset from "@/assets/logo-barra-do-pirai.png.asset.json";
+
+/**
+ * Carrega o brasão/logotipo oficial como Data URL para uso no jsPDF.
+ */
+let logoCache: string | null = null;
+async function carregarLogo(): Promise<string | null> {
+  if (logoCache) return logoCache;
+  try {
+    const res = await fetch(logoAsset.url);
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+    logoCache = dataUrl;
+    return dataUrl;
+  } catch {
+    return null;
+  }
+}
+
 
 /**
  * Folha de Saída do Motorista (PDF) — SMS Barra do Piraí
@@ -41,7 +66,7 @@ const COLS = [
 /** Proporções do bloco de dados da viagem (Motorista/Placa/Veículo/Saída/Data) */
 const BLOCO_PROPS = [0.3, 0.15, 0.25, 0.12, 0.18] as const;
 
-export function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
+export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
   const doc = docExistente || new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
 
   const pacientes = viagem.pacientes ?? [];
@@ -61,16 +86,27 @@ export function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
   const totalPassageiros = pacientes.reduce((s, r) => s + 1 + getAcompanhantes(r).length, 0);
   const temEspecial = pacientes.some(temAtencaoOperacional);
 
+  const logo = await carregarLogo();
+
   for (let p = 0; p < numPaginas; p++) {
     if (p > 0) doc.addPage();
 
     // ---------------- BLOCO 1 — Cabeçalho institucional ----------------
     doc.setTextColor(0);
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(9);
-    doc.text("PREFEITURA MUNICIPAL DE BARRA DO PIRAÍ", MARGIN, MARGIN + 3);
-    doc.text("SECRETARIA MUNICIPAL DE SAÚDE", MARGIN, MARGIN + 7);
-    doc.text("DEPARTAMENTO DE TRANSPORTE", MARGIN, MARGIN + 11);
+    
+    if (logo) {
+      const logoW = 60;
+      const logoH = 12;
+      doc.addImage(logo, "PNG", MARGIN, MARGIN, logoW, logoH);
+      doc.setFontSize(8);
+      doc.text("SECRETARIA MUNICIPAL DE SAÚDE", MARGIN, MARGIN + 16);
+    } else {
+      doc.setFontSize(9);
+      doc.text("PREFEITURA MUNICIPAL DE BARRA DO PIRAÍ", MARGIN, MARGIN + 3);
+      doc.text("SECRETARIA MUNICIPAL DE SAÚDE", MARGIN, MARGIN + 7);
+      doc.text("DEPARTAMENTO DE TRANSPORTE", MARGIN, MARGIN + 11);
+    }
 
     doc.setFontSize(14);
     doc.text("FOLHA DE SAÍDA DO MOTORISTA", PAGE_W / 2, MARGIN + 7, { align: "center" });
@@ -136,7 +172,7 @@ export function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
         endereco,
         (r.bairro || "").toUpperCase(),
         (r.horario_procedimento || "").slice(0, 5),
-        horaSaida,
+        (r.horario_saida || "").slice(0, 5),
         (r.procedimento || "").toUpperCase(),
         formatarTelefone((r.telefone || "").replace(/\D/g, "")),
         (r.unidade_destino || "").toUpperCase(),

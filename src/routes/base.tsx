@@ -656,7 +656,7 @@ function BaseDados() {
                   if (temDiaria) {
                     toast.loading("Gerando documentos conjuntos...");
                     try {
-                      const doc = gerarFolhaSaidaPDF(v);
+                      const doc = await gerarFolhaSaidaPDF(v);
                       await adicionarFolhaDiariaAoDocumento(doc, v, agendamentoRef?.valor_diaria || 0);
                       doc.save(`Saida_e_Diaria_${v.motorista_nome || "Externo"}_${v.data_viagem}.pdf`);
                       toast.dismiss();
