@@ -416,6 +416,7 @@ export type DadosViagemAssociacao = {
   motorista_id: string | null;
   motorista_nome: string | null;
   motorista_telefone: string | null;
+  motorista_matricula?: string | null;
   /** motorista_definido | plantao | motorista_externo */
   modo_motorista?: string | null;
   horario_saida: string;
@@ -453,6 +454,7 @@ export async function associarAgendamentosAViagem(
         motorista_nome: viagem.motorista_nome,
         motorista_telefone: viagem.motorista_telefone,
         modo_motorista: viagem.modo_motorista ?? "motorista_definido",
+        motorista_matricula: viagem.motorista_matricula,
         horario_saida: viagem.horario_saida,
         horario_retorno_previsto: viagem.horario_retorno_previsto,
         local_saida: viagem.local_saida,

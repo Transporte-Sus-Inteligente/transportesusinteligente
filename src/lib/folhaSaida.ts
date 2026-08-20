@@ -172,7 +172,7 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
         endereco,
         (r.bairro || "").toUpperCase(),
         (r.horario_procedimento || "").slice(0, 5),
-        horaSaida,
+        (r.horario_saida || "").slice(0, 5),
         (r.procedimento || "").toUpperCase(),
         formatarTelefone((r.telefone || "").replace(/\D/g, "")),
         (r.unidade_destino || "").toUpperCase(),
