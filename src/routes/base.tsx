@@ -638,37 +638,23 @@ function BaseDados() {
                   const items = filtered.filter(r => selecionados.has(r.id));
                   const veiculosList = (qc.getQueryData(["veiculos"]) as any[]) || [];
                   const vgs = await agruparViagens(items, veiculosList);
-                  if (vgs.length > 1) {
-                    toast.error("Selecione apenas agendamentos de uma mesma viagem para a folha.");
-                    return;
-                  }
+                  
                   if (vgs.length === 0) {
                     toast.error("Nenhuma viagem identificada nos selecionados.");
                     return;
                   }
+
+                  if (vgs.length > 1) {
+                    toast.error("Selecione apenas agendamentos de uma mesma viagem para imprimir.");
+                    return;
+                  }
                   
-                  const v = vgs[0];
-                  const dataFmt = v.data_viagem.split("-").reverse().join("/");
-                  const placa = v.veiculo_placa || "SEM PLACA";
-                  const motorista = v.motorista_nome || "NÃO DEFINIDO";
-                  const total = v.pacientes?.length || 0;
-
-                  if (!confirm(
-                    `DIÁRIA EM LOTE\n\n` +
-                    `Esta alteração será aplicada à:\n` +
-                    `📅 Viagem de: ${dataFmt}\n` +
-                    `👤 Motorista: ${motorista}\n` +
-                    `🚐 Veículo: ${placa}\n` +
-                    `👥 Envolvendo: ${total} paciente(s)\n\n` +
-                    `Deseja prosseguir para a configuração?`
-                  )) return;
-
-                  setViagemSelecionada(v);
-                  setFolhaDiariaOpen(true);
+                  setViagemSelecionada(vgs[0]);
+                  setFolhaSaidaOpen(true);
                 }}
                 className="h-9 px-4 rounded border border-primary/40 text-primary text-sm font-semibold inline-flex items-center gap-2 hover:bg-primary/5"
               >
-                <ClipboardList className="h-4 w-4" /> Diária ({selecionados.size})
+                <ClipboardList className="h-4 w-4" /> Gerar documentos ({selecionados.size})
               </button>
             </div>
 
