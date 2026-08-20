@@ -191,17 +191,17 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
       },
       columnStyles: {
         0: { cellWidth: COLS[0], halign: "center", fontSize: 7.5 },
-        1: { cellWidth: COLS[1], fontStyle: "bold", fontSize: 7.8 },
+        1: { cellWidth: COLS[1], fontStyle: "bold", fontSize: 7.8, overflow: "linebreak" },
         2: { cellWidth: COLS[2], halign: "center" },
         3: { cellWidth: COLS[3], halign: "center" },
-        4: { cellWidth: COLS[4], fontSize: 7.8 },
-        5: { cellWidth: COLS[5], fontSize: 7.5 },
+        4: { cellWidth: COLS[4], fontSize: 7.8, overflow: "linebreak" },
+        5: { cellWidth: COLS[5], fontSize: 7.5, overflow: "linebreak" },
         6: { cellWidth: COLS[6], halign: "center" },
         7: { cellWidth: COLS[7], halign: "center" },
-        8: { cellWidth: COLS[8], fontSize: 7 },
+        8: { cellWidth: COLS[8], fontSize: 7, overflow: "linebreak" },
         9: { cellWidth: COLS[9], halign: "center", fontSize: 7.5 },
-        10: { cellWidth: COLS[10], fontSize: 7 },
-        11: { cellWidth: COLS[11], halign: "center", fontSize: 7 },
+        10: { cellWidth: COLS[10], fontSize: 7, overflow: "linebreak" },
+        11: { cellWidth: COLS[11], halign: "center", fontSize: 7, overflow: "linebreak" },
       },
       // Ajuste pontual: reduz a fonte SOMENTE da célula muito longa (mínimo 6.5pt)
       didParseCell: (data) => {

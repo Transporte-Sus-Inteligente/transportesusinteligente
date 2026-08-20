@@ -58,32 +58,37 @@ async function desenharModeloInstitucional(doc: jsPDF, viagem: Viagem, valorDiar
   const pageWidth = 210;
   const usefulWidth = pageWidth - (margin * 2);
 
-  // 1. TIMBRADO E CABEÇALHO (Logo à esquerda, Texto à direita)
+  // 1. TIMBRADO E CABEÇALHO (Logo à esquerda, Texto à direita - Integrado)
   const logo = await carregarLogo();
-  const headerY = 10;
+  const headerY = 12; // Ajustado levemente para baixo
   
+  // Calcular largura total do bloco institucional para centralizar
+  const logoW = 42; // Aumentada discretamente conforme pedido
+  const logoH = 13.5; 
+  const textBlockWidth = 75; // Aproximadamente a largura do texto
+  const gap = 4; // Espaço reduzido entre logo e texto para parecer integrado
+  const totalHeaderWidth = logoW + gap + textBlockWidth;
+  const startX = (pageWidth - totalHeaderWidth) / 2;
+
   if (logo) {
-    const logoW = 35; // Reduzida para caber ao lado do texto
-    const logoH = 11; 
-    doc.addImage(logo, "PNG", margin, headerY, logoW, logoH);
+    doc.addImage(logo, "PNG", startX, headerY - 1, logoW, logoH);
   }
 
-  // Texto Institucional deslocado para a direita da logo
+  // Texto Institucional integrado à direita da logo
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(9);
-  const textX = logo ? margin + 38 : pageWidth / 2;
-  const textAlign = logo ? "left" : "center";
+  doc.setFontSize(9.5);
+  const textX = startX + logoW + gap;
 
-  doc.text("ESTADO DO RIO DE JANEIRO", textX, headerY + 3, { align: textAlign });
-  doc.text("PREFEITURA MUNICIPAL DE BARRA DO PIRAÍ", textX, headerY + 7, { align: textAlign });
-  doc.text("SECRETARIA MUNICIPAL DE SAÚDE", textX, headerY + 11, { align: textAlign });
-  doc.text("DEPARTAMENTO DE TRANSPORTES", textX, headerY + 15, { align: textAlign });
+  doc.text("ESTADO DO RIO DE JANEIRO", textX, headerY + 2.5);
+  doc.text("PREFEITURA MUNICIPAL DE BARRA DO PIRAÍ", textX, headerY + 6.5);
+  doc.text("SECRETARIA MUNICIPAL DE SAÚDE", textX, headerY + 10.5);
+  doc.text("DEPARTAMENTO DE TRANSPORTES", textX, headerY + 14.5);
 
   // Título do Documento centralizado abaixo do cabeçalho
-  doc.setFontSize(12);
-  doc.text("REQUERIMENTO DE DIÁRIAS / SOLICITAÇÃO", pageWidth / 2, headerY + 28, { align: "center" });
+  doc.setFontSize(14);
+  doc.text("REQUERIMENTO DE DIÁRIAS / SOLICITAÇÃO", pageWidth / 2, headerY + 30, { align: "center" });
 
-  doc.line(margin, headerY + 32, pageWidth - margin, headerY + 32);
+  doc.line(margin, headerY + 35, pageWidth - margin, headerY + 35);
 
   // 2. IDENTIFICAÇÃO DO SERVIDOR / MOTORISTA (Preenchimento Automático)
   let y = 54;
@@ -145,36 +150,10 @@ async function desenharModeloInstitucional(doc: jsPDF, viagem: Viagem, valorDiar
 
   y += 30;
 
-  // 5. RELAÇÃO DE PASSAGEIROS (Opcional no modelo oficial, mas útil para conferência)
-  doc.setFont("helvetica", "bold");
-  doc.text("RELAÇÃO DE PASSAGEIROS ATENDIDOS", margin, y);
-  y += 5;
+  y += 35;
 
-  const passageiros = (viagem.pacientes || []).flatMap(p => {
-    const principal = [[p.nome_paciente, p.unidade_destino || "—", "P"]];
-    const acompanhantes = getAcompanhantes(p).map(a => [a.nome, p.unidade_destino || "—", "A"]);
-    return [...principal, ...acompanhantes];
-  });
-
-  autoTable(doc, {
-    startY: y,
-    margin: { left: margin, right: margin },
-    theme: "grid",
-    head: [["Nome", "Destino", "Tipo"]],
-    body: passageiros,
-    styles: { fontSize: 8, cellPadding: 1.5 },
-    headStyles: { fillColor: [220, 220, 220], textColor: [0, 0, 0] },
-    columnStyles: {
-      0: { cellWidth: 100 },
-      1: { cellWidth: 70 },
-      2: { cellWidth: 11, halign: "center" }
-    }
-  });
-
-  y = (doc as any).lastAutoTable.finalY + 20;
-
-  // 6. ASSINATURAS (Regra 10)
-  if (y > 250) {
+  // 6. ASSINATURAS (Regra 10) - Reposicionadas após remoção da tabela de passageiros
+  if (y > 240) {
     doc.addPage();
     y = 30;
   }
