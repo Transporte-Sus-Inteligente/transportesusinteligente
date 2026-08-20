@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, useMemo } from "react";
-import { getAcompanhantes, listarAgendamentos, type Agendamento } from "@/lib/agendamentos";
+import { getAcompanhantes, listarAgendamentosPorTipo, type Agendamento } from "@/lib/agendamentos";
 import { PageHeader } from "@/components/AppShell";
 import { DateRangeFilter, formatRangeBR } from "@/components/DateRangeFilter";
 import { exportarExcel, formatarDataBR } from "@/lib/exporters";
@@ -47,6 +47,7 @@ const FAIXAS: { label: string; min: number; max: number }[] = [
 
 function Dashboard() {
   const today = new Date().toISOString().slice(0, 10);
+  const qc = useQueryClient();
   const [inicio, setInicio] = useState(today);
   const [fim, setFim] = useState(today);
   const [backupStatus, setBackupStatus] = useState<any>(null);
@@ -55,7 +56,7 @@ function Dashboard() {
 
   const { data: rows = [], isLoading } = useQuery({
     queryKey: ["agendamentos"],
-    queryFn: listarAgendamentos,
+    queryFn: () => listarAgendamentosPorTipo("todos"),
   });
 
   const handleBackup = async () => {
@@ -95,7 +96,7 @@ function Dashboard() {
     }
   };
 
-  const noPeriodo = rows.filter((r) => r.data_viagem >= inicio && r.data_viagem <= fim);
+  const noPeriodo = (rows as Agendamento[]).filter((r) => r.data_viagem >= inicio && r.data_viagem <= fim);
   const ativos = noPeriodo.filter((r) => r.status !== "Cancelado");
 
   const totalPacientes = ativos.length;
@@ -108,9 +109,9 @@ function Dashboard() {
   const cancelados = noPeriodo.filter((r) => r.status === "Cancelado").length;
   const faltosos = ativos.filter((r) => r.status === "Faltou").length;
 
-  const porMunicipio = useMemo(() => agrupar(ativos, (r) => r.municipio_destino), [ativos]);
-  const porUnidade = useMemo(() => agrupar(ativos, (r) => r.unidade_destino), [ativos]);
-  const porProcedimento = useMemo(() => agrupar(ativos, (r) => r.procedimento), [ativos]);
+  const porMunicipio = useMemo(() => agrupar(ativos, (r) => r.municipio_destino || ""), [ativos]);
+  const porUnidade = useMemo(() => agrupar(ativos, (r) => r.unidade_destino || ""), [ativos]);
+  const porProcedimento = useMemo(() => agrupar(ativos, (r) => r.procedimento || ""), [ativos]);
   const porRaca = useMemo(() => agrupar(ativos, (r) => r.raca_cor || "Não informada"), [ativos]);
 
   const porIdade = useMemo(() => {

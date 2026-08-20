@@ -64,6 +64,10 @@ export type Database = {
           horario_saida: string | null
           id: string
           idade: number | null
+          km_final: number | null
+          km_informado_em: string | null
+          km_informado_por: string | null
+          km_inicial: number | null
           local_saida: string | null
           logradouro: string | null
           modo_motorista: string
@@ -123,6 +127,10 @@ export type Database = {
           horario_saida?: string | null
           id?: string
           idade?: number | null
+          km_final?: number | null
+          km_informado_em?: string | null
+          km_informado_por?: string | null
+          km_inicial?: number | null
           local_saida?: string | null
           logradouro?: string | null
           modo_motorista?: string
@@ -182,6 +190,10 @@ export type Database = {
           horario_saida?: string | null
           id?: string
           idade?: number | null
+          km_final?: number | null
+          km_informado_em?: string | null
+          km_informado_por?: string | null
+          km_inicial?: number | null
           local_saida?: string | null
           logradouro?: string | null
           modo_motorista?: string

@@ -292,7 +292,8 @@ export async function atualizarAgendamento(id: string, patch: AgendamentoUpdate)
     "bairro", "cidade", "estado", "complemento", "raca_cor", "unidade_solicitante",
     "veiculo_id", "veiculo", "veiculo_placa", "motorista_id", "motorista_nome",
     "motorista_telefone", "modo_motorista", "horario_saida", "horario_retorno_previsto",
-    "local_saida", "observacao_viagem", "nome_acompanhante", "atualizado_por"
+    "local_saida", "observacao_viagem", "nome_acompanhante", "atualizado_por",
+    "possui_diaria", "valor_diaria", "km_inicial", "km_final"
   ];
 
   const finalPatch: AgendamentoUpdate = { atualizado_por: usuario };

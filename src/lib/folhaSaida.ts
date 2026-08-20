@@ -41,8 +41,8 @@ const COLS = [
 /** Proporções do bloco de dados da viagem (Motorista/Placa/Veículo/Saída/Data) */
 const BLOCO_PROPS = [0.3, 0.15, 0.25, 0.12, 0.18] as const;
 
-export function gerarFolhaSaidaPDF(viagem: Viagem) {
-  const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+export function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
+  const doc = docExistente || new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
 
   const pacientes = viagem.pacientes ?? [];
   const numPaginas = Math.max(1, Math.ceil(pacientes.length / ROWS_PER_PAGE));
@@ -248,10 +248,14 @@ export function gerarFolhaSaidaPDF(viagem: Viagem) {
     doc.text(`Emitido em: ${new Date().toLocaleString("pt-BR")}`, MARGIN, PAGE_H - 4);
   }
 
-  const dataFmt = viagem.data_viagem.split("-").reverse().join("-");
-  const placaFmt = placa.replace(/-/g, "");
-  const motFmt = motorista.replace(/\s+/g, "_");
-  doc.save(`Folha_Saida_${dataFmt}_${placaFmt}_${motFmt}.pdf`);
+  if (!docExistente) {
+    const dataFmt = viagem.data_viagem.split("-").reverse().join("-");
+    const placaFmt = placa.replace(/-/g, "");
+    const motFmt = motorista.replace(/\s+/g, "_");
+    doc.save(`Folha_Saida_${dataFmt}_${placaFmt}_${motFmt}.pdf`);
+  }
+  
+  return doc;
 }
 
 function formatarTelefone(v: string) {

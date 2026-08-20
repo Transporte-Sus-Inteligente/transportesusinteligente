@@ -646,7 +646,24 @@ function BaseDados() {
                     toast.error("Nenhuma viagem identificada nos selecionados.");
                     return;
                   }
-                  setViagemSelecionada(vgs[0]);
+                  
+                  const v = vgs[0];
+                  const dataFmt = v.data_viagem.split("-").reverse().join("/");
+                  const placa = v.veiculo_placa || "SEM PLACA";
+                  const motorista = v.motorista_nome || "NÃO DEFINIDO";
+                  const total = v.pacientes?.length || 0;
+
+                  if (!confirm(
+                    `DIÁRIA EM LOTE\n\n` +
+                    `Esta alteração será aplicada à:\n` +
+                    `📅 Viagem de: ${dataFmt}\n` +
+                    `👤 Motorista: ${motorista}\n` +
+                    `🚐 Veículo: ${placa}\n` +
+                    `👥 Envolvendo: ${total} paciente(s)\n\n` +
+                    `Deseja prosseguir para a configuração?`
+                  )) return;
+
+                  setViagemSelecionada(v);
                   setFolhaDiariaOpen(true);
                 }}
                 className="h-9 px-4 rounded border border-primary/40 text-primary text-sm font-semibold inline-flex items-center gap-2 hover:bg-primary/5"
