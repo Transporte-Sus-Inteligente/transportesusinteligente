@@ -41,8 +41,6 @@ export function FolhaDiariaPreviewDialog({ open, onOpenChange, viagem }: Props) 
     if (open && agendamentoReferencia) {
       setPossuiDiaria(agendamentoReferencia.possui_diaria || false);
       setValorDiaria(agendamentoReferencia.valor_diaria?.toString() || "");
-      setKmInicial(agendamentoReferencia.km_inicial?.toString() || "");
-      setKmFinal(agendamentoReferencia.km_final?.toString() || "");
     }
   }, [open, agendamentoReferencia]);
 
@@ -53,8 +51,6 @@ export function FolhaDiariaPreviewDialog({ open, onOpenChange, viagem }: Props) 
     try {
       const ids = viagem.pacientes.map(p => p.id);
       const valorNum = valorDiaria ? parseFloat(valorDiaria.replace(",", ".")) : null;
-      const kmIniNum = kmInicial ? parseFloat(kmInicial.replace(",", ".")) : null;
-      const kmFinNum = kmFinal ? parseFloat(kmFinal.replace(",", ".")) : null;
 
       if (possuiDiaria && (valorNum === null || valorNum <= 0)) {
         toast.error("O valor da diária deve ser maior que zero.");
@@ -66,10 +62,8 @@ export function FolhaDiariaPreviewDialog({ open, onOpenChange, viagem }: Props) 
         ids,
         possuiDiaria,
         valorDiaria: valorNum,
-        kmInicial: kmIniNum,
-        kmFinal: kmFinNum,
         usuario: user?.email || "admin"
-      } as any);
+      });
       
       await qc.invalidateQueries({ queryKey: ["agendamentos"] });
       toast.success("Diária atualizada com sucesso!");
@@ -84,10 +78,8 @@ export function FolhaDiariaPreviewDialog({ open, onOpenChange, viagem }: Props) 
   const handleDownload = async () => {
     try {
       const valorNum = valorDiaria ? parseFloat(valorDiaria.replace(",", ".")) : null;
-      const kmIniNum = kmInicial ? parseFloat(kmInicial.replace(",", ".")) : null;
-      const kmFinNum = kmFinal ? parseFloat(kmFinal.replace(",", ".")) : null;
       
-      const doc = await gerarFolhaDiariaPDF(viagem, valorNum, { inicial: kmIniNum, final: kmFinNum });
+      const doc = await gerarFolhaDiariaPDF(viagem, valorNum);
       doc.save(`Folha_Diaria_${viagem.motorista_nome || "Externo"}_${viagem.data_viagem}.pdf`);
       onOpenChange(false);
     } catch (error) {
@@ -154,39 +146,6 @@ export function FolhaDiariaPreviewDialog({ open, onOpenChange, viagem }: Props) 
             />
           </div>
 
-          <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="km_inicial">KM Inicial</Label>
-                <Input
-                  id="km_inicial"
-                  type="text"
-                  placeholder="Ex: 10500,5"
-                  value={kmInicial}
-                  onChange={(e) => setKmInicial(e.target.value)}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="km_final">KM Final</Label>
-                <Input
-                  id="km_final"
-                  type="text"
-                  placeholder="Ex: 10650,2"
-                  value={kmFinal}
-                  onChange={(e) => setKmFinal(e.target.value)}
-                />
-              </div>
-            </div>
-            
-            {kmInicial && kmFinal && (
-              <div className="bg-primary/5 border border-primary/20 rounded p-2 text-center">
-                <p className="text-xs text-muted-foreground uppercase tracking-wider font-semibold">Distância Percorrida</p>
-                <p className="text-lg font-bold text-primary">
-                  {(parseFloat(kmFinal.replace(",", ".")) - parseFloat(kmInicial.replace(",", "."))).toFixed(1).replace(".", ",")} KM
-                </p>
-              </div>
-            )}
-          </div>
         </div>
 
         <DialogFooter className="gap-2 sm:gap-0">

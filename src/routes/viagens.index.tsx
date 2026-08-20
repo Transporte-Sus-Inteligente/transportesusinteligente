@@ -205,7 +205,7 @@ function ViagemCard({ v, rows }: { v: Viagem; rows: Agendamento[] }) {
   const agendamentoRef = v.pacientes?.[0];
   const temDiaria = agendamentoRef?.possui_diaria;
   const valorDiaria = agendamentoRef?.valor_diaria;
-  const kmInformado = agendamentoRef?.km_inicial != null && agendamentoRef?.km_final != null;
+  const kmInformado = false; // KM não é mais informado no sistema
 
   async function handleGerarDocumentos() {
     try {
@@ -319,13 +319,7 @@ function ViagemCard({ v, rows }: { v: Viagem; rows: Agendamento[] }) {
           {temDiaria && (
             <div className="flex items-center gap-1.5 border-l pl-4">
               <span className="text-muted-foreground uppercase font-semibold">Quilometragem:</span>
-              {kmInformado ? (
-                <span className="text-primary font-bold">
-                  {(agendamentoRef.km_inicial)} KM → {(agendamentoRef.km_final)} KM ({(agendamentoRef.km_final! - agendamentoRef.km_inicial!).toFixed(1)} KM)
-                </span>
-              ) : (
-                <span className="text-muted-foreground">Pendente</span>
-              )}
+              <span className="text-muted-foreground italic">Preenchimento manual no PDF</span>
             </div>
           )}
         </div>

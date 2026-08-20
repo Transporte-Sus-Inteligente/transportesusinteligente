@@ -4,10 +4,10 @@ import { type Viagem } from "@/lib/viagens";
 import { formatarDataBR } from "@/lib/exporters";
 import { getAcompanhantes, type Agendamento } from "@/lib/agendamentos";
 
-export async function gerarFolhaDiariaPDF(viagem: Viagem, valorDiaria: number | null, customKms?: { inicial?: number | null; final?: number | null }): Promise<jsPDF> {
-  const agendamentoRef = viagem.pacientes?.[0];
-  const kmInicial = customKms?.inicial ?? agendamentoRef?.km_inicial;
-  const kmFinal = customKms?.final ?? agendamentoRef?.km_final;
+export async function gerarFolhaDiariaPDF(viagem: Viagem, valorDiaria: number | null): Promise<jsPDF> {
+  // A quilometragem agora é sempre visualmente em branco para preenchimento manual
+  const kmInicial = null;
+  const kmFinal = null;
   const doc = new jsPDF({
     orientation: "landscape",
     unit: "mm",
@@ -93,8 +93,8 @@ export async function gerarFolhaDiariaPDF(viagem: Viagem, valorDiaria: number | 
   doc.setDrawColor(200);
   doc.rect(margin, finalY + 2, 80, 20);
   doc.setFont("helvetica", "normal");
-  doc.text(`KM INICIAL: ${kmInicial != null ? kmInicial : "________________"}`, margin + 2, finalY + 10);
-  doc.text(`KM FINAL:   ${kmFinal != null ? kmFinal : "________________"}`, margin + 2, finalY + 18);
+  doc.text(`KM INICIAL: ______________________`, margin + 2, finalY + 10);
+  doc.text(`KM FINAL:   ______________________`, margin + 2, finalY + 18);
 
   doc.rect(margin + 90, finalY + 2, 80, 20);
   doc.text(`SAÍDA: ${viagem.horario_saida.slice(0,5)}`, margin + 92, finalY + 10);
@@ -118,16 +118,16 @@ export async function gerarFolhaDiariaPDF(viagem: Viagem, valorDiaria: number | 
   return doc;
 }
 
-export async function adicionarFolhaDiariaAoDocumento(doc: jsPDF, viagem: Viagem, valorDiaria: number | null, customKms?: { inicial?: number | null; final?: number | null }): Promise<jsPDF> {
+export async function adicionarFolhaDiariaAoDocumento(doc: jsPDF, viagem: Viagem, valorDiaria: number | null): Promise<jsPDF> {
   const margin = 8;
   const pageWidth = 297;
   const usefulWidth = pageWidth - (margin * 2);
 
   doc.addPage("a4", "landscape");
 
-  const agendamentoRef = viagem.pacientes?.[0];
-  const kmInicial = customKms?.inicial ?? agendamentoRef?.km_inicial;
-  const kmFinal = customKms?.final ?? agendamentoRef?.km_final;
+  // A quilometragem agora é sempre visualmente em branco para preenchimento manual
+  const kmInicial = null;
+  const kmFinal = null;
 
   // Cabeçalho Institucional
   doc.setFont("helvetica", "bold");
@@ -204,8 +204,8 @@ export async function adicionarFolhaDiariaAoDocumento(doc: jsPDF, viagem: Viagem
   doc.setDrawColor(200);
   doc.rect(margin, finalY + 2, 80, 20);
   doc.setFont("helvetica", "normal");
-  doc.text(`KM INICIAL: ${kmInicial != null ? kmInicial : "________________"}`, margin + 2, finalY + 10);
-  doc.text(`KM FINAL:   ${kmFinal != null ? kmFinal : "________________"}`, margin + 2, finalY + 18);
+  doc.text(`KM INICIAL: ______________________`, margin + 2, finalY + 10);
+  doc.text(`KM FINAL:   ______________________`, margin + 2, finalY + 18);
 
   doc.rect(margin + 90, finalY + 2, 80, 20);
   doc.text(`SAÍDA: ${viagem.horario_saida.slice(0,5)}`, margin + 92, finalY + 10);
