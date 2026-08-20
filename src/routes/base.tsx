@@ -649,8 +649,27 @@ function BaseDados() {
                     return;
                   }
                   
-                  setViagemSelecionada(vgs[0]);
-                  setFolhaSaidaOpen(true);
+                  const v = vgs[0];
+                  const agendamentoRef = v.pacientes?.[0];
+                  const temDiaria = agendamentoRef?.possui_diaria;
+
+                  if (temDiaria) {
+                    toast.loading("Gerando documentos conjuntos...");
+                    try {
+                      const doc = gerarFolhaSaidaPDF(v);
+                      await adicionarFolhaDiariaAoDocumento(doc, v, agendamentoRef?.valor_diaria || 0);
+                      doc.save(`Saida_e_Diaria_${v.motorista_nome || "Externo"}_${v.data_viagem}.pdf`);
+                      toast.dismiss();
+                      toast.success("Documentos gerados com sucesso.");
+                    } catch (e) {
+                      console.error(e);
+                      toast.dismiss();
+                      toast.error("Erro ao gerar documentos.");
+                    }
+                  } else {
+                    setViagemSelecionada(v);
+                    setFolhaSaidaOpen(true);
+                  }
                 }}
                 className="h-9 px-4 rounded border border-primary/40 text-primary text-sm font-semibold inline-flex items-center gap-2 hover:bg-primary/5"
               >
