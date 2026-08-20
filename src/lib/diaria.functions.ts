@@ -68,6 +68,4 @@ export const atualizarDiariaViagem = createServerFn({ method: "POST" })
     }
 
     return { success: true };
-
-    return { success: true };
   });
