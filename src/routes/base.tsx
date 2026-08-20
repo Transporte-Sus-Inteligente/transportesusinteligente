@@ -37,9 +37,9 @@ import {
 import { UnidadeCombobox, MunicipioCombobox } from "@/components/UnidadeCombobox";
 import { localizarViagemPorHorarioPaciente, viagensDoVeiculoNaData, type ViagemExistente, agruparViagens, type Viagem, parseViagemId } from "@/lib/viagens";
 import { FolhaSaidaPreviewDialog } from "@/components/FolhaSaidaPreviewDialog";
-import { gerarFolhaDiariaPDF } from "@/lib/folhaDiaria";
 import { FolhaDiariaPreviewDialog } from "@/components/FolhaDiariaPreviewDialog";
-import { atualizarDiariaViagem } from "@/lib/diaria.functions";
+import { gerarFolhaSaidaPDF } from "@/lib/folhaSaida";
+import { gerarFolhaDiariaPDF, adicionarFolhaDiariaAoDocumento } from "@/lib/folhaDiaria";
 
 import { detectarProximidade, MOTIVO_LABEL, type AgendamentoProximo } from "@/lib/proximidade";
 import { useAuth } from "@/lib/auth";
@@ -638,37 +638,42 @@ function BaseDados() {
                   const items = filtered.filter(r => selecionados.has(r.id));
                   const veiculosList = (qc.getQueryData(["veiculos"]) as any[]) || [];
                   const vgs = await agruparViagens(items, veiculosList);
-                  if (vgs.length > 1) {
-                    toast.error("Selecione apenas agendamentos de uma mesma viagem para a folha.");
-                    return;
-                  }
+                  
                   if (vgs.length === 0) {
                     toast.error("Nenhuma viagem identificada nos selecionados.");
                     return;
                   }
+
+                  if (vgs.length > 1) {
+                    toast.error("Selecione apenas agendamentos de uma mesma viagem para imprimir.");
+                    return;
+                  }
                   
                   const v = vgs[0];
-                  const dataFmt = v.data_viagem.split("-").reverse().join("/");
-                  const placa = v.veiculo_placa || "SEM PLACA";
-                  const motorista = v.motorista_nome || "NÃO DEFINIDO";
-                  const total = v.pacientes?.length || 0;
+                  const agendamentoRef = v.pacientes?.[0];
+                  const temDiaria = agendamentoRef?.possui_diaria;
 
-                  if (!confirm(
-                    `DIÁRIA EM LOTE\n\n` +
-                    `Esta alteração será aplicada à:\n` +
-                    `📅 Viagem de: ${dataFmt}\n` +
-                    `👤 Motorista: ${motorista}\n` +
-                    `🚐 Veículo: ${placa}\n` +
-                    `👥 Envolvendo: ${total} paciente(s)\n\n` +
-                    `Deseja prosseguir para a configuração?`
-                  )) return;
-
-                  setViagemSelecionada(v);
-                  setFolhaDiariaOpen(true);
+                  if (temDiaria) {
+                    toast.loading("Gerando documentos conjuntos...");
+                    try {
+                      const doc = gerarFolhaSaidaPDF(v);
+                      await adicionarFolhaDiariaAoDocumento(doc, v, agendamentoRef?.valor_diaria || 0);
+                      doc.save(`Saida_e_Diaria_${v.motorista_nome || "Externo"}_${v.data_viagem}.pdf`);
+                      toast.dismiss();
+                      toast.success("Documentos gerados com sucesso.");
+                    } catch (e) {
+                      console.error(e);
+                      toast.dismiss();
+                      toast.error("Erro ao gerar documentos.");
+                    }
+                  } else {
+                    setViagemSelecionada(v);
+                    setFolhaSaidaOpen(true);
+                  }
                 }}
                 className="h-9 px-4 rounded border border-primary/40 text-primary text-sm font-semibold inline-flex items-center gap-2 hover:bg-primary/5"
               >
-                <ClipboardList className="h-4 w-4" /> Diária ({selecionados.size})
+                <ClipboardList className="h-4 w-4" /> Gerar documentos ({selecionados.size})
               </button>
             </div>
 

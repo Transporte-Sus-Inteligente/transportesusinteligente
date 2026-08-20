@@ -121,6 +121,7 @@ function MotoristasPage() {
                       {m.observacoes && <div className="text-[11px] text-muted-foreground">{m.observacoes}</div>}
                     </td>
                     <td className="px-4 py-3 font-mono text-xs">{m.cpf ? formatarCPFMot(m.cpf) : "—"}</td>
+                    <td className="px-4 py-3 text-xs">{m.matricula || "—"}</td>
                     <td className="px-4 py-3 font-mono text-xs">{m.cnh || "—"}</td>
                     <td className="px-4 py-3 text-xs">{m.telefone || "—"}</td>
                     <td className="px-4 py-3">
@@ -185,6 +186,7 @@ function MotoristaDialog({ motorista, onClose, onSaved }: { motorista: Motorista
   const [nome, setNome] = useState(motorista?.nome ?? "");
   const [cpf, setCpf] = useState(motorista?.cpf ? formatarCPFMot(motorista.cpf) : "");
   const [cnh, setCnh] = useState(motorista?.cnh ?? "");
+  const [matricula, setMatricula] = useState(motorista?.matricula ?? "");
   const [telefone, setTelefone] = useState(motorista?.telefone ?? "");
   const [observacoes, setObservacoes] = useState(motorista?.observacoes ?? "");
   const [ativo, setAtivo] = useState(motorista?.ativo ?? true);
@@ -195,10 +197,10 @@ function MotoristaDialog({ motorista, onClose, onSaved }: { motorista: Motorista
     setSaving(true);
     try {
       if (motorista) {
-        await atualizarMotorista(motorista.id, { nome, cpf: cpf || null, cnh: cnh || null, telefone: telefone || null, observacoes: observacoes || null, ativo });
+        await atualizarMotorista(motorista.id, { nome, cpf: cpf || null, cnh: cnh || null, matricula: matricula || null, telefone: telefone || null, observacoes: observacoes || null, ativo });
         toast.success("Motorista atualizado.");
       } else {
-        await criarMotorista({ nome, cpf: cpf || null, cnh: cnh || null, telefone: telefone || null, observacoes: observacoes || null, ativo });
+        await criarMotorista({ nome, cpf: cpf || null, cnh: cnh || null, matricula: matricula || null, telefone: telefone || null, observacoes: observacoes || null, ativo });
         toast.success("Motorista cadastrado.");
       }
       onSaved();
@@ -219,7 +221,10 @@ function MotoristaDialog({ motorista, onClose, onSaved }: { motorista: Motorista
             <Field label="CPF"><input className="i" value={cpf} onChange={(e) => setCpf(e.target.value)} placeholder="000.000.000-00" /></Field>
             <Field label="CNH"><input className="i" value={cnh} onChange={(e) => setCnh(e.target.value)} /></Field>
           </div>
-          <Field label="Telefone"><input className="i" value={telefone} onChange={(e) => setTelefone(e.target.value)} /></Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Matrícula"><input className="i" value={matricula} onChange={(e) => setMatricula(e.target.value)} /></Field>
+            <Field label="Telefone"><input className="i" value={telefone} onChange={(e) => setTelefone(e.target.value)} /></Field>
+          </div>
           <Field label="Observações"><textarea className="i min-h-16" value={observacoes} onChange={(e) => setObservacoes(e.target.value)} /></Field>
           <label className="inline-flex items-center gap-2 text-xs">
             <input type="checkbox" checked={ativo} onChange={(e) => setAtivo(e.target.checked)} />
