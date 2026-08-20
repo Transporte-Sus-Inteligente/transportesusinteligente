@@ -59,22 +59,30 @@ async function desenharModeloInstitucional(doc: jsPDF, viagem: Viagem, valorDiar
   // const pageHeight = 297;
   const usefulWidth = pageWidth - (margin * 2);
 
-  // 1. TIMBRADO E CABEÇALHO (Brasão centralizado e identificação)
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(12);
-  doc.text("ESTADO DO RIO DE JANEIRO", pageWidth / 2, 15, { align: "center" });
-  doc.text("PREFEITURA MUNICIPAL DE BARRA DO PIRAÍ", pageWidth / 2, 20, { align: "center" });
-  doc.setFontSize(10);
-  doc.text("SECRETARIA MUNICIPAL DE SAÚDE", pageWidth / 2, 25, { align: "center" });
-  doc.setFont("helvetica", "normal");
-  doc.text("DEPARTAMENTO DE TRANSPORTES", pageWidth / 2, 30, { align: "center" });
+  // 1. TIMBRADO E CABEÇALHO (Brasão oficial centralizado e identificação)
+  const logo = await carregarLogo();
+  if (logo) {
+    const logoW = 80;
+    const logoH = 16; // proporção original 700x140 (5:1)
+    doc.addImage(logo, "PNG", (pageWidth - logoW) / 2, 8, logoW, logoH);
+  }
 
-  doc.line(margin, 35, pageWidth - margin, 35);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(11);
+  doc.text("ESTADO DO RIO DE JANEIRO", pageWidth / 2, 29, { align: "center" });
+  doc.text("PREFEITURA MUNICIPAL DE BARRA DO PIRAÍ", pageWidth / 2, 34, { align: "center" });
+  doc.setFontSize(10);
+  doc.text("SECRETARIA MUNICIPAL DE SAÚDE", pageWidth / 2, 39, { align: "center" });
+  doc.setFont("helvetica", "normal");
+  doc.text("DEPARTAMENTO DE TRANSPORTES", pageWidth / 2, 44, { align: "center" });
+
+  doc.line(margin, 48, pageWidth - margin, 48);
 
   // Título do Documento
   doc.setFont("helvetica", "bold");
   doc.setFontSize(14);
-  doc.text("REQUERIMENTO DE DIÁRIAS / SOLICITAÇÃO", pageWidth / 2, 45, { align: "center" });
+  doc.text("REQUERIMENTO DE DIÁRIAS / SOLICITAÇÃO", pageWidth / 2, 56, { align: "center" });
+
 
   // 2. IDENTIFICAÇÃO DO SERVIDOR / MOTORISTA (Preenchimento Automático)
   let y = 55;
