@@ -1,15 +1,17 @@
 import { createServerFn } from "@tanstack/react-start";
-import { supabase } from "@/integrations/supabase/client";
 import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export const atualizarDiariaViagem = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((data) => z.object({
     ids: z.array(z.string()),
     possuiDiaria: z.boolean(),
     valorDiaria: z.number().nullable(),
     usuario: z.string(),
   }).parse(data))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    const { supabase } = context;
     const { ids, possuiDiaria, valorDiaria, usuario } = data;
     
     const agora = new Date().toISOString();
