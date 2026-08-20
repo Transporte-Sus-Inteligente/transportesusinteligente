@@ -121,6 +121,7 @@ function MotoristasPage() {
                       {m.observacoes && <div className="text-[11px] text-muted-foreground">{m.observacoes}</div>}
                     </td>
                     <td className="px-4 py-3 font-mono text-xs">{m.cpf ? formatarCPFMot(m.cpf) : "—"}</td>
+                    <td className="px-4 py-3 text-xs">{m.matricula || "—"}</td>
                     <td className="px-4 py-3 font-mono text-xs">{m.cnh || "—"}</td>
                     <td className="px-4 py-3 text-xs">{m.telefone || "—"}</td>
                     <td className="px-4 py-3">
