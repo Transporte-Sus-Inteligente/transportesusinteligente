@@ -215,7 +215,7 @@ function ViagemCard({ v, rows }: { v: Viagem; rows: Agendamento[] }) {
       }
 
       toast.loading("Gerando documentos conjuntos...");
-      const doc = gerarFolhaSaidaPDF(v);
+      const doc = await gerarFolhaSaidaPDF(v);
       await adicionarFolhaDiariaAoDocumento(doc, v, valorDiaria || 0);
       doc.save(`Saida_e_Diaria_${v.motorista_nome || "Externo"}_${v.data_viagem}.pdf`);
       toast.dismiss();
