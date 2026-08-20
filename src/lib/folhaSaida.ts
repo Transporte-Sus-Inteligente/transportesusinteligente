@@ -171,7 +171,7 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
       styles: {
         font: "helvetica",
         fontSize: 7.5,
-        cellPadding: { top: 1.2, right: 1.5, bottom: 1.2, left: 1.5 },
+        cellPadding: { top: 1.5, right: 1.5, bottom: 1.5, left: 1.5 },
         valign: "middle",
         textColor: 0,
         lineColor: 0,
