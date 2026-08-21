@@ -48,11 +48,18 @@ export function AdicionarAgendadosViagemDialog({ viagem, rows, motoristaId, loca
     [viagem.municipio_destino_principal],
   );
 
-  /** Todos os agendamentos da MESMA DATA, ativos e ainda sem viagem. */
+  /** 
+   * Todos os agendamentos da MESMA DATA, ativos e ainda sem viagem.
+   * A lista 'rows' injetada deve estar sempre atualizada via TanStack Query.
+   */
   const naData = useMemo(
     () =>
       rows.filter(
-        (r) => r.data_viagem === viagem.data_viagem && r.status !== "Cancelado" && !r.veiculo_id,
+        (r) => 
+          r.data_viagem === viagem.data_viagem && 
+          r.status !== "Cancelado" && 
+          r.status !== "Faltou" &&
+          !r.veiculo_id,
       ),
     [rows, viagem.data_viagem],
   );

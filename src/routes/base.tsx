@@ -196,6 +196,7 @@ function BaseDados() {
       const temTransporte = !!(r.veiculo_id || r.veiculo_placa);
       if (aba === "pendentes" && temTransporte) return false;
       if (aba === "alocados" && !temTransporte) return false;
+      if (r.status === "Cancelado") return false;
 
       // 3. Filtros Excel (Sets)
       if (filtrosMun.size > 0 && !filtrosMun.has(r.municipio_destino || "")) return false;
