@@ -569,6 +569,7 @@ function BaseDados() {
         <DataFlatTable 
           rows={filtered}
           originalRows={rows.filter(r => r.data_viagem === data)}
+          aba={aba}
           selecionados={selecionados}
           onToggleSel={toggleSel}
           setSelecionados={setSelecionados}
@@ -1653,7 +1654,7 @@ function DateNavigator({ data, onDateChange, agendamentos }: {
 /**
  * Tabela Plana Única por Data
  */
-function DataFlatTable({ 
+function DataFlatTable(props: { 
   rows, 
   originalRows,
   selecionados, 
@@ -1670,6 +1671,7 @@ function DataFlatTable({
 
   rows: Agendamento[]; 
   originalRows: Agendamento[];
+  aba: "pendentes" | "alocados" | "todos";
   selecionados: Set<string>; 
   onToggleSel: (id: string) => void;
   setSelecionados: React.Dispatch<React.SetStateAction<Set<string>>>;
@@ -1688,6 +1690,21 @@ function DataFlatTable({
   ordenacao: { coluna: "horario" | "paciente"; direcao: "asc" | "desc" };
   onSetOrdenacao: (v: { coluna: "horario" | "paciente"; direcao: "asc" | "desc" }) => void;
 }) {
+  const { 
+    rows, 
+    originalRows, 
+    aba,
+    selecionados, 
+    onToggleSel, 
+    setSelecionados,
+    onEditar,
+    onDefinirTransporte,
+    onCancelar,
+    onRetirar,
+    filtros,
+    ordenacao,
+    onSetOrdenacao 
+  } = props;
   // Opções para os filtros baseadas no que está visível na aba (respeitando a lógica da aba)
   const rowsAba = useMemo(() => {
     return originalRows.filter((r) => {
