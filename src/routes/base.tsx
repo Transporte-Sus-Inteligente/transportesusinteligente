@@ -2142,6 +2142,7 @@ function RetirarViagemDialog({
   onClose: () => void;
   onDone: (idsOk: string[]) => void;
 }) {
+  const qc = useQueryClient();
   const [salvando, setSalvando] = useState(false);
   const lote = pacientes.length > 1;
 
