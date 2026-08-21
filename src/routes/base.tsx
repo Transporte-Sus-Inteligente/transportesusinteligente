@@ -196,6 +196,7 @@ function BaseDados() {
       const temTransporte = !!(r.veiculo_id || r.veiculo_placa);
       if (aba === "pendentes" && temTransporte) return false;
       if (aba === "alocados" && !temTransporte) return false;
+      if (r.status === "Cancelado") return false;
 
       // 3. Filtros Excel (Sets)
       if (filtrosMun.size > 0 && !filtrosMun.has(r.municipio_destino || "")) return false;
@@ -942,6 +943,7 @@ function EditDialog({ row, onClose, rows }: { row: Agendamento; onClose: () => v
 }
 
 function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => void }) {
+  const qc = useQueryClient();
   const { isAdmin, isLogistica } = useAuth();
   const podeForcar = isAdmin || isLogistica;
   const { data: veiculos = [] } = useQuery({ queryKey: ["veiculos"], queryFn: listarVeiculos });
@@ -1142,6 +1144,9 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
         necessita_acompanhante: acomp.length > 0,
       });
       toast.success("Logística atualizada (veículo + motorista).");
+      // Fonte de verdade única: Invalidação global do cache TanStack Query.
+      // Isso força o refetch imediato e sincroniza todos os componentes dependentes (dropdowns, listas, KPIs).
+      await qc.invalidateQueries({ queryKey: ["agendamentos"] });
       onClose();
     } catch (e) { toast.error((e as Error).message); }
     finally { setSaving(false); }
@@ -2138,6 +2143,7 @@ function RetirarViagemDialog({
   onClose: () => void;
   onDone: (idsOk: string[]) => void;
 }) {
+  const qc = useQueryClient();
   const [salvando, setSalvando] = useState(false);
   const lote = pacientes.length > 1;
 
@@ -2151,10 +2157,14 @@ function RetirarViagemDialog({
         );
         if (res.ok.length > 0) toast.success(`${res.ok.length} paciente(s) retirado(s) da viagem.`);
         if (res.erros.length > 0) toast.error(`Falha em ${res.erros.length}: ${res.erros[0]?.mensagem ?? ""}`);
+        // Forçar atualização do cache global
+        await qc.invalidateQueries({ queryKey: ["agendamentos"] });
         onDone(res.ok);
       } else {
         const p = pacientes[0]!;
         await retirarDaViagem(p.id);
+        // Forçar atualização do cache global
+        await qc.invalidateQueries({ queryKey: ["agendamentos"] });
         toast.success(`${p.nome_paciente} retirado(a) da viagem. Agendamento mantido.`);
         onDone([p.id]);
       }

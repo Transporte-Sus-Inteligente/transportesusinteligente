@@ -273,7 +273,15 @@ function ViagemDetalhe() {
           </button>
         </div>
         {adicionando && (
-          <AdicionarAgendadosViagemDialog viagem={viagem as any} rows={rows} onClose={() => setAdicionando(false)} />
+          <AdicionarAgendadosViagemDialog 
+            viagem={viagem as any} 
+            rows={rows} 
+            onClose={async () => {
+              setAdicionando(false);
+              await qc.invalidateQueries({ queryKey: ["agendamentos"] });
+              await qc.refetchQueries({ queryKey: ["agendamentos"] });
+            }} 
+          />
         )}
         <p className="text-[11px] text-gray-600 mb-2 italic">
           Detalhes por paciente, ordenados conforme a rota sugerida.

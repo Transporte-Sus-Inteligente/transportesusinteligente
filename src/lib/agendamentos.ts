@@ -307,13 +307,25 @@ export async function atualizarAgendamento(id: string, patch: AgendamentoUpdate)
     finalPatch.idade = calcularIdade(patch.data_nascimento);
   }
 
-  const { data, error } = await supabase
+  const query = supabase
     .from("agendamentos")
     .update(finalPatch)
-    .eq("id", id)
-    .select()
-    .single();
-  if (error) throw error;
+    .eq("id", id);
+
+  // Garantia de atomicidade: se estiver tentando alocar um veículo,
+  // só permite se o campo 'veiculo_id' ainda estiver nulo.
+  if (finalPatch.veiculo_id !== undefined && finalPatch.veiculo_id !== null) {
+    query.is("veiculo_id", null);
+  }
+
+  const { data, error } = await query.select().single();
+
+  if (error) {
+    if (finalPatch.veiculo_id !== undefined && finalPatch.veiculo_id !== null && error.code === "PGRST116") {
+      throw new Error("Este agendamento já foi incluído em outra viagem por outro operador.");
+    }
+    throw error;
+  }
 
   await supabase.from("historico_alteracoes").insert({
     agendamento_id: id,
@@ -440,46 +452,44 @@ export async function associarAgendamentosAViagem(
 
   for (const id of ids) {
     try {
-      // 1. Revalidação atômica no backend (Concorrência)
-      const { data: anterior, error: errAnterior } = await supabase
+      // 1. UPDATE condicional atômico no banco (WHERE veiculo_id IS NULL)
+      // Isso impede que dois operadores aloquem o mesmo agendamento simultaneamente.
+      const { data: updatedRows, error: updateError } = await supabase
         .from("agendamentos")
-        .select("id, nome_paciente, veiculo_id, status")
+        .update({
+          veiculo_id: viagem.veiculo_id,
+          veiculo: viagem.veiculo,
+          veiculo_placa: viagem.veiculo_placa,
+          motorista_id: viagem.motorista_id,
+          motorista_nome: viagem.motorista_nome,
+          motorista_telefone: viagem.motorista_telefone,
+          modo_motorista: viagem.modo_motorista ?? "motorista_definido",
+          horario_saida: viagem.horario_saida,
+          horario_retorno_previsto: viagem.horario_retorno_previsto,
+          local_saida: viagem.local_saida,
+          status: "Veiculo definido" as StatusAgendamento,
+          atualizado_por: usuario,
+          ...(viagem.observacao_viagem ? { observacao_viagem: viagem.observacao_viagem } : {})
+        })
         .eq("id", id)
-        .single();
+        .is("veiculo_id", null) // Garantia de atomicidade: só atualiza se ainda estiver livre
+        .select("id, nome_paciente, status");
 
-      if (errAnterior) throw errAnterior;
-      if (!anterior) throw new Error("Agendamento não encontrado.");
+      if (updateError) throw updateError;
       
-      // Se já possui veiculo_id, outro usuário alocou primeiro
-      if (anterior.veiculo_id) {
-        throw new Error(`Este agendamento (${anterior.nome_paciente}) já foi incluído em outra viagem por outro operador.`);
+      // Se nenhuma linha foi afetada, significa que o WHERE falhou (já alocado)
+      if (!updatedRows || updatedRows.length === 0) {
+        throw new Error(`Este agendamento já foi incluído em outra viagem por outro operador.`);
       }
 
-      const patch: AgendamentoUpdate = {
-        veiculo_id: viagem.veiculo_id,
-        veiculo: viagem.veiculo,
-        veiculo_placa: viagem.veiculo_placa,
-        motorista_id: viagem.motorista_id,
-        motorista_nome: viagem.motorista_nome,
-        motorista_telefone: viagem.motorista_telefone,
-        modo_motorista: viagem.modo_motorista ?? "motorista_definido",
-        horario_saida: viagem.horario_saida,
-        horario_retorno_previsto: viagem.horario_retorno_previsto,
-        local_saida: viagem.local_saida,
-        status: "Veiculo definido" as StatusAgendamento,
-        atualizado_por: usuario,
-      };
-      if (viagem.observacao_viagem) patch.observacao_viagem = viagem.observacao_viagem;
-
-      const { error } = await supabase.from("agendamentos").update(patch).eq("id", id);
-      if (error) throw error;
+      const atual = updatedRows[0];
 
       await supabase.from("historico_alteracoes").insert({
         agendamento_id: id,
         usuario_responsavel: usuario,
         acao: "Paciente adicionado à viagem",
-        dados_anteriores: { veiculo_id: anterior.veiculo_id, status: anterior.status } as never,
-        dados_novos: patch as never,
+        dados_anteriores: { veiculo_id: null } as never,
+        dados_novos: { ...viagem, status: "Veiculo definido" } as never,
       });
 
       resultado.ok.push(id);
