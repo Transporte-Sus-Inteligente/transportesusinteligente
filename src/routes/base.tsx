@@ -125,12 +125,24 @@ function BaseDados() {
 
   const [aba, setAba] = useState<"pendentes" | "alocados" | "todos">("pendentes");
   
+  // Limpar filtros de coluna ao trocar de aba para garantir que as opções do dropdown 
+  // e as linhas exibidas correspondam ao universo da aba atual.
+  useEffect(() => {
+    setFiltrosMun(new Set());
+    setFiltrosHor(new Set());
+    setFiltrosUni(new Set());
+    setFiltrosSit(new Set());
+    setFiltrosBai(new Set());
+    setFiltrosPac(new Set());
+  }, [aba]);
+
   // Filtros tipo Excel (Sets de valores selecionados)
   const [filtrosMun, setFiltrosMun] = useState<Set<string>>(new Set());
   const [filtrosHor, setFiltrosHor] = useState<Set<string>>(new Set());
   const [filtrosUni, setFiltrosUni] = useState<Set<string>>(new Set());
   const [filtrosSit, setFiltrosSit] = useState<Set<string>>(new Set());
   const [filtrosBai, setFiltrosBai] = useState<Set<string>>(new Set());
+
 
   const [importOpen, setImportOpen] = useState(false);
   const [paciente, setPaciente] = useState("");
