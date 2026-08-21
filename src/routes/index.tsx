@@ -1,3 +1,226 @@
+/**
+ * TESTE FINAL — NÃO ALTERAR MAIS ANTES DE VALIDAR NA INTERFACE
+ * 
+ * A implementação foi informada como concluída.
+ * 
+ * Agora NÃO faça nova refatoração.
+ * 
+ * Precisamos somente testar o comportamento REAL na aplicação publicada.
+ * 
+ * 1. TESTE PRINCIPAL DO DROPDOWN
+ * 
+ * Escolher uma data real com pelo menos 10 agendamentos ainda sem veículo.
+ * 
+ * Abrir uma viagem.
+ * 
+ * Confirmar inicialmente:
+ * 
+ * 10 disponíveis
+ * 
+ * Selecionar e SALVAR 3 pacientes.
+ * 
+ * Sem F5 e sem trocar de página, abrir novamente o dropdown.
+ * 
+ * Resultado obrigatório:
+ * 
+ * 7 disponíveis
+ * 
+ * Pesquisar pelo nome dos 3 pacientes alocados.
+ * 
+ * Resultado:
+ * 
+ * nenhum deles pode aparecer.
+ * 
+ * Depois selecionar e salvar mais 2.
+ * 
+ * Abrir novamente.
+ * 
+ * Resultado:
+ * 
+ * 5 disponíveis
+ * 
+ * Pesquisar os 5 já alocados.
+ * 
+ * Resultado:
+ * 
+ * nenhum aparece.
+ * 
+ * 2. TESTE DE RETIRADA
+ * 
+ * Retirar da viagem 1 dos pacientes anteriormente alocados.
+ * 
+ * Sem F5, abrir novamente o seletor.
+ * 
+ * Resultado:
+ * 
+ * 6 disponíveis
+ * 
+ * O paciente retirado deve voltar a aparecer.
+ * 
+ * Sequência obrigatória:
+ * 
+ * 10 → 7 → 5 → 6
+ * 
+ * Se isso não acontecer na interface publicada, o problema NÃO está resolvido.
+ * 
+ * 3. TESTAR PERSISTÊNCIA
+ * 
+ * Depois do resultado anterior:
+ * 
+ * recarregar a página.
+ * 
+ * O dropdown deve continuar mostrando somente os 6 efetivamente disponíveis.
+ * 
+ * Não pode depender somente de estado local.
+ * 
+ * 4. MESMO PACIENTE COM DOIS AGENDAMENTOS
+ * 
+ * Encontrar/criar cenário de teste em que o mesmo paciente possua dois agendamento.id.
+ * 
+ * Alocar apenas um.
+ * 
+ * Resultado:
+ * 
+ * o agendamento alocado desaparece;
+ * 
+ * o outro continua disponível.
+ * 
+ * Confirmar que o filtro utiliza agendamento.id, e não paciente_id.
+ * 
+ * 5. STATUS
+ * 
+ * Confirmar no dropdown:
+ * 
+ * Agendado + sem viagem → aparece
+ * 
+ * Confirmado + sem viagem → aparece
+ * 
+ * Faltou → não aparece
+ * 
+ * Cancelado → não aparece
+ * 
+ * IMPORTANTE:
+ * 
+ * Cancelado e Faltou devem ser ocultados do DROPDOWN de alocação.
+ * 
+ * Isso NÃO significa excluir esses registros da aba:
+ * 
+ * Todos
+ * 
+ * Aba Todos deve continuar permitindo consulta histórica dos agendamentos, inclusive cancelados e faltas.
+ * 
+ * Não esconder registros históricos da Base de Dados.
+ * 
+ * 6. VERIFICAR AS ABAS DA /BASE
+ * 
+ * Após as mudanças recentes, confirmar:
+ * 
+ * Pendentes
+ * 
+ * Somente registros correspondentes à regra operacional dessa aba.
+ * 
+ * Alocados
+ * 
+ * Registros efetivamente alocados.
+ * 
+ * Todos
+ * 
+ * Todos os agendamentos da data, inclusive:
+ * 
+ * Agendado
+ * 
+ * Confirmado
+ * 
+ * Faltou
+ * 
+ * Cancelado
+ * 
+ * demais status válidos
+ * 
+ * Não utilizar o mesmo filtro do dropdown na aba Todos.
+ * 
+ * 7. CACHE
+ * 
+ * Confirmar que após:
+ * 
+ * associar paciente;
+ * 
+ * retirar paciente;
+ * 
+ * a query que realmente alimenta o dropdown é invalidada/refeita.
+ * 
+ * Não basta existir:
+ * 
+ * invalidateQueries(['agendamentos'])
+ * 
+ * no código.
+ * 
+ * Demonstrar que o dropdown recebe os novos dados do banco imediatamente.
+ * 
+ * 8. CONCORRÊNCIA
+ * 
+ * Fazer teste com duas sessões.
+ * 
+ * Ambas tentam alocar o mesmo agendamento.id.
+ * 
+ * Resultado:
+ * 
+ * apenas uma consegue;
+ * 
+ * a segunda recebe mensagem amigável;
+ * 
+ * nenhuma duplicidade;
+ * 
+ * a segunda interface remove o paciente da lista após atualizar.
+ * 
+ * Se PGRST116 representar simplesmente “nenhuma linha atualizada porque outro operador já alocou”, tratar isso como conflito operacional esperado.
+ * 
+ * Não mostrar erro técnico PGRST116 ao usuário.
+ * 
+ * Mensagem:
+ * 
+ * Este agendamento já foi incluído em outra viagem por outro operador.
+ * 
+ * 9. TESTING AGENT
+ * 
+ * Executar Testing Agent.
+ * 
+ * Neste caso ele é necessário porque o defeito anterior persistiu mesmo após a primeira implementação.
+ * 
+ * Testar especialmente:
+ * 
+ * 10 → 7 → 5 → 6 sem F5.
+ * 
+ * ENTREGA
+ * 
+ * Responder somente com resultados concretos:
+ * 
+ * Resultado do teste 10 → 7.
+ * 
+ * Resultado do teste 7 → 5.
+ * 
+ * Resultado do teste 5 → 6.
+ * 
+ * Se os pacientes alocados desapareceram também da pesquisa pelo nome.
+ * 
+ * Resultado após F5.
+ * 
+ * Resultado com dois agendamentos do mesmo paciente.
+ * 
+ * Confirmação de que Confirmado sem viagem continua disponível.
+ * 
+ * Confirmação de que Cancelado/Faltou não aparecem no dropdown.
+ * 
+ * Confirmação de que Cancelado/Faltou continuam visíveis em Todos.
+ * 
+ * Resultado do teste com dois operadores.
+ * 
+ * Resultado do Testing Agent.
+ * 
+ * NÃO fazer novas alterações se todos esses testes passarem.
+ * 
+ * O critério de aceite é o comportamento da aplicação publicada, não apenas o código.
+ */
 import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
