@@ -2155,6 +2155,8 @@ function RetirarViagemDialog({
         );
         if (res.ok.length > 0) toast.success(`${res.ok.length} paciente(s) retirado(s) da viagem.`);
         if (res.erros.length > 0) toast.error(`Falha em ${res.erros.length}: ${res.erros[0]?.mensagem ?? ""}`);
+        // Forçar atualização do cache global
+        await qc.invalidateQueries({ queryKey: ["agendamentos"] });
         onDone(res.ok);
       } else {
         const p = pacientes[0]!;
