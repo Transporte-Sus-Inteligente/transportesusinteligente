@@ -320,7 +320,12 @@ export async function atualizarAgendamento(id: string, patch: AgendamentoUpdate)
 
   const { data, error } = await query.select().single();
 
-  if (error) throw error;
+  if (error) {
+    if (finalPatch.veiculo_id !== undefined && finalPatch.veiculo_id !== null && error.code === "PGRST116") {
+      throw new Error("Este agendamento já foi incluído em outra viagem por outro operador.");
+    }
+    throw error;
+  }
 
   await supabase.from("historico_alteracoes").insert({
     agendamento_id: id,
