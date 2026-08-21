@@ -1654,9 +1654,10 @@ function DateNavigator({ data, onDateChange, agendamentos }: {
 /**
  * Tabela Plana Única por Data
  */
-function DataFlatTable(props: { 
+function DataFlatTable({ 
   rows, 
   originalRows,
+  aba,
   selecionados, 
   onToggleSel, 
   setSelecionados,
@@ -1668,7 +1669,6 @@ function DataFlatTable(props: {
   ordenacao,
   onSetOrdenacao
 }: { 
-
   rows: Agendamento[]; 
   originalRows: Agendamento[];
   aba: "pendentes" | "alocados" | "todos";
@@ -1690,21 +1690,6 @@ function DataFlatTable(props: {
   ordenacao: { coluna: "horario" | "paciente"; direcao: "asc" | "desc" };
   onSetOrdenacao: (v: { coluna: "horario" | "paciente"; direcao: "asc" | "desc" }) => void;
 }) {
-  const { 
-    rows, 
-    originalRows, 
-    aba,
-    selecionados, 
-    onToggleSel, 
-    setSelecionados,
-    onEditar,
-    onDefinirTransporte,
-    onCancelar,
-    onRetirar,
-    filtros,
-    ordenacao,
-    onSetOrdenacao 
-  } = props;
   // Opções para os filtros baseadas no que está visível na aba (respeitando a lógica da aba)
   const rowsAba = useMemo(() => {
     return originalRows.filter((r) => {
