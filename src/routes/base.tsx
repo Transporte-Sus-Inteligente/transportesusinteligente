@@ -206,8 +206,10 @@ function BaseDados() {
 
       // 2. Abas (Pendentes / Alocados / Todos)
       const temTransporte = !!(r.veiculo_id || r.veiculo_placa);
-      if (aba === "pendentes" && temTransporte) return false;
-      if (aba === "alocados" && !temTransporte) return false;
+      const motoristaFaltando = motoristaPendente(r);
+      
+      if (aba === "pendentes" && (temTransporte && !motoristaFaltando)) return false;
+      if (aba === "alocados" && (!temTransporte || motoristaFaltando)) return false;
       if (r.status === "Cancelado") return false;
 
       // 3. Filtros Excel (Sets)
@@ -1706,8 +1708,10 @@ function DataFlatTable({
   const rowsAba = useMemo(() => {
     return originalRows.filter((r) => {
       const temTransporte = !!(r.veiculo_id || r.veiculo_placa);
-      if (aba === "pendentes" && temTransporte) return false;
-      if (aba === "alocados" && !temTransporte) return false;
+      const motoristaFaltando = motoristaPendente(r);
+      
+      if (aba === "pendentes" && (temTransporte && !motoristaFaltando)) return false;
+      if (aba === "alocados" && (!temTransporte || motoristaFaltando)) return false;
       if (r.status === "Cancelado") return false;
       return true;
     });
