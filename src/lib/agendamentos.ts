@@ -440,11 +440,20 @@ export async function associarAgendamentosAViagem(
 
   for (const id of ids) {
     try {
+      // 1. Revalidação atômica no backend (Concorrência)
       const { data: anterior, error: errAnterior } = await supabase
-        .from("agendamentos").select("*").eq("id", id).single();
+        .from("agendamentos")
+        .select("id, nome_paciente, veiculo_id, status")
+        .eq("id", id)
+        .single();
+
       if (errAnterior) throw errAnterior;
       if (!anterior) throw new Error("Agendamento não encontrado.");
-      if (anterior.veiculo_id) throw new Error("Agendamento já está associado a uma viagem.");
+      
+      // Se já possui veiculo_id, outro usuário alocou primeiro
+      if (anterior.veiculo_id) {
+        throw new Error(`Este agendamento (${anterior.nome_paciente}) já foi incluído em outra viagem por outro operador.`);
+      }
 
       const patch: AgendamentoUpdate = {
         veiculo_id: viagem.veiculo_id,
