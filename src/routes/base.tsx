@@ -1143,6 +1143,8 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
         necessita_acompanhante: acomp.length > 0,
       });
       toast.success("Logística atualizada (veículo + motorista).");
+      await qc.invalidateQueries({ queryKey: ["agendamentos"] });
+      await qc.refetchQueries({ queryKey: ["agendamentos"] });
       onClose();
     } catch (e) { toast.error((e as Error).message); }
     finally { setSaving(false); }
