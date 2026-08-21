@@ -112,8 +112,8 @@ export function AdicionarAgendadosViagemDialog({ viagem, rows, motoristaId, loca
   const capacidade = viagem.veiculo?.capacidade ?? null;
   const restantes = capacidade === null ? null : Math.max(0, capacidade - ocupados);
 
-  const selecionados = naData.filter((r) => sel.has(r.id));
-  const lugaresSelecionados = selecionados.reduce((s, r) => s + lugaresDeAgendamento(r), 0);
+  const selecionados = useMemo(() => naData.filter((r) => sel.has(r.id)), [naData, sel]);
+  const lugaresSelecionados = useMemo(() => selecionados.reduce((s, r) => s + lugaresDeAgendamento(r), 0), [selecionados]);
   const excedeu = restantes !== null && lugaresSelecionados > restantes;
 
   const outrosMunicipios = selecionados.filter((r) => norm(r.municipio_destino) !== municipioViagem);
