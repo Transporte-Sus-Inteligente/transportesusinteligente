@@ -125,12 +125,24 @@ function BaseDados() {
 
   const [aba, setAba] = useState<"pendentes" | "alocados" | "todos">("pendentes");
   
+  // Limpar filtros de coluna ao trocar de aba para garantir que as opções do dropdown 
+  // e as linhas exibidas correspondam ao universo da aba atual.
+  useEffect(() => {
+    setFiltrosMun(new Set());
+    setFiltrosHor(new Set());
+    setFiltrosUni(new Set());
+    setFiltrosSit(new Set());
+    setFiltrosBai(new Set());
+    setFiltrosPac(new Set());
+  }, [aba]);
+
   // Filtros tipo Excel (Sets de valores selecionados)
   const [filtrosMun, setFiltrosMun] = useState<Set<string>>(new Set());
   const [filtrosHor, setFiltrosHor] = useState<Set<string>>(new Set());
   const [filtrosUni, setFiltrosUni] = useState<Set<string>>(new Set());
   const [filtrosSit, setFiltrosSit] = useState<Set<string>>(new Set());
   const [filtrosBai, setFiltrosBai] = useState<Set<string>>(new Set());
+
 
   const [importOpen, setImportOpen] = useState(false);
   const [paciente, setPaciente] = useState("");
@@ -194,8 +206,10 @@ function BaseDados() {
 
       // 2. Abas (Pendentes / Alocados / Todos)
       const temTransporte = !!(r.veiculo_id || r.veiculo_placa);
-      if (aba === "pendentes" && temTransporte) return false;
-      if (aba === "alocados" && !temTransporte) return false;
+      const motoristaFaltando = motoristaPendente(r);
+      
+      if (aba === "pendentes" && (temTransporte && !motoristaFaltando)) return false;
+      if (aba === "alocados" && (!temTransporte || motoristaFaltando)) return false;
       if (r.status === "Cancelado") return false;
 
       // 3. Filtros Excel (Sets)
@@ -569,6 +583,7 @@ function BaseDados() {
         <DataFlatTable 
           rows={filtered}
           originalRows={rows.filter(r => r.data_viagem === data)}
+          aba={aba}
           selecionados={selecionados}
           onToggleSel={toggleSel}
           setSelecionados={setSelecionados}
@@ -1656,6 +1671,7 @@ function DateNavigator({ data, onDateChange, agendamentos }: {
 function DataFlatTable({ 
   rows, 
   originalRows,
+  aba,
   selecionados, 
   onToggleSel, 
   setSelecionados,
@@ -1667,9 +1683,9 @@ function DataFlatTable({
   ordenacao,
   onSetOrdenacao
 }: { 
-
   rows: Agendamento[]; 
   originalRows: Agendamento[];
+  aba: "pendentes" | "alocados" | "todos";
   selecionados: Set<string>; 
   onToggleSel: (id: string) => void;
   setSelecionados: React.Dispatch<React.SetStateAction<Set<string>>>;
@@ -1688,10 +1704,22 @@ function DataFlatTable({
   ordenacao: { coluna: "horario" | "paciente"; direcao: "asc" | "desc" };
   onSetOrdenacao: (v: { coluna: "horario" | "paciente"; direcao: "asc" | "desc" }) => void;
 }) {
-  // Opções para os filtros baseadas na data atual (rows da data)
-  const optionsMun = useMemo(() => Array.from(new Set(originalRows.map(r => r.municipio_destino || ""))), [originalRows]);
+  // Opções para os filtros baseadas no que está visível na aba (respeitando a lógica da aba)
+  const rowsAba = useMemo(() => {
+    return originalRows.filter((r) => {
+      const temTransporte = !!(r.veiculo_id || r.veiculo_placa);
+      const motoristaFaltando = motoristaPendente(r);
+      
+      if (aba === "pendentes" && (temTransporte && !motoristaFaltando)) return false;
+      if (aba === "alocados" && (!temTransporte || motoristaFaltando)) return false;
+      if (r.status === "Cancelado") return false;
+      return true;
+    });
+  }, [originalRows, aba]);
+
+  const optionsMun = useMemo(() => Array.from(new Set(rowsAba.map(r => r.municipio_destino || ""))), [rowsAba]);
   const optionsHor = useMemo(() => {
-    const rawHours = Array.from(new Set(originalRows.map(r => (r.horario_procedimento || "").slice(0, 5)))).sort();
+    const rawHours = Array.from(new Set(rowsAba.map(r => (r.horario_procedimento || "").slice(0, 5)))).sort();
     
     const antes05 = rawHours.filter(h => h < "05:00");
     const turno1 = rawHours.filter(h => h >= "05:00" && h <= "11:55");
@@ -1738,12 +1766,12 @@ function DataFlatTable({
   const optionsUni = useMemo(() => {
     // Filtro de unidades dependente do município selecionado
     if (filtros.mun.value.size > 0) {
-      return Array.from(new Set(originalRows.filter(r => filtros.mun.value.has(r.municipio_destino || "")).map(r => r.unidade_destino || "")));
+      return Array.from(new Set(rowsAba.filter(r => filtros.mun.value.has(r.municipio_destino || "")).map(r => r.unidade_destino || "")));
     }
-    return Array.from(new Set(originalRows.map(r => r.unidade_destino || "")));
-  }, [originalRows, filtros.mun.value]);
+    return Array.from(new Set(rowsAba.map(r => r.unidade_destino || "")));
+  }, [rowsAba, filtros.mun.value]);
 
-  const optionsBai = useMemo(() => Array.from(new Set(originalRows.map(r => r.bairro || "Não informado"))), [originalRows]);
+  const optionsBai = useMemo(() => Array.from(new Set(rowsAba.map(r => r.bairro || "Não informado"))), [rowsAba]);
   
   const optionsSit = [
     { label: "Em aberto", value: "em_aberto" },
@@ -1870,10 +1898,10 @@ function DataFlatTable({
                   )}
                   <ExcelColumnFilter 
                     label="Paciente"
-                    options={Array.from(new Set(originalRows.map(r => r.nome_paciente))).sort((a,b) => a.localeCompare(b, "pt-BR"))}
-                    selectedValues={new Set(Array.from(filtros.pac.value).map(id => originalRows.find(r => r.paciente_id === id)?.nome_paciente || ""))}
+                    options={Array.from(new Set(rowsAba.map(r => r.nome_paciente))).sort((a,b) => a.localeCompare(b, "pt-BR"))}
+                    selectedValues={new Set(Array.from(filtros.pac.value).map(id => rowsAba.find(r => r.paciente_id === id)?.nome_paciente || ""))}
                     onApply={(nomes) => {
-                      const ids = new Set(originalRows.filter(r => nomes.has(r.nome_paciente)).map(r => r.paciente_id).filter(Boolean) as string[]);
+                      const ids = new Set(rowsAba.filter(r => nomes.has(r.nome_paciente)).map(r => r.paciente_id).filter(Boolean) as string[]);
                       filtros.pac.setter(ids);
                     }}
                     onClear={() => filtros.pac.setter(new Set())}
