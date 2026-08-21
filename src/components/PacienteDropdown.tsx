@@ -32,7 +32,8 @@ export function PacienteDropdown({
   const pacientesUnicos = useMemo(() => {
     const map = new Map<string, { id: string; nome: string; cpf: string }>();
     pacientes.forEach(p => {
-      if (p.paciente_id && !map.has(p.paciente_id)) {
+      // Regra 3: Retornar apenas agendamentos sem alocação logística, não Cancelados e não Faltou.
+      if (p.paciente_id && !map.has(p.paciente_id) && !p.veiculo_id && p.status !== "Cancelado" && p.status !== "Faltou") {
         map.set(p.paciente_id, { 
           id: p.paciente_id, 
           nome: p.nome_paciente, 
