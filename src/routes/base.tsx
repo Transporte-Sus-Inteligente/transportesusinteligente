@@ -1144,7 +1144,8 @@ function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => v
         necessita_acompanhante: acomp.length > 0,
       });
       toast.success("Logística atualizada (veículo + motorista).");
-      // Forçar atualização do cache global
+      // Fonte de verdade única: Invalidação global do cache TanStack Query.
+      // Isso força o refetch imediato e sincroniza todos os componentes dependentes (dropdowns, listas, KPIs).
       await qc.invalidateQueries({ queryKey: ["agendamentos"] });
       onClose();
     } catch (e) { toast.error((e as Error).message); }
