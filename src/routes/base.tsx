@@ -2162,6 +2162,8 @@ function RetirarViagemDialog({
       } else {
         const p = pacientes[0]!;
         await retirarDaViagem(p.id);
+        // Forçar atualização do cache global
+        await qc.invalidateQueries({ queryKey: ["agendamentos"] });
         toast.success(`${p.nome_paciente} retirado(a) da viagem. Agendamento mantido.`);
         onDone([p.id]);
       }
