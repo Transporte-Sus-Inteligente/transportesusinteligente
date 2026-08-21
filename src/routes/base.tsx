@@ -1688,10 +1688,20 @@ function DataFlatTable({
   ordenacao: { coluna: "horario" | "paciente"; direcao: "asc" | "desc" };
   onSetOrdenacao: (v: { coluna: "horario" | "paciente"; direcao: "asc" | "desc" }) => void;
 }) {
-  // Opções para os filtros baseadas na data atual (rows da data)
-  const optionsMun = useMemo(() => Array.from(new Set(originalRows.map(r => r.municipio_destino || ""))), [originalRows]);
+  // Opções para os filtros baseadas no que está visível na aba (respeitando a lógica da aba)
+  const rowsAba = useMemo(() => {
+    return originalRows.filter((r) => {
+      const temTransporte = !!(r.veiculo_id || r.veiculo_placa);
+      if (aba === "pendentes" && temTransporte) return false;
+      if (aba === "alocados" && !temTransporte) return false;
+      if (r.status === "Cancelado") return false;
+      return true;
+    });
+  }, [originalRows, aba]);
+
+  const optionsMun = useMemo(() => Array.from(new Set(rowsAba.map(r => r.municipio_destino || ""))), [rowsAba]);
   const optionsHor = useMemo(() => {
-    const rawHours = Array.from(new Set(originalRows.map(r => (r.horario_procedimento || "").slice(0, 5)))).sort();
+    const rawHours = Array.from(new Set(rowsAba.map(r => (r.horario_procedimento || "").slice(0, 5)))).sort();
     
     const antes05 = rawHours.filter(h => h < "05:00");
     const turno1 = rawHours.filter(h => h >= "05:00" && h <= "11:55");
@@ -1738,12 +1748,12 @@ function DataFlatTable({
   const optionsUni = useMemo(() => {
     // Filtro de unidades dependente do município selecionado
     if (filtros.mun.value.size > 0) {
-      return Array.from(new Set(originalRows.filter(r => filtros.mun.value.has(r.municipio_destino || "")).map(r => r.unidade_destino || "")));
+      return Array.from(new Set(rowsAba.filter(r => filtros.mun.value.has(r.municipio_destino || "")).map(r => r.unidade_destino || "")));
     }
-    return Array.from(new Set(originalRows.map(r => r.unidade_destino || "")));
-  }, [originalRows, filtros.mun.value]);
+    return Array.from(new Set(rowsAba.map(r => r.unidade_destino || "")));
+  }, [rowsAba, filtros.mun.value]);
 
-  const optionsBai = useMemo(() => Array.from(new Set(originalRows.map(r => r.bairro || "Não informado"))), [originalRows]);
+  const optionsBai = useMemo(() => Array.from(new Set(rowsAba.map(r => r.bairro || "Não informado"))), [rowsAba]);
   
   const optionsSit = [
     { label: "Em aberto", value: "em_aberto" },
@@ -1870,10 +1880,10 @@ function DataFlatTable({
                   )}
                   <ExcelColumnFilter 
                     label="Paciente"
-                    options={Array.from(new Set(originalRows.map(r => r.nome_paciente))).sort((a,b) => a.localeCompare(b, "pt-BR"))}
-                    selectedValues={new Set(Array.from(filtros.pac.value).map(id => originalRows.find(r => r.paciente_id === id)?.nome_paciente || ""))}
+                    options={Array.from(new Set(rowsAba.map(r => r.nome_paciente))).sort((a,b) => a.localeCompare(b, "pt-BR"))}
+                    selectedValues={new Set(Array.from(filtros.pac.value).map(id => rowsAba.find(r => r.paciente_id === id)?.nome_paciente || ""))}
                     onApply={(nomes) => {
-                      const ids = new Set(originalRows.filter(r => nomes.has(r.nome_paciente)).map(r => r.paciente_id).filter(Boolean) as string[]);
+                      const ids = new Set(rowsAba.filter(r => nomes.has(r.nome_paciente)).map(r => r.paciente_id).filter(Boolean) as string[]);
                       filtros.pac.setter(ids);
                     }}
                     onClear={() => filtros.pac.setter(new Set())}
