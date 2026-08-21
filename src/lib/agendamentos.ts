@@ -307,12 +307,19 @@ export async function atualizarAgendamento(id: string, patch: AgendamentoUpdate)
     finalPatch.idade = calcularIdade(patch.data_nascimento);
   }
 
-  const { data, error } = await supabase
+  const query = supabase
     .from("agendamentos")
     .update(finalPatch)
-    .eq("id", id)
-    .select()
-    .single();
+    .eq("id", id);
+
+  // Garantia de atomicidade: se estiver tentando alocar um veículo,
+  // só permite se o campo 'veiculo_id' ainda estiver nulo.
+  if (finalPatch.veiculo_id !== undefined && finalPatch.veiculo_id !== null) {
+    query.is("veiculo_id", null);
+  }
+
+  const { data, error } = await query.select().single();
+
   if (error) throw error;
 
   await supabase.from("historico_alteracoes").insert({
