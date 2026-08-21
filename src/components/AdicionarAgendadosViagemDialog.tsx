@@ -81,13 +81,15 @@ export function AdicionarAgendadosViagemDialog({ viagem, rows, motoristaId, loca
     });
   }, [noEscopo, municipioViagem, proximos]);
 
+  /** Filtra disponíveis removendo os que foram selecionados temporariamente nesta sessão. */
   const disponiveis = useMemo(() => {
     const q = norm(busca);
     return noEscopo
+      .filter((r) => !sel.has(r.id)) // Oculta os já selecionados
       .filter((r) => (munFiltro.size === 0 ? true : munFiltro.has(norm(r.municipio_destino))))
       .filter((r) => (q ? norm(r.nome_paciente).includes(q) : true))
       .sort((a, b) => a.nome_paciente.localeCompare(b.nome_paciente, "pt-BR"));
-  }, [noEscopo, munFiltro, busca]);
+  }, [noEscopo, munFiltro, busca, sel]);
 
   /** Agrupado por município: principal → próximos → outros. */
   const grupos = useMemo(() => {
