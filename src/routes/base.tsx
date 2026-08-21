@@ -943,6 +943,7 @@ function EditDialog({ row, onClose, rows }: { row: Agendamento; onClose: () => v
 }
 
 function TransporteDialog({ row, onClose }: { row: Agendamento; onClose: () => void }) {
+  const qc = useQueryClient();
   const { isAdmin, isLogistica } = useAuth();
   const podeForcar = isAdmin || isLogistica;
   const { data: veiculos = [] } = useQuery({ queryKey: ["veiculos"], queryFn: listarVeiculos });
