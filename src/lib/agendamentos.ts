@@ -482,17 +482,6 @@ export async function associarAgendamentosAViagem(
 
       resultado.ok.push(id);
     } catch (e) {
-
-      await supabase.from("historico_alteracoes").insert({
-        agendamento_id: id,
-        usuario_responsavel: usuario,
-        acao: "Paciente adicionado à viagem",
-        dados_anteriores: { veiculo_id: anterior.veiculo_id, status: anterior.status } as never,
-        dados_novos: patch as never,
-      });
-
-      resultado.ok.push(id);
-    } catch (e) {
       resultado.erros.push({ id, nome: id, mensagem: (e as Error).message });
     }
   }
