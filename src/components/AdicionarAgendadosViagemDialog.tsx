@@ -287,17 +287,74 @@ export function AdicionarAgendadosViagemDialog({ viagem, rows, motoristaId, loca
         </div>
 
         <div className="flex-1 overflow-y-auto px-6 py-3">
+          {/* SEÇÃO: SELECIONADOS (Aparece apenas quando há seleção) */}
+          {selecionados.length > 0 && (
+            <section className="mb-6 bg-primary/5 rounded-lg border border-primary/20 p-3">
+              <h3 className="text-xs font-bold uppercase tracking-wide text-primary mb-2 flex items-center justify-between">
+                <span>Selecionados ({selecionados.length})</span>
+                <span className="text-[10px] font-normal normal-case opacity-70">
+                  Estes serão adicionados ao salvar
+                </span>
+              </h3>
+              <ul className="divide-y divide-primary/10">
+                {selecionados.map((r) => {
+                  const lugares = lugaresDeAgendamento(r);
+                  const acomp = getAcompanhantes(r).length;
+                  return (
+                    <li key={r.id}>
+                      <label className="flex items-start gap-3 py-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={true}
+                          onChange={() => toggle(r)}
+                          className="mt-1 accent-primary"
+                        />
+                        <span className="text-sm">
+                          <span className="font-semibold uppercase text-primary">{r.nome_paciente}</span>
+                          <span className="block text-xs">
+                            <strong>{r.horario_procedimento.slice(0, 5)}</strong>
+                            <span className="text-muted-foreground">
+                              {" "}· {r.unidade_destino} · {lugares} passageiro(s)
+                              {r.bairro ? ` · ${r.bairro}` : ""}
+                            </span>
+                          </span>
+                        </span>
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
+
+          {/* SEÇÃO: DISPONÍVEIS */}
+          <div className="flex items-center justify-between mb-2">
+            <h3 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+              Disponíveis ({disponiveis.length})
+            </h3>
+            {disponiveis.length === 0 && naData.length > 0 && (
+              <span className="text-[10px] text-muted-foreground italic">
+                Todos os elegíveis já foram selecionados ou organizados.
+              </span>
+            )}
+          </div>
+
           {grupos.length === 0 ? (
-            <p className="text-sm text-muted-foreground py-8 text-center">
-              Nenhum paciente já agendado disponível nesta data para o escopo selecionado.
-            </p>
+            <div className="text-sm text-muted-foreground py-12 text-center border-2 border-dashed rounded-xl">
+              <p>Nenhum agendamento disponível para esta seleção.</p>
+              {naData.length > 0 ? (
+                <p className="text-xs mt-1">Todos os agendamentos já possuem viagem ou estão selecionados.</p>
+              ) : (
+                <p className="text-xs mt-1">Todos os agendamentos elegíveis desta seleção já foram organizados.</p>
+              )}
+            </div>
           ) : (
             grupos.map((g) => (
               <section key={g.key} className="mb-4">
-                <h3 className="text-xs font-bold uppercase tracking-wide text-muted-foreground border-b pb-1 mb-1 flex items-center gap-2">
+                <h3 className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70 bg-muted/30 px-2 py-0.5 rounded mb-1 flex items-center gap-2">
                   {g.label}
                   {g.key !== municipioViagem && (
-                    <span className="inline-flex items-center rounded-full border border-warning/40 bg-warning/15 px-2 py-0.5 text-[10px] font-semibold normal-case text-warning-foreground">
+                    <span className="inline-flex items-center rounded-full border border-warning/40 bg-warning/15 px-2 py-0 text-[9px] font-semibold normal-case text-warning-foreground">
                       Outro município
                     </span>
                   )}
@@ -306,35 +363,28 @@ export function AdicionarAgendadosViagemDialog({ viagem, rows, motoristaId, loca
                   {g.itens.map((r) => {
                     const lugares = lugaresDeAgendamento(r);
                     const acomp = getAcompanhantes(r).length;
-                    const marcado = sel.has(r.id);
                     const bloqueio = bloqueioVeiculo(r);
                     return (
                       <li key={r.id}>
-                        <label className={`flex items-start gap-3 py-2 ${bloqueio ? "opacity-60" : "cursor-pointer"}`}>
+                        <label className={`flex items-start gap-3 py-2 ${bloqueio ? "opacity-60" : "cursor-pointer hover:bg-muted/30 rounded px-1 -mx-1"}`}>
                           <input
                             type="checkbox"
-                            checked={marcado}
-                            disabled={!!bloqueio && !marcado}
+                            checked={false}
+                            disabled={!!bloqueio}
                             onChange={() => toggle(r)}
                             className="mt-1"
                           />
                           <span className="text-sm">
                             <span className="font-medium uppercase">{r.nome_paciente}</span>
                             <span className="block text-xs">
-                              <strong>Atendimento: {r.horario_procedimento.slice(0, 5)}</strong>
+                              <strong>{r.horario_procedimento.slice(0, 5)}</strong>
                               <span className="text-muted-foreground">
                                 {" "}· {r.unidade_destino} · {lugares} passageiro(s)
-                                {acomp > 0 ? ` (${acomp} acomp.)` : ""}
                                 {r.bairro ? ` · ${r.bairro}` : ""}
                               </span>
                             </span>
-                            {(r.necessita_maqueiro || r.necessidade_especial) && (
-                              <span className="block text-xs text-warning font-medium">
-                                {r.necessita_maqueiro ? "Necessita maqueiro" : "Necessidade especial"}
-                              </span>
-                            )}
                             {bloqueio && (
-                              <span className="block text-xs text-destructive font-medium">
+                              <span className="block text-[10px] text-destructive font-medium mt-0.5">
                                 Veículo incompatível — {bloqueio}
                               </span>
                             )}
