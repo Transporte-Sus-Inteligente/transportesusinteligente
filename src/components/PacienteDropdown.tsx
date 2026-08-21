@@ -33,6 +33,7 @@ export function PacienteDropdown({
     const map = new Map<string, { id: string; nome: string; cpf: string }>();
     pacientes.forEach(p => {
       // Regra 3: Retornar apenas agendamentos sem alocação logística, não Cancelados e não Faltou.
+      // O dropdown deve refletir a "pendência" operacional.
       if (p.paciente_id && !map.has(p.paciente_id) && !p.veiculo_id && p.status !== "Cancelado" && p.status !== "Faltou") {
         map.set(p.paciente_id, { 
           id: p.paciente_id, 
