@@ -19,7 +19,7 @@ import { ocupacaoDaViagem, viagemDoVeiculoNoPeriodo, localizarViagemPorHorarioPa
 import { detectarProximidade } from "@/lib/proximidade";
 import { PageHeader } from "@/components/AppShell";
 import { useAuth } from "@/lib/auth";
-import { Save, Plus, Trash2, Search, UserPlus, Check, AlertTriangle, Truck, MapPin, Upload } from "lucide-react";
+import { Save, Plus, Trash2, Search, UserPlus, Check, AlertTriangle, Truck, MapPin, Upload, Zap } from "lucide-react";
 import { UnidadeCombobox, MunicipioCombobox } from "@/components/UnidadeCombobox";
 import { ImportarAgendamentosDialog } from "@/components/ImportarAgendamentosDialog";
 import { useQueryClient } from "@tanstack/react-query";
