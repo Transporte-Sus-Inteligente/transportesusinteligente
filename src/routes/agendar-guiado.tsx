@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Check, Search, UserPlus, MapPin, Loader2 } from "lucide-react";
+import { Check, Search, UserPlus, MapPin, Pencil } from "lucide-react";
 import { PageHeader } from "@/components/AppShell";
 import { StepShell, CampoGrande, BotaoOpcao } from "@/components/guiado/StepShell";
 import { UnidadeCombobox, MunicipioCombobox } from "@/components/UnidadeCombobox";
@@ -70,29 +70,34 @@ function cpfMascarado(cpf?: string | null) {
   return `***.***.***-${d.slice(9)}`;
 }
 
+/**
+ * Etapas do assistente após a otimização de UX:
+ * - Paciente novo: nome → CPF+nascimento → endereço completo → contato → revisão (5).
+ * - Agendamento: data → destino (município+unidade+procedimento) → horário →
+ *   acompanhantes → necessidades especiais → revisão (6).
+ * Paciente já cadastrado passa somente por busca + as 6 etapas de agendamento.
+ */
 type Etapa =
   | "buscar" | "encontrado"
-  | "p_nome" | "p_cpf" | "p_nascimento" | "p_cep" | "p_endereco" | "p_telefone" | "p_revisao"
-  | "a_data" | "a_municipio" | "a_unidade" | "a_procedimento" | "a_horario"
-  | "a_acompanhantes" | "a_cuidados" | "a_veiculo" | "a_observacao" | "a_revisao"
+  | "p_nome" | "p_identificacao" | "p_endereco" | "p_contato" | "p_revisao"
+  | "a_data" | "a_destino" | "a_horario" | "a_acompanhantes" | "a_necessidades" | "a_revisao"
   | "sucesso";
 
-const ETAPAS_PACIENTE: Etapa[] = ["p_nome", "p_cpf", "p_nascimento", "p_cep", "p_endereco", "p_telefone", "p_revisao"];
-const ETAPAS_AGENDA: Etapa[] = [
-  "a_data", "a_municipio", "a_unidade", "a_procedimento", "a_horario",
-  "a_acompanhantes", "a_cuidados", "a_veiculo", "a_observacao", "a_revisao",
-];
+const ETAPAS_PACIENTE: Etapa[] = ["p_nome", "p_identificacao", "p_endereco", "p_contato", "p_revisao"];
+const ETAPAS_AGENDA: Etapa[] = ["a_data", "a_destino", "a_horario", "a_acompanhantes", "a_necessidades", "a_revisao"];
+const TOTAL_PACIENTE = ETAPAS_PACIENTE.length;
+const TOTAL_AGENDA = ETAPAS_AGENDA.length;
 
 type FormPaciente = {
   nome: string; cpf: string; nascimento: string; cep: string;
-  logradouro: string; numero: string; complemento: string;
+  logradouro: string; numero: string; complemento: string; referencia: string;
   bairro: string; cidade: string; estado: string;
   telefone: string; telefoneDe: "paciente" | "familiar";
 };
 
 const formPacienteVazio: FormPaciente = {
   nome: "", cpf: "", nascimento: "", cep: "",
-  logradouro: "", numero: "", complemento: "",
+  logradouro: "", numero: "", complemento: "", referencia: "",
   bairro: "", cidade: "", estado: "", telefone: "", telefoneDe: "paciente",
 };
 
@@ -123,6 +128,9 @@ function AgendamentoGuiado() {
   const [form, setForm] = useState<FormPaciente>(formPacienteVazio);
   const [agenda, setAgenda] = useState<DadosAgendamentoGuiado>(formAgendaVazio);
   const [salvando, setSalvando] = useState(false);
+  /** Controla a expansão dos campos opcionais de necessidades especiais. */
+  const [necessidades, setNecessidades] = useState(false);
+  const [verComorbidades, setVerComorbidades] = useState(false);
 
   const setF = (patch: Partial<FormPaciente>) => setForm((s) => ({ ...s, ...patch }));
   const setA = (patch: Partial<DadosAgendamentoGuiado>) => setAgenda((s) => ({ ...s, ...patch }));
@@ -154,7 +162,7 @@ function AgendamentoGuiado() {
     setEtapa("p_nome");
   }
 
-  // ---------- CEP / endereço ----------
+  // ---------- CEP / endereço (etapa única, preenchimento progressivo) ----------
   const [buscandoCep, setBuscandoCep] = useState(false);
   async function aplicarCep(cep: string) {
     const c = normalizarCEP(cep);
@@ -173,7 +181,6 @@ function AgendamentoGuiado() {
       } else {
         toast.message("CEP não encontrado na base interna — informe a rua.");
       }
-      setEtapa("p_endereco");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Falha ao consultar CEP.");
     } finally {
@@ -185,21 +192,29 @@ function AgendamentoGuiado() {
   const { data: opcoesRua = [], isFetching: buscandoRua } = useQuery({
     queryKey: ["guiado-rua", ruaTermo, form.cidade],
     queryFn: () => buscarLogradourosCep({ data: { logradouro: ruaTermo, municipio: form.cidade || null } }),
-    enabled: etapa === "p_endereco" && ruaTermo.trim().length >= 3 && !normalizarCEP(form.cep),
+    enabled: etapa === "p_endereco" && ruaTermo.trim().length >= 3,
   });
 
-  // ---------- comorbidades do paciente ----------
+  // ---------- comorbidades do paciente (aviso discreto, sem etapa própria) ----------
   const { data: comorbidades = [] } = useQuery({
     queryKey: ["guiado-comorbidades", paciente?.id],
     queryFn: () => listarComorbidades(paciente!.id),
-    enabled: !!paciente?.id && etapa === "a_cuidados",
+    enabled: !!paciente?.id && etapa === "a_necessidades",
   });
+  const comorbidadesAtivas = useMemo(
+    () => comorbidades.filter((c) => !c.data_fim),
+    [comorbidades],
+  );
 
   // ---------- gravação ----------
   async function salvarPaciente() {
     const iso = dataBRparaISO(form.nascimento);
     try {
       setSalvando(true);
+      const notas = [
+        form.telefoneDe === "familiar" ? "Telefone informado é de familiar/responsável." : null,
+        form.referencia.trim() ? `Referência: ${form.referencia.trim()}` : null,
+      ].filter(Boolean).join(" ");
       const payload: PacienteInsert = {
         nome: form.nome.trim(),
         cpf: normalizarCPF(form.cpf),
@@ -212,7 +227,7 @@ function AgendamentoGuiado() {
         bairro: form.bairro || null,
         cidade: form.cidade || null,
         estado: form.estado || null,
-        observacoes: form.telefoneDe === "familiar" ? "Telefone informado é de familiar/responsável." : null,
+        observacoes: notas || null,
       };
       const p = await upsertPaciente(payload);
       setPaciente(p);
@@ -252,32 +267,40 @@ function AgendamentoGuiado() {
     ? "Somente o paciente"
     : `Paciente + ${agenda.acompanhantes} acompanhante(s)`;
 
+  const temNecessidade =
+    agenda.restricao_veiculo !== "sem_restricao" ||
+    agenda.necessita_maqueiro ||
+    agenda.observacoes_transporte.trim().length > 0 ||
+    agenda.observacoes.trim().length > 0;
+
+  /** Marca "sem necessidade especial" e avança imediatamente (evita telas vazias). */
+  function semNecessidades() {
+    setA({
+      restricao_veiculo: "sem_restricao",
+      necessita_maqueiro: false,
+      observacoes_transporte: "",
+      observacoes: "",
+    });
+    setNecessidades(false);
+    setEtapa("a_revisao");
+  }
+
   // ===================== render por etapa =====================
   let conteudo: React.ReactNode = null;
 
   if (etapa === "buscar") {
     conteudo = (
-      <StepShell grupo="Paciente" passo={1} total={7} pergunta="Quem será transportado?" ajuda="Digite o nome ou o CPF — buscamos no cadastro existente.">
+      <StepShell grupo="Paciente" passo={1} total={TOTAL_PACIENTE} pergunta="Quem será transportado?"
+        ajuda="Digite o nome ou o CPF — buscamos no cadastro existente.">
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-          <CampoGrande
-            ref={focoRef}
-            value={termo}
-            onChange={(e) => setTermo(e.target.value)}
-            placeholder="Nome ou CPF"
-            className="pl-11"
-            autoComplete="off"
-          />
+          <CampoGrande ref={focoRef} value={termo} onChange={(e) => setTermo(e.target.value)}
+            placeholder="Nome ou CPF" className="pl-11" autoComplete="off" />
         </div>
-        {buscando && <p className="text-sm text-muted-foreground flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> Buscando…</p>}
         <div className="space-y-2">
-          {sugestoes.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => usarPaciente(p)}
-              className="w-full text-left rounded-xl border p-4 hover:bg-muted"
-            >
+          {sugestoes.slice(0, 8).map((p) => (
+            <button key={p.id} type="button" onClick={() => usarPaciente(p)}
+              className="w-full text-left rounded-xl border p-3 hover:bg-muted">
               <div className="font-semibold">{p.nome}</div>
               <div className="text-sm text-muted-foreground">
                 CPF {cpfMascarado(p.cpf)}
@@ -306,8 +329,9 @@ function AgendamentoGuiado() {
   if (etapa === "encontrado" && paciente) {
     conteudo = (
       <StepShell
-        grupo="Paciente" passo={7} total={7}
+        grupo="Paciente" passo={1} total={TOTAL_PACIENTE}
         pergunta="Paciente encontrado"
+        ajuda="Confirme e siga direto para o agendamento."
         onVoltar={() => setEtapa("buscar")}
         rodape={
           <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -343,9 +367,9 @@ function AgendamentoGuiado() {
 
   if (etapa === "p_nome") {
     const valido = form.nome.trim().length >= 3;
-    const avancar = () => setEtapa("p_cpf");
+    const avancar = () => setEtapa("p_identificacao");
     conteudo = (
-      <StepShell grupo="Paciente" passo={passoPaciente} total={7} pergunta="Qual o nome do paciente?"
+      <StepShell grupo="Paciente" passo={passoPaciente} total={TOTAL_PACIENTE} pergunta="Qual o nome do paciente?"
         onVoltar={() => setEtapa("buscar")} onAvancar={avancar} avancarHabilitado={valido}>
         <CampoGrande ref={focoRef} value={form.nome} onChange={(e) => setF({ nome: e.target.value })}
           onKeyDown={enterAvanca(valido, avancar)} placeholder="Nome completo" autoComplete="off" />
@@ -354,78 +378,69 @@ function AgendamentoGuiado() {
     );
   }
 
-  if (etapa === "p_cpf") {
-    const valido = validarCPF(form.cpf);
+  // CPF + nascimento na mesma tela: dois campos curtos, sem perder conforto no mobile.
+  if (etapa === "p_identificacao") {
+    const cpfOk = validarCPF(form.cpf);
+    const nascOk = !!dataBRparaISO(form.nascimento);
+    const valido = cpfOk && nascOk;
     const avancar = async () => {
       const existente = await pacientePorCpf(form.cpf);
       if (existente) { setPaciente(existente); setEtapa("encontrado"); return; }
-      setEtapa("p_nascimento");
+      setEtapa("p_endereco");
     };
     conteudo = (
-      <StepShell grupo="Paciente" passo={passoPaciente} total={7} pergunta="Qual o CPF?"
+      <StepShell grupo="Paciente" passo={passoPaciente} total={TOTAL_PACIENTE} pergunta="Dados do paciente"
         ajuda="Se o CPF já existir, usamos o cadastro atual — sem duplicar."
         onVoltar={() => setEtapa("p_nome")} onAvancar={() => void avancar()} avancarHabilitado={valido}>
-        <CampoGrande ref={focoRef} value={form.cpf} inputMode="numeric"
-          onChange={(e) => setF({ cpf: mascaraCPF(e.target.value) })}
-          onKeyDown={enterAvanca(valido, () => void avancar())} placeholder="000.000.000-00" />
-        {form.cpf.length >= 14 && !valido && <p className="text-sm text-destructive">CPF inválido.</p>}
+        <div className="space-y-2">
+          <label className="text-xs font-semibold uppercase text-muted-foreground">CPF</label>
+          <CampoGrande ref={focoRef} value={form.cpf} inputMode="numeric"
+            onChange={(e) => setF({ cpf: mascaraCPF(e.target.value) })}
+            placeholder="000.000.000-00" />
+          {form.cpf.length >= 14 && !cpfOk && <p className="text-sm text-destructive">CPF inválido.</p>}
+        </div>
+        <div className="space-y-2">
+          <label className="text-xs font-semibold uppercase text-muted-foreground">Nascimento</label>
+          <CampoGrande value={form.nascimento} inputMode="numeric"
+            onChange={(e) => setF({ nascimento: mascaraData(e.target.value) })}
+            onKeyDown={enterAvanca(valido, () => void avancar())} placeholder="dd/mm/aaaa" />
+          <input type="date" value={dataBRparaISO(form.nascimento) ?? ""}
+            onChange={(e) => setF({ nascimento: isoParaBR(e.target.value) })}
+            className="w-full h-12 rounded-xl border bg-background px-4" />
+        </div>
       </StepShell>
     );
   }
 
-  if (etapa === "p_nascimento") {
-    const valido = !!dataBRparaISO(form.nascimento);
-    const avancar = () => setEtapa("p_cep");
-    conteudo = (
-      <StepShell grupo="Paciente" passo={passoPaciente} total={7} pergunta="Qual a data de nascimento?"
-        onVoltar={() => setEtapa("p_cpf")} onAvancar={avancar} avancarHabilitado={valido}>
-        <CampoGrande ref={focoRef} value={form.nascimento} inputMode="numeric"
-          onChange={(e) => setF({ nascimento: mascaraData(e.target.value) })}
-          onKeyDown={enterAvanca(valido, avancar)} placeholder="dd/mm/aaaa" />
-        <input type="date" value={dataBRparaISO(form.nascimento) ?? ""}
-          onChange={(e) => setF({ nascimento: isoParaBR(e.target.value) })}
-          className="w-full h-12 rounded-xl border bg-background px-4" />
-      </StepShell>
-    );
-  }
-
-  if (etapa === "p_cep") {
+  // Endereço completo em uma etapa: CEP → rua ou rua → CEP, ambos pela Base de CEP.
+  if (etapa === "p_endereco") {
     const cepOk = normalizarCEP(form.cep).length === 8;
+    const valido = form.logradouro.trim().length >= 3;
+    const avancar = () => setEtapa("p_contato");
     conteudo = (
-      <StepShell grupo="Paciente" passo={passoPaciente} total={7} pergunta="Você sabe o CEP?"
-        onVoltar={() => setEtapa("p_nascimento")}
-        rodape={
-          <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <StepShell grupo="Paciente" passo={passoPaciente} total={TOTAL_PACIENTE} pergunta="Endereço do paciente"
+        ajuda="Informe o CEP ou digite a rua — a Base de CEP completa o restante."
+        onVoltar={() => setEtapa("p_identificacao")} onAvancar={avancar} avancarHabilitado={valido}>
+        <div className="space-y-2">
+          <label className="text-xs font-semibold uppercase text-muted-foreground">CEP</label>
+          <div className="flex gap-3">
+            <CampoGrande ref={focoRef} value={form.cep} inputMode="numeric"
+              onChange={(e) => setF({ cep: formatarCEP(e.target.value) })}
+              onKeyDown={enterAvanca(cepOk, () => void aplicarCep(form.cep))} placeholder="00000-000" />
             <button type="button" disabled={!cepOk || buscandoCep} onClick={() => void aplicarCep(form.cep)}
-              className="h-12 rounded-xl bg-primary text-primary-foreground font-semibold disabled:opacity-50">
-              {buscandoCep ? "Consultando…" : "Informar CEP"}
-            </button>
-            <button type="button" onClick={() => { setF({ cep: "" }); setEtapa("p_endereco"); }}
-              className="h-12 rounded-xl border font-semibold hover:bg-muted">
-              Não sei o CEP
+              className="h-14 shrink-0 px-4 rounded-xl bg-primary text-primary-foreground font-semibold disabled:opacity-50">
+              {buscandoCep ? "…" : "Buscar"}
             </button>
           </div>
-        }
-      >
-        <CampoGrande ref={focoRef} value={form.cep} inputMode="numeric"
-          onChange={(e) => setF({ cep: formatarCEP(e.target.value) })}
-          onKeyDown={enterAvanca(cepOk, () => void aplicarCep(form.cep))} placeholder="00000-000" />
-      </StepShell>
-    );
-  }
-
-  if (etapa === "p_endereco") {
-    const valido = form.logradouro.trim().length >= 3;
-    const avancar = () => setEtapa("p_telefone");
-    conteudo = (
-      <StepShell grupo="Paciente" passo={passoPaciente} total={7} pergunta="Qual o endereço?"
-        ajuda="Digite a rua para localizar CEP, bairro e município na Base de CEP."
-        onVoltar={() => setEtapa("p_cep")} onAvancar={avancar} avancarHabilitado={valido}>
-        <CampoGrande ref={focoRef} value={form.logradouro}
-          onChange={(e) => { setF({ logradouro: e.target.value }); setRuaTermo(e.target.value); }}
-          placeholder="Rua / Avenida" autoComplete="off" />
+        </div>
+        <div className="space-y-2">
+          <label className="text-xs font-semibold uppercase text-muted-foreground">Rua</label>
+          <CampoGrande value={form.logradouro}
+            onChange={(e) => { setF({ logradouro: e.target.value }); setRuaTermo(e.target.value); }}
+            placeholder="Rua / Avenida" autoComplete="off" />
+        </div>
         {buscandoRua && <p className="text-sm text-muted-foreground">Consultando Base de CEP…</p>}
-        {!normalizarCEP(form.cep) && opcoesRua.length > 0 && (
+        {opcoesRua.length > 0 && (
           <div className="space-y-2">
             <p className="text-xs font-semibold uppercase text-muted-foreground">
               {opcoesRua.length === 1 ? "Correspondência encontrada" : "Escolha o endereço correto"}
@@ -452,6 +467,8 @@ function AgendamentoGuiado() {
           <CampoGrande value={form.numero} onChange={(e) => setF({ numero: e.target.value })} placeholder="Número" inputMode="numeric" />
           <CampoGrande value={form.complemento} onChange={(e) => setF({ complemento: e.target.value })} placeholder="Complemento (opcional)" />
         </div>
+        <CampoGrande value={form.referencia} onChange={(e) => setF({ referencia: e.target.value })}
+          placeholder="Ponto de referência (opcional)" />
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <CampoGrande value={form.bairro} onChange={(e) => setF({ bairro: e.target.value })} placeholder="Bairro" />
           <CampoGrande value={form.cidade} onChange={(e) => setF({ cidade: e.target.value })} placeholder="Município" />
@@ -461,12 +478,12 @@ function AgendamentoGuiado() {
     );
   }
 
-  if (etapa === "p_telefone") {
+  if (etapa === "p_contato") {
     const valido = form.telefone.replace(/\D/g, "").length >= 10;
     const avancar = () => setEtapa("p_revisao");
     conteudo = (
-      <StepShell grupo="Paciente" passo={passoPaciente} total={7} pergunta="Qual o telefone de contato?"
-        onVoltar={() => setEtapa("p_endereco")} onAvancar={avancar} avancarHabilitado={valido}>
+      <StepShell grupo="Paciente" passo={passoPaciente} total={TOTAL_PACIENTE} pergunta="Qual o telefone de contato?"
+        onVoltar={() => setEtapa("p_endereco")} onAvancar={avancar} avancarHabilitado={valido} avancarLabel="Revisar">
         <CampoGrande ref={focoRef} value={form.telefone} inputMode="tel"
           onChange={(e) => setF({ telefone: mascaraTelefone(e.target.value) })}
           onKeyDown={enterAvanca(valido, avancar)} placeholder="(24) 99999-9999" />
@@ -480,28 +497,28 @@ function AgendamentoGuiado() {
 
   if (etapa === "p_revisao") {
     conteudo = (
-      <StepShell grupo="Paciente" passo={7} total={7} pergunta="Confira os dados"
-        onVoltar={() => setEtapa("p_telefone")}
+      <StepShell grupo="Paciente" passo={TOTAL_PACIENTE} total={TOTAL_PACIENTE} pergunta="Confira os dados"
+        ajuda="Toque em um bloco para corrigir diretamente."
+        onVoltar={() => setEtapa("p_contato")}
         rodape={
-          <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <button type="button" onClick={() => setEtapa("p_nome")} className="h-12 rounded-xl border font-semibold hover:bg-muted">Corrigir</button>
-            <button type="button" disabled={salvando} onClick={() => void salvarPaciente()}
-              className="h-12 rounded-xl bg-primary text-primary-foreground font-semibold disabled:opacity-50">
-              {salvando ? "Cadastrando…" : "Cadastrar paciente"}
-            </button>
-          </div>
+          <button type="button" disabled={salvando} onClick={() => void salvarPaciente()}
+            className="flex-1 h-12 rounded-xl bg-primary text-primary-foreground font-semibold disabled:opacity-50">
+            {salvando ? "Cadastrando…" : "Cadastrar paciente"}
+          </button>
         }
       >
-        <dl className="text-sm space-y-1">
-          <Linha rotulo="Nome" valor={form.nome} />
-          <Linha rotulo="CPF" valor={formatarCPF(form.cpf)} />
-          <Linha rotulo="Nascimento" valor={form.nascimento} />
-          <Linha rotulo="Telefone" valor={form.telefone} />
-          <Linha rotulo="Endereço" valor={[form.logradouro, form.numero, form.complemento].filter(Boolean).join(", ")} />
-          <Linha rotulo="Bairro" valor={form.bairro} />
-          <Linha rotulo="Município" valor={[form.cidade, form.estado].filter(Boolean).join("/")} />
-          <Linha rotulo="CEP" valor={formatarCEP(form.cep)} />
-        </dl>
+        <BlocoRevisao titulo="Identificação" onEditar={() => setEtapa("p_nome")}>
+          <div className="font-semibold">{form.nome || "—"}</div>
+          <div>CPF {formatarCPF(form.cpf) || "—"} · Nascimento {form.nascimento || "—"}</div>
+        </BlocoRevisao>
+        <BlocoRevisao titulo="Endereço" onEditar={() => setEtapa("p_endereco")}>
+          <div>{[form.logradouro, form.numero, form.complemento].filter(Boolean).join(", ") || "—"}</div>
+          <div>{[form.bairro, [form.cidade, form.estado].filter(Boolean).join("/")].filter(Boolean).join(" · ") || "—"}</div>
+          <div>CEP {formatarCEP(form.cep) || "—"}{form.referencia ? ` · Ref.: ${form.referencia}` : ""}</div>
+        </BlocoRevisao>
+        <BlocoRevisao titulo="Contato" onEditar={() => setEtapa("p_contato")}>
+          <div>{form.telefone || "—"} ({form.telefoneDe === "familiar" ? "familiar/responsável" : "paciente"})</div>
+        </BlocoRevisao>
       </StepShell>
     );
   }
@@ -509,9 +526,9 @@ function AgendamentoGuiado() {
   // ================= agendamento =================
   if (etapa === "a_data") {
     const valido = !!agenda.data_viagem;
-    const avancar = () => setEtapa("a_municipio");
+    const avancar = () => setEtapa("a_destino");
     conteudo = (
-      <StepShell grupo="Agendamento" passo={passoAgenda} total={10} pergunta="Qual a data do atendimento?"
+      <StepShell grupo="Agendamento" passo={passoAgenda} total={TOTAL_AGENDA} pergunta="Qual a data do atendimento?"
         ajuda={paciente?.nome} onVoltar={() => setEtapa(paciente ? "encontrado" : "buscar")}
         onAvancar={avancar} avancarHabilitado={valido}>
         <input ref={focoRef} type="date" min={hojeISO()} value={agenda.data_viagem}
@@ -522,38 +539,34 @@ function AgendamentoGuiado() {
     );
   }
 
-  if (etapa === "a_municipio") {
-    const valido = agenda.municipio_destino.trim().length > 1;
+  // Município + unidade + procedimento na mesma etapa (revelação progressiva).
+  if (etapa === "a_destino") {
+    const temMunicipio = agenda.municipio_destino.trim().length > 1;
+    const temUnidade = agenda.unidade_destino.trim().length > 1;
+    const valido = temMunicipio && temUnidade && agenda.procedimento.trim().length >= 2;
     conteudo = (
-      <StepShell grupo="Agendamento" passo={passoAgenda} total={10} pergunta="Em qual município será o atendimento?"
-        onVoltar={() => setEtapa("a_data")} onAvancar={() => setEtapa("a_unidade")} avancarHabilitado={valido}>
-        <MunicipioCombobox value={agenda.municipio_destino}
-          onChange={(m) => setA({ municipio_destino: m, unidade_destino: "" })} />
-      </StepShell>
-    );
-  }
-
-  if (etapa === "a_unidade") {
-    const valido = agenda.unidade_destino.trim().length > 1;
-    conteudo = (
-      <StepShell grupo="Agendamento" passo={passoAgenda} total={10} pergunta="Qual a unidade de atendimento?"
-        ajuda={agenda.municipio_destino} onVoltar={() => setEtapa("a_municipio")}
-        onAvancar={() => setEtapa("a_procedimento")} avancarHabilitado={valido}>
-        <UnidadeCombobox value={agenda.unidade_destino} municipio={agenda.municipio_destino}
-          onChange={(u) => setA({ unidade_destino: u })} />
-      </StepShell>
-    );
-  }
-
-  if (etapa === "a_procedimento") {
-    const valido = agenda.procedimento.trim().length >= 2;
-    const avancar = () => setEtapa("a_horario");
-    conteudo = (
-      <StepShell grupo="Agendamento" passo={passoAgenda} total={10} pergunta="Qual o local / procedimento?"
-        onVoltar={() => setEtapa("a_unidade")} onAvancar={avancar} avancarHabilitado={valido}>
-        <CampoGrande ref={focoRef} value={agenda.procedimento}
-          onChange={(e) => setA({ procedimento: e.target.value })}
-          onKeyDown={enterAvanca(valido, avancar)} placeholder="Ex.: Consulta cardiologia" />
+      <StepShell grupo="Agendamento" passo={passoAgenda} total={TOTAL_AGENDA} pergunta="Onde será o atendimento?"
+        onVoltar={() => setEtapa("a_data")} onAvancar={() => setEtapa("a_horario")} avancarHabilitado={valido}>
+        <div className="space-y-2">
+          <label className="text-xs font-semibold uppercase text-muted-foreground">Município</label>
+          <MunicipioCombobox value={agenda.municipio_destino}
+            onChange={(m) => setA({ municipio_destino: m, unidade_destino: "" })} />
+        </div>
+        {temMunicipio && (
+          <div className="space-y-2">
+            <label className="text-xs font-semibold uppercase text-muted-foreground">Unidade</label>
+            <UnidadeCombobox value={agenda.unidade_destino} municipio={agenda.municipio_destino}
+              onChange={(u) => setA({ unidade_destino: u })} />
+          </div>
+        )}
+        {temUnidade && (
+          <div className="space-y-2">
+            <label className="text-xs font-semibold uppercase text-muted-foreground">Procedimento</label>
+            <CampoGrande value={agenda.procedimento}
+              onChange={(e) => setA({ procedimento: e.target.value })}
+              placeholder="Ex.: Consulta cardiologia" />
+          </div>
+        )}
       </StepShell>
     );
   }
@@ -562,8 +575,8 @@ function AgendamentoGuiado() {
     const valido = /^\d{2}:\d{2}$/.test(agenda.horario_procedimento);
     const avancar = () => setEtapa("a_acompanhantes");
     conteudo = (
-      <StepShell grupo="Agendamento" passo={passoAgenda} total={10} pergunta="Qual o horário do atendimento?"
-        onVoltar={() => setEtapa("a_procedimento")} onAvancar={avancar} avancarHabilitado={valido}>
+      <StepShell grupo="Agendamento" passo={passoAgenda} total={TOTAL_AGENDA} pergunta="Qual o horário do atendimento?"
+        onVoltar={() => setEtapa("a_destino")} onAvancar={avancar} avancarHabilitado={valido}>
         <input ref={focoRef} type="time" value={agenda.horario_procedimento}
           onChange={(e) => setA({ horario_procedimento: e.target.value })}
           onKeyDown={enterAvanca(valido, avancar)}
@@ -572,89 +585,111 @@ function AgendamentoGuiado() {
     );
   }
 
+  // Toque único: seleciona a quantidade e avança na mesma ação.
   if (etapa === "a_acompanhantes") {
     conteudo = (
-      <StepShell grupo="Agendamento" passo={passoAgenda} total={10} pergunta="Quantos acompanhantes?"
-        ajuda="Passageiros = 1 paciente + acompanhantes."
-        onVoltar={() => setEtapa("a_horario")} onAvancar={() => setEtapa("a_cuidados")}>
+      <StepShell grupo="Agendamento" passo={passoAgenda} total={TOTAL_AGENDA} pergunta="Quantos acompanhantes?"
+        ajuda="Toque na quantidade para continuar. Passageiros = 1 paciente + acompanhantes."
+        onVoltar={() => setEtapa("a_horario")}
+        rodape={<span className="flex-1 text-sm text-muted-foreground">{resumoAcomp}</span>}>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {[0, 1, 2, 3].map((n) => (
-            <BotaoOpcao key={n} ativo={agenda.acompanhantes === n} onClick={() => setA({ acompanhantes: n })}>
+            <BotaoOpcao key={n} ativo={agenda.acompanhantes === n}
+              onClick={() => { setA({ acompanhantes: n }); setEtapa("a_necessidades"); }}>
               {n === 0 ? "Nenhum" : n}
             </BotaoOpcao>
           ))}
         </div>
-        <div>
-          <label className="text-xs font-semibold uppercase text-muted-foreground">Outro</label>
-          <CampoGrande type="number" min={0} max={10} value={agenda.acompanhantes}
-            onChange={(e) => setA({ acompanhantes: Math.max(0, Math.min(10, Number(e.target.value) || 0)) })} />
+        <div className="grid grid-cols-[1fr_auto] gap-3 items-end">
+          <div>
+            <label className="text-xs font-semibold uppercase text-muted-foreground">Outro</label>
+            <CampoGrande type="number" min={0} max={10} value={agenda.acompanhantes}
+              onChange={(e) => setA({ acompanhantes: Math.max(0, Math.min(10, Number(e.target.value) || 0)) })} />
+          </div>
+          <button type="button" onClick={() => setEtapa("a_necessidades")}
+            className="h-14 px-5 rounded-xl border font-semibold hover:bg-muted">Próximo</button>
         </div>
       </StepShell>
     );
   }
 
-  if (etapa === "a_cuidados") {
-    const temCuidado = agenda.observacoes_transporte.trim().length > 0;
+  // Necessidades especiais unificadas: veículo, maqueiro, cuidados e observação.
+  if (etapa === "a_necessidades") {
+    const aberto = necessidades || temNecessidade;
     conteudo = (
-      <StepShell grupo="Agendamento" passo={passoAgenda} total={10} pergunta="Existe algum cuidado especial para esta viagem?"
-        onVoltar={() => setEtapa("a_acompanhantes")} onAvancar={() => setEtapa("a_veiculo")}>
-        {comorbidades.length > 0 && (
-          <div className="rounded-xl border bg-muted/40 p-4 text-sm">
-            <p className="text-xs font-semibold uppercase text-muted-foreground">Comorbidades já cadastradas</p>
-            <ul className="mt-1 list-disc pl-5">
-              {comorbidades.filter((c) => !c.data_fim).map((c) => <li key={c.id}>{c.descricao}</li>)}
-            </ul>
-            <button type="button" onClick={() => nav({ to: "/pacientes" })} className="mt-2 text-primary underline text-xs">
-              Editar cadastro do paciente
-            </button>
+      <StepShell grupo="Agendamento" passo={passoAgenda} total={TOTAL_AGENDA} pergunta="Existe alguma necessidade especial?"
+        onVoltar={() => setEtapa("a_acompanhantes")}
+        rodape={
+          aberto
+            ? (
+              <button type="button" onClick={() => setEtapa("a_revisao")}
+                className="flex-1 h-12 rounded-xl bg-primary text-primary-foreground font-semibold">Revisar</button>
+            )
+            : (
+              <div className="flex-1 grid grid-cols-2 gap-3">
+                <button type="button" onClick={semNecessidades}
+                  className="h-12 rounded-xl bg-primary text-primary-foreground font-semibold">Não</button>
+                <button type="button" onClick={() => setNecessidades(true)}
+                  className="h-12 rounded-xl border font-semibold hover:bg-muted">Sim</button>
+              </div>
+            )
+        }
+      >
+        {comorbidadesAtivas.length > 0 && (
+          <div className="rounded-xl border bg-muted/40 p-3 text-sm">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-muted-foreground">Paciente possui comorbidades cadastradas</span>
+              <button type="button" onClick={() => setVerComorbidades((v) => !v)}
+                className="text-primary underline text-xs font-semibold shrink-0">
+                {verComorbidades ? "Ocultar" : "Ver"}
+              </button>
+            </div>
+            {verComorbidades && (
+              <ul className="mt-2 list-disc pl-5">
+                {comorbidadesAtivas.map((c) => <li key={c.id}>{c.descricao}</li>)}
+              </ul>
+            )}
           </div>
         )}
-        <div className="grid grid-cols-2 gap-3">
-          <BotaoOpcao ativo={!temCuidado} onClick={() => setA({ observacoes_transporte: "" })}>Não</BotaoOpcao>
-          <BotaoOpcao ativo={temCuidado} onClick={() => setA({ observacoes_transporte: agenda.observacoes_transporte || " " })}>Sim</BotaoOpcao>
-        </div>
-        {temCuidado && (
-          <textarea value={agenda.observacoes_transporte} onChange={(e) => setA({ observacoes_transporte: e.target.value })}
-            rows={3} placeholder="Cuidados no transporte" className="w-full rounded-xl border bg-background p-3" />
+        {!aberto && (
+          <p className="text-sm text-muted-foreground">
+            Responda <strong>Não</strong> para seguir direto à revisão, ou <strong>Sim</strong> para detalhar veículo,
+            maqueiro, cuidados e observações.
+          </p>
         )}
-      </StepShell>
-    );
-  }
-
-  if (etapa === "a_veiculo") {
-    conteudo = (
-      <StepShell grupo="Agendamento" passo={passoAgenda} total={10} pergunta="Necessidade de veículo"
-        ajuda="Prioridade de carro de passeio é preferência, não obrigatoriedade."
-        onVoltar={() => setEtapa("a_cuidados")} onAvancar={() => setEtapa("a_observacao")}>
-        <div className="grid grid-cols-1 gap-3">
-          {(Object.keys(RESTRICAO_VEICULO_LABEL) as RestricaoVeiculo[]).map((k) => (
-            <BotaoOpcao key={k} ativo={agenda.restricao_veiculo === k} onClick={() => setA({ restricao_veiculo: k })}
-              className="text-left">
-              {RESTRICAO_VEICULO_LABEL[k]}
-            </BotaoOpcao>
-          ))}
-        </div>
-        <label className="flex items-center gap-3 text-sm font-semibold">
-          <input type="checkbox" checked={agenda.necessita_maqueiro}
-            onChange={(e) => setA({ necessita_maqueiro: e.target.checked })} className="h-5 w-5" />
-          Necessita maqueiro
-        </label>
-      </StepShell>
-    );
-  }
-
-  if (etapa === "a_observacao") {
-    const tem = agenda.observacoes.trim().length > 0;
-    conteudo = (
-      <StepShell grupo="Agendamento" passo={passoAgenda} total={10} pergunta="Alguma observação especial para esta viagem?"
-        onVoltar={() => setEtapa("a_veiculo")} onAvancar={() => setEtapa("a_revisao")} avancarLabel="Revisar">
-        <div className="grid grid-cols-2 gap-3">
-          <BotaoOpcao ativo={!tem} onClick={() => setA({ observacoes: "" })}>Não</BotaoOpcao>
-          <BotaoOpcao ativo={tem} onClick={() => setA({ observacoes: agenda.observacoes || " " })}>Sim</BotaoOpcao>
-        </div>
-        {tem && (
-          <textarea value={agenda.observacoes} onChange={(e) => setA({ observacoes: e.target.value })}
-            rows={3} placeholder="Observação da viagem" className="w-full rounded-xl border bg-background p-3" />
+        {aberto && (
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <label className="text-xs font-semibold uppercase text-muted-foreground">Necessidade de veículo</label>
+              <div className="grid grid-cols-1 gap-3">
+                {(Object.keys(RESTRICAO_VEICULO_LABEL) as RestricaoVeiculo[]).map((k) => (
+                  <BotaoOpcao key={k} ativo={agenda.restricao_veiculo === k}
+                    onClick={() => setA({ restricao_veiculo: k })} className="text-left">
+                    {RESTRICAO_VEICULO_LABEL[k]}
+                  </BotaoOpcao>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Prioridade de carro de passeio é preferência, não obrigatoriedade.
+              </p>
+            </div>
+            <label className="flex items-center gap-3 text-sm font-semibold">
+              <input type="checkbox" checked={agenda.necessita_maqueiro}
+                onChange={(e) => setA({ necessita_maqueiro: e.target.checked })} className="h-5 w-5" />
+              Necessita maqueiro
+            </label>
+            <div className="space-y-2">
+              <label className="text-xs font-semibold uppercase text-muted-foreground">Cuidados no transporte</label>
+              <textarea value={agenda.observacoes_transporte}
+                onChange={(e) => setA({ observacoes_transporte: e.target.value })}
+                rows={2} placeholder="Opcional" className="w-full rounded-xl border bg-background p-3" />
+            </div>
+            <div className="space-y-2">
+              <label className="text-xs font-semibold uppercase text-muted-foreground">Observação da viagem</label>
+              <textarea value={agenda.observacoes} onChange={(e) => setA({ observacoes: e.target.value })}
+                rows={2} placeholder="Opcional" className="w-full rounded-xl border bg-background p-3" />
+            </div>
+          </div>
         )}
       </StepShell>
     );
@@ -663,8 +698,9 @@ function AgendamentoGuiado() {
   if (etapa === "a_revisao" && paciente) {
     const completo = !!(agenda.data_viagem && agenda.horario_procedimento && agenda.municipio_destino && agenda.unidade_destino && agenda.procedimento);
     conteudo = (
-      <StepShell grupo="Agendamento" passo={10} total={10} pergunta="Confira o agendamento"
-        onVoltar={() => setEtapa("a_observacao")}
+      <StepShell grupo="Agendamento" passo={TOTAL_AGENDA} total={TOTAL_AGENDA} pergunta="Confira o agendamento"
+        ajuda="Toque em qualquer bloco para corrigir diretamente."
+        onVoltar={() => setEtapa("a_necessidades")}
         rodape={
           <button type="button" disabled={salvando || !completo} onClick={() => void salvarAgendamento()}
             className="flex-1 h-12 rounded-xl bg-primary text-primary-foreground font-semibold disabled:opacity-50">
@@ -672,16 +708,30 @@ function AgendamentoGuiado() {
           </button>
         }
       >
-        <div className="space-y-1 text-sm">
-          <div className="text-lg font-semibold">{paciente.nome}</div>
-          <div className="font-mono">{isoParaBR(agenda.data_viagem)} • {agenda.horario_procedimento}</div>
-          <div>{agenda.unidade_destino}</div>
-          <div>{agenda.municipio_destino}</div>
-          <div>{agenda.procedimento}</div>
+        <BlocoRevisao titulo="Paciente" onEditar={() => setEtapa("buscar")}>
+          <div className="font-semibold">{paciente.nome}</div>
+          <div>CPF {cpfMascarado(paciente.cpf)}</div>
+        </BlocoRevisao>
+        <BlocoRevisao titulo="Data" onEditar={() => setEtapa("a_data")}>
+          <div className="font-mono">{isoParaBR(agenda.data_viagem) || "—"}</div>
+        </BlocoRevisao>
+        <BlocoRevisao titulo="Destino" onEditar={() => setEtapa("a_destino")}>
+          <div>{agenda.unidade_destino || "—"}</div>
+          <div>{agenda.municipio_destino || "—"}</div>
+          <div>{agenda.procedimento || "—"}</div>
+        </BlocoRevisao>
+        <BlocoRevisao titulo="Horário" onEditar={() => setEtapa("a_horario")}>
+          <div className="font-mono">{agenda.horario_procedimento || "—"}</div>
+        </BlocoRevisao>
+        <BlocoRevisao titulo="Acompanhantes" onEditar={() => setEtapa("a_acompanhantes")}>
           <div>{resumoAcomp}</div>
+        </BlocoRevisao>
+        <BlocoRevisao titulo="Transporte" onEditar={() => setEtapa("a_necessidades")}>
           <div>{RESTRICAO_VEICULO_LABEL[agenda.restricao_veiculo]}{agenda.necessita_maqueiro ? " · com maqueiro" : ""}</div>
-        </div>
-        {!completo && <p className="text-sm text-destructive">Faltam informações obrigatórias — volte e complete as etapas.</p>}
+          {agenda.observacoes_transporte.trim() && <div>{agenda.observacoes_transporte}</div>}
+          {agenda.observacoes.trim() && <div>{agenda.observacoes}</div>}
+        </BlocoRevisao>
+        {!completo && <p className="text-sm text-destructive">Faltam informações obrigatórias — toque no bloco correspondente.</p>}
       </StepShell>
     );
   }
@@ -694,12 +744,12 @@ function AgendamentoGuiado() {
           <p className="text-lg font-semibold">Agendamento realizado com sucesso</p>
         </div>
         <div className="grid grid-cols-1 gap-3">
-          <BotaoOpcao onClick={() => { setAgenda({ ...formAgendaVazio }); setEtapa("a_data"); }}>
+          <BotaoOpcao onClick={() => { setAgenda({ ...formAgendaVazio }); setNecessidades(false); setEtapa("a_data"); }}>
             Novo agendamento para este paciente
           </BotaoOpcao>
           <BotaoOpcao onClick={() => {
             setPaciente(null); setForm(formPacienteVazio); setAgenda({ ...formAgendaVazio });
-            setTermo(""); setEtapa("buscar");
+            setNecessidades(false); setTermo(""); setEtapa("buscar");
           }}>
             Agendar outro paciente
           </BotaoOpcao>
@@ -711,18 +761,25 @@ function AgendamentoGuiado() {
 
   return (
     <>
-      <PageHeader title="Agendamento Guiado" description="Assistente rápido: uma pergunta por tela." />
+      <PageHeader title="Agendamento Guiado" description="Assistente rápido: poucas telas, sem perguntas repetidas." />
       {conteudo}
     </>
   );
 }
 
-function Linha({ rotulo, valor }: { rotulo: string; valor?: string | null }) {
+/** Bloco de revisão tocável: leva direto à etapa correspondente. */
+function BlocoRevisao({
+  titulo, onEditar, children,
+}: { titulo: string; onEditar: () => void; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-0.5 sm:flex-row sm:gap-2">
-      <dt className="shrink-0 text-muted-foreground sm:w-32">{rotulo}</dt>
-      <dd className="font-medium break-words">{valor || "—"}</dd>
-    </div>
+    <button type="button" onClick={onEditar}
+      className="w-full text-left rounded-xl border p-3 hover:bg-muted transition-colors">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{titulo}</span>
+        <Pencil className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+      </div>
+      <div className="mt-1 text-sm space-y-0.5">{children}</div>
+    </button>
   );
 }
 
@@ -738,7 +795,7 @@ function SemelhantesNome({ nome, onUsar }: { nome: string; onUsar: (p: Paciente)
   if (lista.length === 0) return null;
   return (
     <div className="rounded-xl border border-warning/40 bg-warning/5 p-3 space-y-2 text-sm">
-      <p className="font-semibold">Sugestões de pacientes semelhantes</p>
+      <p className="font-semibold">Sugestões de pacientes semelhantes (não bloqueiam o cadastro)</p>
       {lista.map((p) => (
         <button key={p.id} type="button" onClick={() => onUsar(p)} className="block w-full text-left rounded-lg border p-2 hover:bg-muted">
           {p.nome} — CPF {cpfMascarado(p.cpf)}
