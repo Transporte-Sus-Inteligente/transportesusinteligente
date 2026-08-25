@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Json } from "@/integrations/supabase/types";
 import { normalizarCEP } from "./cep";
+import { normalizarString, ordenarLogradourosPorSimilaridade } from "./cepsPadronizacao";
 
 export const buscarCepLocal = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -196,17 +197,23 @@ export const buscarLogradourosCep = createServerFn({ method: "GET" })
     const termo = data.logradouro.trim();
     if (termo.length < 3) return [];
 
+    const termoNormalizado = normalizarString(termo);
+    const tokens = termoNormalizado
+      .split(" ")
+      .filter((token) => token.length >= 3 && !["RUA", "AVENIDA", "ESTRADA", "TRAVESSA", "PRACA", "DE", "DA", "DO", "DAS", "DOS"].includes(token));
+    const principal = tokens[tokens.length - 1] ?? termo;
+
     let q = context.supabase
       .from("ceps_referencia")
       .select("cep, logradouro, bairro, municipio, uf")
-      .ilike("logradouro", `%${termo}%`)
+      .ilike("logradouro", `%${principal}%`)
       .order("logradouro", { ascending: true })
-      .limit(30);
+      .limit(80);
 
     const mun = (data.municipio ?? "").trim();
     if (mun) q = q.ilike("municipio", `%${mun}%`);
 
     const { data: rows, error } = await q;
     if (error) throw new Error(error.message);
-    return rows ?? [];
+    return ordenarLogradourosPorSimilaridade(termo, rows ?? []).slice(0, 30);
   });
