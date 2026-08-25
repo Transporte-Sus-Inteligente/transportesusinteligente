@@ -161,19 +161,39 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      <main className="flex-1 min-w-0">{children}</main>
+      <div className="flex-1 min-w-0 flex flex-col">
+        <header className="no-print lg:hidden sticky top-0 z-30 flex items-center gap-3 border-b bg-card px-3 py-2">
+          <button
+            type="button"
+            onClick={() => setMenuAberto(true)}
+            aria-label="Abrir menu"
+            className="h-11 w-11 shrink-0 grid place-items-center rounded-xl border"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+          <div className="min-w-0 flex items-center gap-2">
+            <div className="h-8 w-8 shrink-0 rounded-lg bg-accent grid place-items-center"><Heart className="h-4 w-4 text-accent-foreground" /></div>
+            <div className="min-w-0">
+              <div className="truncate text-sm font-semibold">Saúde Municipal</div>
+              <div className="truncate text-[10px] text-muted-foreground">Transporte de Pacientes</div>
+            </div>
+          </div>
+        </header>
+        <main className="flex-1 min-w-0">{children}</main>
+      </div>
     </div>
   );
 }
 
 export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: React.ReactNode }) {
   return (
-    <div className="no-print border-b bg-card px-8 py-5 flex items-center justify-between gap-4">
-      <div>
-        <h1 className="text-xl font-semibold text-foreground">{title}</h1>
+    <div className="no-print border-b bg-card px-4 py-4 md:px-8 md:py-5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 md:flex md:justify-between md:gap-4">
+      <div className="min-w-0">
+        <h1 className="truncate text-lg md:text-xl font-semibold text-foreground">{title}</h1>
         {description && <p className="text-sm text-muted-foreground mt-0.5">{description}</p>}
       </div>
       {actions}
+
     </div>
   );
 }
