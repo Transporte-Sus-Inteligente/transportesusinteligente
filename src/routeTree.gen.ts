@@ -23,6 +23,7 @@ import { Route as HemodialiseRouteImport } from './routes/hemodialise'
 import { Route as CepsRouteImport } from './routes/ceps'
 import { Route as BaseRouteImport } from './routes/base'
 import { Route as AtendimentoRouteImport } from './routes/atendimento'
+import { Route as AgendarGuiadoRouteImport } from './routes/agendar-guiado'
 import { Route as AgendaRouteImport } from './routes/agenda'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ViagensIndexRouteImport } from './routes/viagens.index'
@@ -111,6 +112,11 @@ const BaseRoute = BaseRouteImport.update({
 const AtendimentoRoute = AtendimentoRouteImport.update({
   id: '/atendimento',
   path: '/atendimento',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AgendarGuiadoRoute = AgendarGuiadoRouteImport.update({
+  id: '/agendar-guiado',
+  path: '/agendar-guiado',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AgendaRoute = AgendaRouteImport.update({
@@ -214,6 +220,7 @@ const HemodialisePacientesIdRoute = HemodialisePacientesIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/agenda': typeof AgendaRoute
+  '/agendar-guiado': typeof AgendarGuiadoRoute
   '/atendimento': typeof AtendimentoRoute
   '/base': typeof BaseRoute
   '/ceps': typeof CepsRoute
@@ -249,6 +256,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/agenda': typeof AgendaRoute
+  '/agendar-guiado': typeof AgendarGuiadoRoute
   '/atendimento': typeof AtendimentoRoute
   '/base': typeof BaseRoute
   '/ceps': typeof CepsRoute
@@ -283,6 +291,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/agenda': typeof AgendaRoute
+  '/agendar-guiado': typeof AgendarGuiadoRoute
   '/atendimento': typeof AtendimentoRoute
   '/base': typeof BaseRoute
   '/ceps': typeof CepsRoute
@@ -320,6 +329,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/agenda'
+    | '/agendar-guiado'
     | '/atendimento'
     | '/base'
     | '/ceps'
@@ -355,6 +365,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/agenda'
+    | '/agendar-guiado'
     | '/atendimento'
     | '/base'
     | '/ceps'
@@ -388,6 +399,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/agenda'
+    | '/agendar-guiado'
     | '/atendimento'
     | '/base'
     | '/ceps'
@@ -424,6 +436,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AgendaRoute: typeof AgendaRoute
+  AgendarGuiadoRoute: typeof AgendarGuiadoRoute
   AtendimentoRoute: typeof AtendimentoRoute
   BaseRoute: typeof BaseRoute
   CepsRoute: typeof CepsRoute
@@ -544,6 +557,13 @@ declare module '@tanstack/react-router' {
       path: '/atendimento'
       fullPath: '/atendimento'
       preLoaderRoute: typeof AtendimentoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/agendar-guiado': {
+      id: '/agendar-guiado'
+      path: '/agendar-guiado'
+      fullPath: '/agendar-guiado'
+      preLoaderRoute: typeof AgendarGuiadoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/agenda': {
@@ -727,6 +747,7 @@ const MunicipalRouteWithChildren = MunicipalRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AgendaRoute: AgendaRoute,
+  AgendarGuiadoRoute: AgendarGuiadoRoute,
   AtendimentoRoute: AtendimentoRoute,
   BaseRoute: BaseRoute,
   CepsRoute: CepsRoute,

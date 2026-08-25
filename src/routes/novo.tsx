@@ -19,7 +19,7 @@ import { ocupacaoDaViagem, viagemDoVeiculoNoPeriodo, localizarViagemPorHorarioPa
 import { detectarProximidade } from "@/lib/proximidade";
 import { PageHeader } from "@/components/AppShell";
 import { useAuth } from "@/lib/auth";
-import { Save, Plus, Trash2, Search, UserPlus, Check, AlertTriangle, Truck, MapPin, Upload } from "lucide-react";
+import { Save, Plus, Trash2, Search, UserPlus, Check, AlertTriangle, Truck, MapPin, Upload, Zap } from "lucide-react";
 import { UnidadeCombobox, MunicipioCombobox } from "@/components/UnidadeCombobox";
 import { ImportarAgendamentosDialog } from "@/components/ImportarAgendamentosDialog";
 import { useQueryClient } from "@tanstack/react-query";
@@ -293,6 +293,12 @@ function NovoAgendamento() {
         description="Busque um paciente cadastrado e adicione uma ou mais datas." 
         actions={
           <div className="flex gap-2">
+            <Link
+              to="/agendar-guiado"
+              className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold"
+            >
+              <Zap className="h-4 w-4" /> Agendamento Guiado
+            </Link>
             <button
               type="button"
               onClick={() => setImportOpen(true)}
