@@ -1,6 +1,6 @@
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
-import { LayoutDashboard, CalendarPlus, ClipboardList, Database, Printer, Heart, User, Truck, Users, LogOut, UserCircle2, Hospital, FileText, UserCog, PhoneCall, UserCheck, Building2, BarChart3, Activity, PieChart, KeyRound, MapPin } from "lucide-react";
-import { useEffect, useMemo } from "react";
+import { LayoutDashboard, CalendarPlus, ClipboardList, Database, Printer, Heart, User, Truck, Users, LogOut, UserCircle2, Hospital, FileText, UserCog, PhoneCall, UserCheck, Building2, BarChart3, Activity, PieChart, KeyRound, MapPin, Menu, X, Wand2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { useAuth, setorLabel, type AppRole } from "@/lib/auth";
 
 type NavItem = { to: string; label: string; icon: typeof LayoutDashboard; roles: AppRole[] };
@@ -8,7 +8,8 @@ const NAV: NavItem[] = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, roles: ["admin", "logistica"] },
   { to: "/pacientes", label: "Base de Pacientes", icon: UserCircle2, roles: ["admin", "logistica", "marcacao"] },
   { to: "/unidades", label: "Unidades de Saúde", icon: Hospital, roles: ["admin", "logistica", "marcacao"] },
-   { to: "/novo", label: "Novo Agendamento", icon: CalendarPlus, roles: ["admin", "logistica", "marcacao"] },
+  { to: "/agendar-guiado", label: "Agendamento Guiado", icon: Wand2, roles: ["admin", "logistica", "marcacao"] },
+  { to: "/novo", label: "Novo Agendamento", icon: CalendarPlus, roles: ["admin", "logistica", "marcacao"] },
   { to: "/ceps", label: "Base de CEP", icon: MapPin, roles: ["admin", "logistica"] },
   { to: "/agenda", label: "Agenda Diária", icon: ClipboardList, roles: ["admin", "logistica", "marcacao"] },
   { to: "/atendimento", label: "Atendimento", icon: PhoneCall, roles: ["admin", "atendente"] },
@@ -20,6 +21,7 @@ const NAV: NavItem[] = [
   { to: "/admin/usuarios", label: "Usuários", icon: Users, roles: ["admin"] },
   { to: "/admin/profissionais", label: "Profissionais", icon: UserCheck, roles: ["admin"] },
 ];
+
 
 const NAV_MUNICIPAL: NavItem[] = [
   { to: "/municipal", label: "Painel Municipal", icon: Building2, roles: ["admin", "logistica", "marcacao"] },
