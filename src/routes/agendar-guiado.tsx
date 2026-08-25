@@ -286,9 +286,13 @@ function AgendamentoGuiado() {
               </div>
             </button>
           ))}
-          {termo.trim().length >= 2 && !buscando && sugestoes.length === 0 && (
+          {termo.trim().length >= 2 && !buscando && (
             <div className="rounded-xl border border-dashed p-4 space-y-3">
-              <p className="text-sm text-muted-foreground">Paciente não encontrado.</p>
+              <p className="text-sm text-muted-foreground">
+                {sugestoes.length === 0
+                  ? "Paciente não encontrado."
+                  : "Se não for nenhum dos pacientes acima, cadastre um novo CPF."}
+              </p>
               <BotaoOpcao onClick={iniciarCadastro} className="w-full inline-flex items-center justify-center gap-2">
                 <UserPlus className="h-4 w-4" /> Cadastrar novo paciente
               </BotaoOpcao>
@@ -722,7 +726,7 @@ function Linha({ rotulo, valor }: { rotulo: string; valor?: string | null }) {
   );
 }
 
-/** Verificação de duplicidade por nome, antes mesmo do CPF. */
+/** Sugestões por nome: ajudam na busca, mas não bloqueiam cadastro por CPF diferente. */
 function SemelhantesNome({ nome, onUsar }: { nome: string; onUsar: (p: Paciente) => void }) {
   const termo = nome.trim();
   const { data = [] } = useQuery({
@@ -734,7 +738,7 @@ function SemelhantesNome({ nome, onUsar }: { nome: string; onUsar: (p: Paciente)
   if (lista.length === 0) return null;
   return (
     <div className="rounded-xl border border-warning/40 bg-warning/5 p-3 space-y-2 text-sm">
-      <p className="font-semibold">Pacientes semelhantes já cadastrados</p>
+      <p className="font-semibold">Sugestões de pacientes semelhantes</p>
       {lista.map((p) => (
         <button key={p.id} type="button" onClick={() => onUsar(p)} className="block w-full text-left rounded-lg border p-2 hover:bg-muted">
           {p.nome} — CPF {cpfMascarado(p.cpf)}
