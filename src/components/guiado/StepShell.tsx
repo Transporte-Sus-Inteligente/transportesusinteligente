@@ -36,9 +36,9 @@ export function StepShell({
   rodape,
 }: StepShellProps) {
   return (
-    <div className="min-h-[70vh] flex flex-col">
-      <div className="px-4 pt-5 pb-2 md:px-8 max-w-2xl w-full mx-auto">
-        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+    <div className="min-h-[70dvh] flex flex-col">
+      <div className="px-3 pt-4 pb-2 sm:px-4 md:px-8 max-w-2xl w-full mx-auto">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           <span>{grupo}</span>
           <span className="flex items-center gap-1" aria-label={`Etapa ${passo} de ${total}`}>
             {Array.from({ length: total }, (_, i) => (
@@ -57,23 +57,26 @@ export function StepShell({
         </div>
       </div>
 
-      <div className="flex-1 px-4 md:px-8 pb-32 max-w-2xl w-full mx-auto">
-        <div className="rounded-2xl border bg-card p-5 md:p-7 shadow-sm">
-          <h2 className="text-xl md:text-2xl font-semibold text-foreground">{pergunta}</h2>
-          {ajuda && <p className="mt-1 text-sm text-muted-foreground">{ajuda}</p>}
+      <div className="flex-1 px-3 sm:px-4 md:px-8 pb-40 max-w-2xl w-full mx-auto">
+        <div className="rounded-2xl border bg-card p-4 sm:p-5 md:p-7 shadow-sm overflow-hidden">
+          <h2 className="text-xl md:text-2xl font-semibold text-foreground break-words">{pergunta}</h2>
+          {ajuda && <p className="mt-1 text-sm text-muted-foreground break-words">{ajuda}</p>}
           <div className="mt-5 space-y-4">{children}</div>
         </div>
       </div>
 
-      <div className="fixed bottom-0 left-0 right-0 border-t bg-card/95 backdrop-blur px-4 py-3 md:px-8">
-        <div className="max-w-2xl mx-auto flex items-center gap-3">
+      <div
+        className="fixed bottom-0 left-0 right-0 z-30 border-t bg-card/95 backdrop-blur px-3 py-3 sm:px-4 md:px-8"
+        style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}
+      >
+        <div className="max-w-2xl mx-auto flex items-center gap-2 sm:gap-3">
           {onVoltar && (
             <button
               type="button"
               onClick={onVoltar}
-              className="inline-flex items-center gap-2 h-12 px-4 rounded-xl border text-sm font-semibold hover:bg-muted"
+              className="inline-flex shrink-0 items-center gap-2 h-14 px-4 rounded-xl border text-base font-semibold hover:bg-muted"
             >
-              <ArrowLeft className="h-4 w-4" /> Voltar
+              <ArrowLeft className="h-4 w-4" /> <span className="hidden xs:inline sm:inline">Voltar</span>
             </button>
           )}
           {rodape ?? (
@@ -82,9 +85,9 @@ export function StepShell({
                 type="button"
                 onClick={onAvancar}
                 disabled={!avancarHabilitado}
-                className="flex-1 inline-flex items-center justify-center gap-2 h-12 px-5 rounded-xl bg-primary text-primary-foreground text-base font-semibold disabled:opacity-50"
+                className="flex-1 min-w-0 inline-flex items-center justify-center gap-2 h-14 px-4 rounded-xl bg-primary text-primary-foreground text-base font-semibold disabled:opacity-50"
               >
-                {avancarLabel} <ArrowRight className="h-4 w-4" />
+                <span className="truncate">{avancarLabel}</span> <ArrowRight className="h-4 w-4 shrink-0" />
               </button>
             )
           )}
@@ -93,6 +96,7 @@ export function StepShell({
     </div>
   );
 }
+
 
 /** Campo de texto grande, confortável para uso em celular. */
 export function CampoGrande(props: React.ComponentProps<"input">) {
