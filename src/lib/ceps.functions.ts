@@ -201,7 +201,7 @@ export const buscarLogradourosCep = createServerFn({ method: "GET" })
     const tokens = termoNormalizado
       .split(" ")
       .filter((token) => token.length >= 3 && !["RUA", "AVENIDA", "ESTRADA", "TRAVESSA", "PRACA", "DE", "DA", "DO", "DAS", "DOS"].includes(token));
-    const principal = tokens[tokens.length - 1] ?? termo;
+    const principal = tokens.sort((a, b) => b.length - a.length)[0] ?? termo;
 
     let q = context.supabase
       .from("ceps_referencia")
