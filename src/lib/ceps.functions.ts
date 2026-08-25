@@ -176,3 +176,37 @@ export const corrigirPacientesPorCeps = createServerFn({ method: "POST" })
 
     return { analisados: pacientes.length, corrigidos };
   });
+
+/**
+ * Caminho inverso da Base de CEP: Rua → CEP / bairro / município / UF.
+ * Busca em `ceps_referencia` por logradouro (opcionalmente restrito ao município)
+ * e devolve as correspondências para escolha manual — nunca decide sozinho.
+ */
+export const buscarLogradourosCep = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) =>
+    z
+      .object({
+        logradouro: z.string().min(3).max(120),
+        municipio: z.string().max(120).optional().nullable(),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const termo = data.logradouro.trim();
+    if (termo.length < 3) return [];
+
+    let q = context.supabase
+      .from("ceps_referencia")
+      .select("cep, logradouro, bairro, municipio, uf")
+      .ilike("logradouro", `%${termo}%`)
+      .order("logradouro", { ascending: true })
+      .limit(30);
+
+    const mun = (data.municipio ?? "").trim();
+    if (mun) q = q.ilike("municipio", `%${mun}%`);
+
+    const { data: rows, error } = await q;
+    if (error) throw new Error(error.message);
+    return rows ?? [];
+  });
