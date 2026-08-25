@@ -719,9 +719,9 @@ function AgendamentoGuiado() {
 
 function Linha({ rotulo, valor }: { rotulo: string; valor?: string | null }) {
   return (
-    <div className="flex gap-2">
-      <dt className="w-32 shrink-0 text-muted-foreground">{rotulo}</dt>
-      <dd className="font-medium">{valor || "—"}</dd>
+    <div className="flex flex-col gap-0.5 sm:flex-row sm:gap-2">
+      <dt className="shrink-0 text-muted-foreground sm:w-32">{rotulo}</dt>
+      <dd className="font-medium break-words">{valor || "—"}</dd>
     </div>
   );
 }
