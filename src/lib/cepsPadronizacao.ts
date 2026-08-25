@@ -1,5 +1,3 @@
-import { normalizarCEP } from "./cep";
-
 export type EnderecoReferenciaMinimo = {
   cep: string | null;
   logradouro: string | null;
