@@ -44,6 +44,10 @@ export const Route = createFileRoute("/novo")({
     meta: [
       { title: "Novo Agendamento — Transporte de Pacientes" },
       { name: "description", content: "Cadastrar um novo agendamento de transporte." },
+      { property: "og:title", content: "Novo Agendamento — Transporte de Pacientes" },
+      { property: "og:description", content: "Cadastrar um novo agendamento de transporte." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: NovoAgendamento,

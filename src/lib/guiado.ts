@@ -52,7 +52,6 @@ export async function criarAgendamentoGuiado(paciente: Paciente, d: DadosAgendam
     estado: paciente.estado,
     data_nascimento: paciente.data_nascimento,
     idade: calcularIdade(paciente.data_nascimento),
-    comorbidades: paciente.comorbidades,
     data_viagem: d.data_viagem,
     horario_procedimento: d.horario_procedimento,
     municipio_destino: d.municipio_destino,
