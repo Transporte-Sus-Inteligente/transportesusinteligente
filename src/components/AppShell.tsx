@@ -1,6 +1,6 @@
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
-import { LayoutDashboard, CalendarPlus, ClipboardList, Database, Printer, Heart, User, Truck, Users, LogOut, UserCircle2, Hospital, FileText, UserCog, PhoneCall, UserCheck, Building2, BarChart3, Activity, PieChart, KeyRound, MapPin } from "lucide-react";
-import { useEffect, useMemo } from "react";
+import { LayoutDashboard, CalendarPlus, ClipboardList, Database, Printer, Heart, User, Truck, Users, LogOut, UserCircle2, Hospital, FileText, UserCog, PhoneCall, UserCheck, Building2, BarChart3, Activity, PieChart, KeyRound, MapPin, Menu, X, Wand2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { useAuth, setorLabel, type AppRole } from "@/lib/auth";
 
 type NavItem = { to: string; label: string; icon: typeof LayoutDashboard; roles: AppRole[] };
@@ -8,7 +8,8 @@ const NAV: NavItem[] = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, roles: ["admin", "logistica"] },
   { to: "/pacientes", label: "Base de Pacientes", icon: UserCircle2, roles: ["admin", "logistica", "marcacao"] },
   { to: "/unidades", label: "Unidades de Saúde", icon: Hospital, roles: ["admin", "logistica", "marcacao"] },
-   { to: "/novo", label: "Novo Agendamento", icon: CalendarPlus, roles: ["admin", "logistica", "marcacao"] },
+  { to: "/agendar-guiado", label: "Agendamento Guiado", icon: Wand2, roles: ["admin", "logistica", "marcacao"] },
+  { to: "/novo", label: "Novo Agendamento", icon: CalendarPlus, roles: ["admin", "logistica", "marcacao"] },
   { to: "/ceps", label: "Base de CEP", icon: MapPin, roles: ["admin", "logistica"] },
   { to: "/agenda", label: "Agenda Diária", icon: ClipboardList, roles: ["admin", "logistica", "marcacao"] },
   { to: "/atendimento", label: "Atendimento", icon: PhoneCall, roles: ["admin", "atendente"] },
@@ -20,6 +21,7 @@ const NAV: NavItem[] = [
   { to: "/admin/usuarios", label: "Usuários", icon: Users, roles: ["admin"] },
   { to: "/admin/profissionais", label: "Profissionais", icon: UserCheck, roles: ["admin"] },
 ];
+
 
 const NAV_MUNICIPAL: NavItem[] = [
   { to: "/municipal", label: "Painel Municipal", icon: Building2, roles: ["admin", "logistica", "marcacao"] },
@@ -59,6 +61,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const visibleMunicipal = useMemo(() => NAV_MUNICIPAL.filter((n) => n.roles.some((r) => roles.includes(r))), [roles]);
   const visibleHemodialise = useMemo(() => NAV_HEMODIALISE.filter((n) => n.roles.some((r) => roles.includes(r))), [roles]);
 
+  /** Menu lateral em gaveta no celular/tablet; fixo a partir de `lg`. */
+  const [menuAberto, setMenuAberto] = useState(false);
+  useEffect(() => { setMenuAberto(false); }, [loc.pathname]);
+
   // Public/print pages render bare
   if (isPublic || isPrint) return <>{children}</>;
   if (loading || !session || !isAprovado) {
@@ -66,8 +72,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-screen bg-background">
-      <aside className="no-print w-64 shrink-0 bg-sidebar text-sidebar-foreground flex flex-col">
+    <div className="flex min-h-[100dvh] bg-background">
+      {menuAberto && (
+        <button
+          type="button"
+          aria-label="Fechar menu"
+          onClick={() => setMenuAberto(false)}
+          className="no-print fixed inset-0 z-40 bg-black/50 lg:hidden"
+        />
+      )}
+      <aside
+        className={`no-print fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] shrink-0 bg-sidebar text-sidebar-foreground flex flex-col transition-transform duration-200 lg:static lg:z-auto lg:w-64 lg:max-w-none lg:translate-x-0 ${menuAberto ? "translate-x-0" : "-translate-x-full"}`}
+      >
+        <button
+          type="button"
+          onClick={() => setMenuAberto(false)}
+          aria-label="Fechar menu"
+          className="lg:hidden absolute right-3 top-3 h-9 w-9 rounded-lg bg-white/10 grid place-items-center"
+        >
+          <X className="h-4 w-4" />
+        </button>
+
         <div className="px-6 py-6 border-b border-white/10">
           <div className="flex items-center gap-2">
             <div className="h-9 w-9 rounded-lg bg-accent grid place-items-center"><Heart className="h-5 w-5 text-accent-foreground" /></div>
@@ -136,19 +161,39 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      <main className="flex-1 min-w-0">{children}</main>
+      <div className="flex-1 min-w-0 flex flex-col">
+        <header className="no-print lg:hidden sticky top-0 z-30 flex items-center gap-3 border-b bg-card px-3 py-2">
+          <button
+            type="button"
+            onClick={() => setMenuAberto(true)}
+            aria-label="Abrir menu"
+            className="h-11 w-11 shrink-0 grid place-items-center rounded-xl border"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+          <div className="min-w-0 flex items-center gap-2">
+            <div className="h-8 w-8 shrink-0 rounded-lg bg-accent grid place-items-center"><Heart className="h-4 w-4 text-accent-foreground" /></div>
+            <div className="min-w-0">
+              <div className="truncate text-sm font-semibold">Saúde Municipal</div>
+              <div className="truncate text-[10px] text-muted-foreground">Transporte de Pacientes</div>
+            </div>
+          </div>
+        </header>
+        <main className="flex-1 min-w-0">{children}</main>
+      </div>
     </div>
   );
 }
 
 export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: React.ReactNode }) {
   return (
-    <div className="no-print border-b bg-card px-8 py-5 flex items-center justify-between gap-4">
-      <div>
-        <h1 className="text-xl font-semibold text-foreground">{title}</h1>
+    <div className="no-print border-b bg-card px-4 py-4 md:px-8 md:py-5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 md:flex md:justify-between md:gap-4">
+      <div className="min-w-0">
+        <h1 className="truncate text-lg md:text-xl font-semibold text-foreground">{title}</h1>
         {description && <p className="text-sm text-muted-foreground mt-0.5">{description}</p>}
       </div>
       {actions}
+
     </div>
   );
 }
