@@ -75,10 +75,11 @@ function cpfMascarado(cpf?: string | null) {
  * - Paciente novo: nome → CPF+nascimento → endereço completo → contato → revisão (5).
  * - Agendamento: data → destino (município+unidade+procedimento) → horário →
  *   acompanhantes → necessidades especiais → revisão (6).
- * Paciente já cadastrado passa somente por busca + as 6 etapas de agendamento.
+ * Paciente já cadastrado: busca (com confirmação no próprio cartão) + as 6 etapas
+ * de agendamento = 7 telas reais. Não existe tela separada só para confirmar dados.
  */
 type Etapa =
-  | "buscar" | "encontrado"
+  | "buscar"
   | "p_nome" | "p_identificacao" | "p_endereco" | "p_contato" | "p_revisao"
   | "a_data" | "a_destino" | "a_horario" | "a_acompanhantes" | "a_necessidades" | "a_revisao"
   | "sucesso";
@@ -146,9 +147,10 @@ function AgendamentoGuiado() {
     enabled: termo.trim().length >= 2,
   });
 
+  /** Paciente já cadastrado: confirma na própria busca e vai direto para a data. */
   function usarPaciente(p: Paciente) {
     setPaciente(p);
-    setEtapa("encontrado");
+    setEtapa("a_data");
   }
 
   function iniciarCadastro() {
@@ -299,15 +301,32 @@ function AgendamentoGuiado() {
         </div>
         <div className="space-y-2">
           {sugestoes.slice(0, 8).map((p) => (
-            <button key={p.id} type="button" onClick={() => usarPaciente(p)}
-              className="w-full text-left rounded-xl border p-3 hover:bg-muted">
-              <div className="font-semibold">{p.nome}</div>
-              <div className="text-sm text-muted-foreground">
-                CPF {cpfMascarado(p.cpf)}
-                {p.data_nascimento ? ` · Nascimento: ${isoParaBR(p.data_nascimento)}` : ""}
-                {p.bairro ? ` · ${p.bairro}` : ""}
+            <div key={p.id} className="rounded-xl border p-3 space-y-3">
+              <div>
+                <div className="font-semibold uppercase">{p.nome}</div>
+                <div className="text-sm text-muted-foreground">
+                  CPF final {normalizarCPF(p.cpf).slice(9) || "—"}
+                  {p.data_nascimento ? ` · Nascimento: ${isoParaBR(p.data_nascimento)}` : ""}
+                  {p.bairro ? ` · ${p.bairro}` : ""}
+                </div>
               </div>
-            </button>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <button
+                  type="button"
+                  onClick={() => usarPaciente(p)}
+                  className="flex-1 h-12 rounded-xl bg-primary text-primary-foreground text-sm font-semibold uppercase"
+                >
+                  Usar este paciente
+                </button>
+                <button
+                  type="button"
+                  onClick={() => nav({ to: "/pacientes" })}
+                  className="h-12 px-4 rounded-xl border text-sm font-semibold hover:bg-muted"
+                >
+                  Editar cadastro
+                </button>
+              </div>
+            </div>
           ))}
           {termo.trim().length >= 2 && !buscando && (
             <div className="rounded-xl border border-dashed p-4 space-y-3">
@@ -321,45 +340,6 @@ function AgendamentoGuiado() {
               </BotaoOpcao>
             </div>
           )}
-        </div>
-      </StepShell>
-    );
-  }
-
-  if (etapa === "encontrado" && paciente) {
-    conteudo = (
-      <StepShell
-        grupo="Paciente" passo={1} total={TOTAL_PACIENTE}
-        pergunta="Paciente encontrado"
-        ajuda="Confirme e siga direto para o agendamento."
-        onVoltar={() => setEtapa("buscar")}
-        rodape={
-          <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <button
-              type="button"
-              onClick={() => setEtapa("a_data")}
-              className="h-12 rounded-xl bg-primary text-primary-foreground font-semibold"
-            >
-              Usar este paciente
-            </button>
-            <button
-              type="button"
-              onClick={() => nav({ to: "/pacientes" })}
-              className="h-12 rounded-xl border font-semibold hover:bg-muted"
-            >
-              Atualizar cadastro
-            </button>
-          </div>
-        }
-      >
-        <div className="space-y-1 text-sm">
-          <div className="text-lg font-semibold">{paciente.nome}</div>
-          <div>CPF: {cpfMascarado(paciente.cpf)}</div>
-          <div>Nascimento: {isoParaBR(paciente.data_nascimento) || "—"}</div>
-          <div>Telefone: {paciente.telefone || "—"}</div>
-          <div>Endereço: {[paciente.logradouro, paciente.numero].filter(Boolean).join(", ") || "—"}</div>
-          <div>Bairro: {paciente.bairro || "—"}</div>
-          <div>CEP: {formatarCEP(paciente.cep) || "—"}</div>
         </div>
       </StepShell>
     );
@@ -385,7 +365,12 @@ function AgendamentoGuiado() {
     const valido = cpfOk && nascOk;
     const avancar = async () => {
       const existente = await pacientePorCpf(form.cpf);
-      if (existente) { setPaciente(existente); setEtapa("encontrado"); return; }
+      if (existente) {
+        setPaciente(existente);
+        toast.success(`${existente.nome} já está cadastrado — seguindo para o agendamento.`);
+        setEtapa("a_data");
+        return;
+      }
       setEtapa("p_endereco");
     };
     conteudo = (
@@ -529,7 +514,7 @@ function AgendamentoGuiado() {
     const avancar = () => setEtapa("a_destino");
     conteudo = (
       <StepShell grupo="Agendamento" passo={passoAgenda} total={TOTAL_AGENDA} pergunta="Qual a data do atendimento?"
-        ajuda={paciente?.nome} onVoltar={() => setEtapa(paciente ? "encontrado" : "buscar")}
+        ajuda={paciente?.nome} onVoltar={() => setEtapa("buscar")}
         onAvancar={avancar} avancarHabilitado={valido}>
         <input ref={focoRef} type="date" min={hojeISO()} value={agenda.data_viagem}
           onChange={(e) => setA({ data_viagem: e.target.value })}
