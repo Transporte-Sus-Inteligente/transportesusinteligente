@@ -95,7 +95,7 @@ export function StepShell({
 }
 
 /** Campo de texto grande, confortável para uso em celular. */
-export function CampoGrande(props: React.InputHTMLAttributes<HTMLInputElement>) {
+export function CampoGrande(props: React.ComponentProps<"input">) {
   const { className, ...rest } = props;
   return (
     <input
