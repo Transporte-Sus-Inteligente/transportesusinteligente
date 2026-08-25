@@ -61,6 +61,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const visibleMunicipal = useMemo(() => NAV_MUNICIPAL.filter((n) => n.roles.some((r) => roles.includes(r))), [roles]);
   const visibleHemodialise = useMemo(() => NAV_HEMODIALISE.filter((n) => n.roles.some((r) => roles.includes(r))), [roles]);
 
+  /** Menu lateral em gaveta no celular/tablet; fixo a partir de `lg`. */
+  const [menuAberto, setMenuAberto] = useState(false);
+  useEffect(() => { setMenuAberto(false); }, [loc.pathname]);
+
   // Public/print pages render bare
   if (isPublic || isPrint) return <>{children}</>;
   if (loading || !session || !isAprovado) {
@@ -68,8 +72,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-screen bg-background">
-      <aside className="no-print w-64 shrink-0 bg-sidebar text-sidebar-foreground flex flex-col">
+    <div className="flex min-h-[100dvh] bg-background">
+      {menuAberto && (
+        <button
+          type="button"
+          aria-label="Fechar menu"
+          onClick={() => setMenuAberto(false)}
+          className="no-print fixed inset-0 z-40 bg-black/50 lg:hidden"
+        />
+      )}
+      <aside
+        className={`no-print fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] shrink-0 bg-sidebar text-sidebar-foreground flex flex-col transition-transform duration-200 lg:static lg:z-auto lg:w-64 lg:max-w-none lg:translate-x-0 ${menuAberto ? "translate-x-0" : "-translate-x-full"}`}
+      >
+        <button
+          type="button"
+          onClick={() => setMenuAberto(false)}
+          aria-label="Fechar menu"
+          className="lg:hidden absolute right-3 top-3 h-9 w-9 rounded-lg bg-white/10 grid place-items-center"
+        >
+          <X className="h-4 w-4" />
+        </button>
+
         <div className="px-6 py-6 border-b border-white/10">
           <div className="flex items-center gap-2">
             <div className="h-9 w-9 rounded-lg bg-accent grid place-items-center"><Heart className="h-5 w-5 text-accent-foreground" /></div>
