@@ -69,7 +69,7 @@ export function UnidadeCombobox({
             <ChevronsUpDown className="ml-2 h-4 w-4 opacity-60 shrink-0" />
           </button>
         </PopoverTrigger>
-        <PopoverContent className="p-0 w-(--radix-popover-trigger-width) min-w-[280px]" align="start">
+        <PopoverContent className="p-0 w-(--radix-popover-trigger-width) min-w-[260px] max-w-[calc(100vw-1.5rem)]" align="start">
           <Command shouldFilter>
             <CommandInput placeholder="Buscar unidade…" value={busca} onValueChange={setBusca} />
             <CommandList>
@@ -278,7 +278,7 @@ export function MunicipioCombobox({
             <ChevronsUpDown className="ml-2 h-4 w-4 opacity-60 shrink-0" />
           </button>
         </PopoverTrigger>
-        <PopoverContent className="p-0 w-(--radix-popover-trigger-width) min-w-[240px]" align="start">
+        <PopoverContent className="p-0 w-(--radix-popover-trigger-width) min-w-[240px] max-w-[calc(100vw-1.5rem)]" align="start">
           <Command shouldFilter>
             <CommandInput placeholder="Buscar município…" />
             <CommandList>

@@ -408,15 +408,17 @@ function AgendamentoGuiado() {
         onVoltar={() => setEtapa("p_identificacao")} onAvancar={avancar} avancarHabilitado={valido}>
         <div className="space-y-2">
           <label className="text-xs font-semibold uppercase text-muted-foreground">CEP</label>
-          <div className="flex gap-3">
-            <CampoGrande ref={focoRef} value={form.cep} inputMode="numeric"
+          <div className="flex gap-2 sm:gap-3">
+            <CampoGrande ref={focoRef} value={form.cep} inputMode="numeric" autoComplete="postal-code"
               onChange={(e) => setF({ cep: formatarCEP(e.target.value) })}
-              onKeyDown={enterAvanca(cepOk, () => void aplicarCep(form.cep))} placeholder="00000-000" />
+              onKeyDown={enterAvanca(cepOk, () => void aplicarCep(form.cep))} placeholder="00000-000"
+              className="min-w-0 flex-1" />
             <button type="button" disabled={!cepOk || buscandoCep} onClick={() => void aplicarCep(form.cep)}
               className="h-14 shrink-0 px-4 rounded-xl bg-primary text-primary-foreground font-semibold disabled:opacity-50">
               {buscandoCep ? "…" : "Buscar"}
             </button>
           </div>
+
         </div>
         <div className="space-y-2">
           <label className="text-xs font-semibold uppercase text-muted-foreground">Rua</label>
