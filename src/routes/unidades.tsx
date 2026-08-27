@@ -212,8 +212,21 @@ function UnidadeForm({ value, editandoId, onClose, onSaved }: { value: UnidadeIn
     e.preventDefault();
     setSaving(true);
     try {
-      if (editandoId) { await atualizarUnidade(editandoId, v); toast.success("Unidade atualizada."); }
-      else { await criarUnidade(v); toast.success("Unidade cadastrada."); }
+      if (editandoId) {
+        await atualizarUnidade(editandoId, v);
+        toast.success("Unidade atualizada.");
+      } else {
+        if (!confirmadoNova) {
+          const candidatas = await buscarUnidadesSemelhantes(v.nome ?? "", v.municipio ?? "");
+          if (candidatas.length > 0) {
+            setSemelhantes(candidatas);
+            setSaving(false);
+            return;
+          }
+        }
+        await criarUnidade(v);
+        toast.success("Unidade cadastrada.");
+      }
       onSaved();
     } catch (err) { toast.error((err as Error).message); }
     finally { setSaving(false); }
