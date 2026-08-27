@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/AppShell";
 import { useAuth } from "@/lib/auth";
 import {
   listarUnidades, criarUnidade, atualizarUnidade, removerUnidade,
-  importarPlanilhaUnidades, listarImportacoes, gerarModeloPlanilhaUnidades,
+  importarPlanilhaUnidades, listarImportacoes, gerarModeloPlanilhaUnidades, buscarUnidadesSemelhantes,
   formatarCEP, type Unidade, type UnidadeInsert, type RelatorioImportacaoUnidades,
 } from "@/lib/unidades";
 import { Upload, FileDown, Plus, Search, Trash2, Pencil, Hospital, Lock } from "lucide-react";
