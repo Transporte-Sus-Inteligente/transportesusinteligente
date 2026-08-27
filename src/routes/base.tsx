@@ -113,6 +113,9 @@ type FaixaPassageiros = "" | "1" | "2" | "3+";
 
 function BaseDados() {
   const qc = useQueryClient();
+  // Somente Admin/Logística executam operações logísticas (frota, motorista, retirada de viagem).
+  const { isAdmin: baseIsAdmin, isLogistica: baseIsLogistica } = useAuth();
+  const podeLogistica = baseIsAdmin || baseIsLogistica;
   const { data: rows = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
 
   // Data selecionada persistida na URL (?data=yyyy-MM-dd) — recarregar/compartilhar mantém o dia.
