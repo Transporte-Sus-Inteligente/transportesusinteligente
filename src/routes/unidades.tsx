@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/AppShell";
 import { useAuth } from "@/lib/auth";
 import {
   listarUnidades, criarUnidade, atualizarUnidade, removerUnidade,
-  importarPlanilhaUnidades, listarImportacoes, gerarModeloPlanilhaUnidades,
+  importarPlanilhaUnidades, listarImportacoes, gerarModeloPlanilhaUnidades, buscarUnidadesSemelhantes,
   formatarCEP, type Unidade, type UnidadeInsert, type RelatorioImportacaoUnidades,
 } from "@/lib/unidades";
 import { Upload, FileDown, Plus, Search, Trash2, Pencil, Hospital, Lock } from "lucide-react";
@@ -28,18 +28,21 @@ function vazia(): UnidadeInsert {
 }
 
 function UnidadesPage() {
-  const { loading, isAdmin, isLogistica, isAprovado } = useAuth();
+  const { loading, isAdmin, isLogistica, isMarcacao, isAprovado } = useAuth();
   if (loading) return <div className="p-10 text-sm text-muted-foreground">Carregando…</div>;
-  if (!isAprovado || !(isAdmin || isLogistica)) {
+  if (!isAprovado || !(isAdmin || isLogistica || isMarcacao)) {
     return (
       <div className="p-10 max-w-md mx-auto text-center space-y-2">
         <Lock className="h-8 w-8 mx-auto text-muted-foreground" />
         <h2 className="font-semibold">Acesso restrito</h2>
-        <p className="text-sm text-muted-foreground">Apenas Administrador ou Logística podem acessar a base de unidades.</p>
+        <p className="text-sm text-muted-foreground">Apenas Administrador, Logística ou Agendamento podem acessar a base de unidades.</p>
       </div>
     );
   }
+  // Editar/excluir/importar seguem exclusivos de Admin e Logística.
   const podeEditar = isAdmin || isLogistica;
+  // Agendamento (Marcação) pode consultar e cadastrar novas unidades.
+  const podeCriar = podeEditar || isMarcacao;
   const qc = useQueryClient();
   const [termo, setTermo] = useState("");
   const [editando, setEditando] = useState<Unidade | null>(null);
@@ -66,18 +69,20 @@ function UnidadesPage() {
         description="Base de unidades para destinos do transporte. Importe planilha ou cadastre manualmente."
         actions={
           <div className="flex items-center gap-2">
-            <button onClick={() => gerarModeloPlanilhaUnidades()} className="inline-flex items-center gap-1.5 h-9 px-3 rounded border text-xs hover:bg-muted">
-              <FileDown className="h-3.5 w-3.5" /> Modelo de planilha
-            </button>
             {podeEditar && (
               <>
+                <button onClick={() => gerarModeloPlanilhaUnidades()} className="inline-flex items-center gap-1.5 h-9 px-3 rounded border text-xs hover:bg-muted">
+                  <FileDown className="h-3.5 w-3.5" /> Modelo de planilha
+                </button>
                 <button onClick={() => setImportando(true)} className="inline-flex items-center gap-1.5 h-9 px-3 rounded border text-xs hover:bg-muted">
                   <Upload className="h-3.5 w-3.5" /> Importar planilha
                 </button>
-                <button onClick={() => setCriando(vazia())} className="inline-flex items-center gap-1.5 h-9 px-3 rounded bg-primary text-primary-foreground text-xs">
-                  <Plus className="h-3.5 w-3.5" /> Nova unidade
-                </button>
               </>
+            )}
+            {podeCriar && (
+              <button onClick={() => setCriando(vazia())} className="inline-flex items-center gap-1.5 h-9 px-3 rounded bg-primary text-primary-foreground text-xs">
+                <Plus className="h-3.5 w-3.5" /> Nova unidade
+              </button>
             )}
           </div>
         }
@@ -151,7 +156,12 @@ function UnidadesPage() {
           value={editando ?? criando!}
           editandoId={editando?.id ?? null}
           onClose={() => { setCriando(null); setEditando(null); }}
-          onSaved={() => { qc.invalidateQueries({ queryKey: ["unidades"] }); setCriando(null); setEditando(null); }}
+          onSaved={() => {
+            // Atualiza a listagem e os seletores de unidade usados no agendamento (sem F5).
+            qc.invalidateQueries({ queryKey: ["unidades"] });
+            qc.invalidateQueries({ queryKey: ["unidades-todas"] });
+            setCriando(null); setEditando(null);
+          }}
         />
       )}
 
@@ -168,6 +178,9 @@ function UnidadesPage() {
 function UnidadeForm({ value, editandoId, onClose, onSaved }: { value: UnidadeInsert | Unidade; editandoId: string | null; onClose: () => void; onSaved: () => void }) {
   const [v, setV] = useState<UnidadeInsert>({ ...(value as UnidadeInsert) });
   const [saving, setSaving] = useState(false);
+  // Candidatas a duplicidade no mesmo município; nunca unificam automaticamente.
+  const [semelhantes, setSemelhantes] = useState<Unidade[] | null>(null);
+  const [confirmadoNova, setConfirmadoNova] = useState(false);
   const { buscarEndereco, loading: buscandoCep } = useEnderecoAutoFill();
 
   function up<K extends keyof UnidadeInsert>(k: K, val: UnidadeInsert[K]) {
@@ -199,8 +212,21 @@ function UnidadeForm({ value, editandoId, onClose, onSaved }: { value: UnidadeIn
     e.preventDefault();
     setSaving(true);
     try {
-      if (editandoId) { await atualizarUnidade(editandoId, v); toast.success("Unidade atualizada."); }
-      else { await criarUnidade(v); toast.success("Unidade cadastrada."); }
+      if (editandoId) {
+        await atualizarUnidade(editandoId, v);
+        toast.success("Unidade atualizada.");
+      } else {
+        if (!confirmadoNova) {
+          const candidatas = await buscarUnidadesSemelhantes(v.nome ?? "", v.municipio ?? "");
+          if (candidatas.length > 0) {
+            setSemelhantes(candidatas);
+            setSaving(false);
+            return;
+          }
+        }
+        await criarUnidade(v);
+        toast.success("Unidade cadastrada.");
+      }
       onSaved();
     } catch (err) { toast.error((err as Error).message); }
     finally { setSaving(false); }
@@ -211,6 +237,54 @@ function UnidadeForm({ value, editandoId, onClose, onSaved }: { value: UnidadeIn
         <div className="px-6 py-4 border-b">
           <h2 className="font-semibold">{editandoId ? "Editar unidade" : "Nova unidade"}</h2>
         </div>
+
+        {semelhantes && semelhantes.length > 0 && (
+          <div className="mx-6 mt-4 rounded-lg border border-warning/40 bg-warning/5 p-4 space-y-3">
+            <p className="text-sm font-semibold text-warning-foreground">
+              Encontramos unidades possivelmente correspondentes.
+            </p>
+            <ul className="space-y-2">
+              {semelhantes.map((u) => (
+                <li key={u.id} className="rounded border bg-card p-2 flex items-start justify-between gap-2">
+                  <div className="text-xs">
+                    <div className="font-semibold">{u.nome}</div>
+                    <div className="text-muted-foreground">{u.endereco} — {u.bairro}, {u.municipio}/{u.estado}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => { toast.success(`Unidade já cadastrada: ${u.nome}`); onClose(); }}
+                    className="h-8 px-3 rounded border text-xs whitespace-nowrap hover:bg-muted"
+                  >
+                    Usar esta unidade
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="flex flex-wrap justify-end gap-2">
+              <button type="button" onClick={() => setSemelhantes(null)} className="h-9 px-3 rounded border text-xs">
+                Revisar dados
+              </button>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={async () => {
+                  setConfirmadoNova(true);
+                  setSemelhantes(null);
+                  setSaving(true);
+                  try {
+                    await criarUnidade(v);
+                    toast.success("Unidade cadastrada.");
+                    onSaved();
+                  } catch (err) { toast.error((err as Error).message); }
+                  finally { setSaving(false); }
+                }}
+                className="h-9 px-3 rounded bg-primary text-primary-foreground text-xs font-semibold disabled:opacity-50"
+              >
+                É uma nova instituição — cadastrar
+              </button>
+            </div>
+          </div>
+        )}
         <form onSubmit={salvar} className="p-6 grid grid-cols-1 md:grid-cols-2 gap-3">
           <L label="Nome *" full><input required className="cinp" value={v.nome ?? ""} onChange={(e) => up("nome", e.target.value)} /></L>
           <L label="Endereço *" full><input required className="cinp" value={v.endereco ?? ""} onChange={(e) => up("endereco", e.target.value)} /></L>

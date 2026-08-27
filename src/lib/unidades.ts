@@ -58,6 +58,47 @@ export function normNome(v?: string | null): string {
   return (v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toUpperCase();
 }
 
+const STOPWORDS_UNIDADE = new Set(["DE", "DA", "DO", "DAS", "DOS", "E", "DR", "DRA", "SANTA", "SAO"]);
+
+function tokensRelevantes(nome: string): string[] {
+  return normNome(nome)
+    .replace(/[^A-Z0-9 ]/g, " ")
+    .split(" ")
+    .filter((t) => t.length >= 3 && !STOPWORDS_UNIDADE.has(t));
+}
+
+/**
+ * Busca unidades possivelmente correspondentes no MESMO município.
+ * A comparação nunca unifica registros — apenas devolve candidatos para o
+ * usuário decidir entre reaproveitar a unidade existente ou criar uma nova.
+ */
+export async function buscarUnidadesSemelhantes(
+  nome: string,
+  municipio: string,
+): Promise<Unidade[]> {
+  const tokens = tokensRelevantes(nome);
+  const m = normNome(municipio);
+  if (tokens.length === 0 || !m) return [];
+
+  const { data, error } = await supabase
+    .from("unidades_saude")
+    .select("*")
+    .ilike("municipio", `%${municipio.trim()}%`)
+    .limit(500);
+  if (error) throw error;
+
+  const candidatos: { u: Unidade; score: number }[] = [];
+  for (const u of data ?? []) {
+    if (normNome(u.municipio) !== m) continue;
+    const alvo = tokensRelevantes(u.nome);
+    if (alvo.length === 0) continue;
+    const comuns = tokens.filter((t) => alvo.some((a) => a === t || a.startsWith(t) || t.startsWith(a)));
+    const score = comuns.length / Math.min(tokens.length, alvo.length);
+    if (score >= 0.6) candidatos.push({ u, score });
+  }
+  return candidatos.sort((a, b) => b.score - a.score).slice(0, 8).map((c) => c.u);
+}
+
 /** Busca unidade equivalente (mesmo nome normalizado + mesmo município). */
 export async function encontrarUnidadeEquivalente(
   nome: string,

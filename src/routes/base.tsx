@@ -113,6 +113,9 @@ type FaixaPassageiros = "" | "1" | "2" | "3+";
 
 function BaseDados() {
   const qc = useQueryClient();
+  // Somente Admin/Logística executam operações logísticas (frota, motorista, retirada de viagem).
+  const { isAdmin: baseIsAdmin, isLogistica: baseIsLogistica } = useAuth();
+  const podeLogistica = baseIsAdmin || baseIsLogistica;
   const { data: rows = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
 
   // Data selecionada persistida na URL (?data=yyyy-MM-dd) — recarregar/compartilhar mantém o dia.
@@ -342,13 +345,15 @@ function BaseDados() {
             <Link to="/novo" search={{ type: 'intermunicipal', paciente: undefined, viagem_data: undefined, viagem_veiculo: undefined, viagem_motorista: undefined, viagem_saida: undefined, viagem_retorno: undefined, viagem_municipio: undefined, viagem_unidade: undefined, viagem_local_saida: undefined, viagem_obs: undefined }} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90">
               <CalendarPlus className="h-4 w-4" /> Novo
             </Link>
-            <button
-              type="button"
-              onClick={() => { setPlanejarSeed(null); setPlanejarPorVeiculoOpen(true); }}
-              className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-info text-info-foreground text-sm font-semibold hover:opacity-90"
-            >
-              <Truck className="h-4 w-4" /> Planejar por veículo
-            </button>
+            {podeLogistica && (
+              <button
+                type="button"
+                onClick={() => { setPlanejarSeed(null); setPlanejarPorVeiculoOpen(true); }}
+                className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-info text-info-foreground text-sm font-semibold hover:opacity-90"
+              >
+                <Truck className="h-4 w-4" /> Planejar por veículo
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setApoioOpen(true)}
@@ -384,13 +389,15 @@ function BaseDados() {
             >
               <FileSpreadsheet className="h-4 w-4" /> Auditoria
             </button>
-            <button
-              onClick={() => setLimpezaOpen(true)}
-              className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-warning/10 text-warning text-sm font-semibold hover:bg-warning/20 border border-warning/20"
-              title="Limpeza de duplicidades da importação de 10/08"
-            >
-              <Trash2 className="h-4 w-4" /> Limpeza
-            </button>
+            {baseIsAdmin && (
+              <button
+                onClick={() => setLimpezaOpen(true)}
+                className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-warning/10 text-warning text-sm font-semibold hover:bg-warning/20 border border-warning/20"
+                title="Limpeza de duplicidades da importação de 10/08"
+              >
+                <Trash2 className="h-4 w-4" /> Limpeza
+              </button>
+            )}
             {selecionados.size > 0 && (
               <button
                 onClick={async () => {
@@ -591,6 +598,7 @@ function BaseDados() {
           onDefinirTransporte={setTransp}
           onCancelar={onCancel}
           onRetirar={(r) => setRetirarAlvo([r])}
+          podeLogistica={podeLogistica}
 
           filtros={{
             mun: { value: filtrosMun, setter: setFiltrosMun },
@@ -635,7 +643,7 @@ function BaseDados() {
             )}
             <div className="ml-auto flex gap-2">
               <button onClick={limparSel} className="h-9 px-3 rounded border text-xs">Limpar seleção</button>
-              {jaCom > 0 && (
+              {podeLogistica && jaCom > 0 && (
                 <button
                   onClick={() => setRetirarAlvo(sel.filter((p) => p.veiculo_id || p.veiculo_placa))}
                   className="h-9 px-4 rounded border border-destructive/40 text-destructive text-sm font-semibold inline-flex items-center gap-2 hover:bg-destructive/10"
@@ -643,12 +651,14 @@ function BaseDados() {
                   <UserMinus className="h-4 w-4" /> Retirar da viagem ({jaCom})
                 </button>
               )}
-              <button
-                onClick={() => setLoteOpen(true)}
-                className="h-9 px-4 rounded bg-primary text-primary-foreground text-sm font-semibold inline-flex items-center gap-2 hover:opacity-90"
-              >
-                <Truck className="h-4 w-4" /> Definir transporte em lote
-              </button>
+              {podeLogistica && (
+                <button
+                  onClick={() => setLoteOpen(true)}
+                  className="h-9 px-4 rounded bg-primary text-primary-foreground text-sm font-semibold inline-flex items-center gap-2 hover:opacity-90"
+                >
+                  <Truck className="h-4 w-4" /> Definir transporte em lote
+                </button>
+              )}
               <button
                 onClick={async () => {
                   const items = filtered.filter(r => selecionados.has(r.id));
@@ -1679,6 +1689,7 @@ function DataFlatTable({
   onDefinirTransporte,
   onCancelar,
   onRetirar,
+  podeLogistica,
   filtros,
   ordenacao,
   onSetOrdenacao
@@ -1693,6 +1704,8 @@ function DataFlatTable({
   onDefinirTransporte: (r: Agendamento) => void;
   onCancelar: (r: Agendamento) => void;
   onRetirar: (r: Agendamento) => void;
+  /** Habilita ações exclusivas da Logística (definir transporte / retirar da viagem). */
+  podeLogistica: boolean;
   filtros: {
     mun: { value: Set<string>; setter: (s: Set<string>) => void };
     hor: { value: Set<string>; setter: (s: Set<string>) => void };
@@ -2116,13 +2129,15 @@ function DataFlatTable({
                   </td>
                   <td className="px-4 py-3 text-right">
                     <div className="flex items-center justify-end gap-1">
-                      <button 
-                        onClick={() => onDefinirTransporte(r)}
-                        className="p-1.5 hover:bg-muted rounded text-primary transition-colors"
-                        title="Definir Transporte"
-                      >
-                        <Truck className="h-4 w-4" />
-                      </button>
+                      {podeLogistica && (
+                        <button 
+                          onClick={() => onDefinirTransporte(r)}
+                          className="p-1.5 hover:bg-muted rounded text-primary transition-colors"
+                          title="Definir Transporte"
+                        >
+                          <Truck className="h-4 w-4" />
+                        </button>
+                      )}
                       <button 
                         onClick={() => onEditar(r)}
                         className="p-1.5 hover:bg-muted rounded text-muted-foreground transition-colors"
@@ -2130,7 +2145,7 @@ function DataFlatTable({
                       >
                         <Pencil className="h-4 w-4" />
                       </button>
-                      {temTransporte && (
+                      {podeLogistica && temTransporte && (
                         <button
                           onClick={() => onRetirar(r)}
                           className="p-1.5 hover:bg-destructive/10 rounded text-destructive transition-colors"
