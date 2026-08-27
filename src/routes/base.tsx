@@ -1686,6 +1686,7 @@ function DataFlatTable({
   onDefinirTransporte,
   onCancelar,
   onRetirar,
+  podeLogistica,
   filtros,
   ordenacao,
   onSetOrdenacao
@@ -1700,6 +1701,8 @@ function DataFlatTable({
   onDefinirTransporte: (r: Agendamento) => void;
   onCancelar: (r: Agendamento) => void;
   onRetirar: (r: Agendamento) => void;
+  /** Habilita ações exclusivas da Logística (definir transporte / retirar da viagem). */
+  podeLogistica: boolean;
   filtros: {
     mun: { value: Set<string>; setter: (s: Set<string>) => void };
     hor: { value: Set<string>; setter: (s: Set<string>) => void };
