@@ -345,13 +345,15 @@ function BaseDados() {
             <Link to="/novo" search={{ type: 'intermunicipal', paciente: undefined, viagem_data: undefined, viagem_veiculo: undefined, viagem_motorista: undefined, viagem_saida: undefined, viagem_retorno: undefined, viagem_municipio: undefined, viagem_unidade: undefined, viagem_local_saida: undefined, viagem_obs: undefined }} className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90">
               <CalendarPlus className="h-4 w-4" /> Novo
             </Link>
-            <button
-              type="button"
-              onClick={() => { setPlanejarSeed(null); setPlanejarPorVeiculoOpen(true); }}
-              className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-info text-info-foreground text-sm font-semibold hover:opacity-90"
-            >
-              <Truck className="h-4 w-4" /> Planejar por veículo
-            </button>
+            {podeLogistica && (
+              <button
+                type="button"
+                onClick={() => { setPlanejarSeed(null); setPlanejarPorVeiculoOpen(true); }}
+                className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-info text-info-foreground text-sm font-semibold hover:opacity-90"
+              >
+                <Truck className="h-4 w-4" /> Planejar por veículo
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setApoioOpen(true)}
