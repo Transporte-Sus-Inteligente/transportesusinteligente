@@ -28,18 +28,21 @@ function vazia(): UnidadeInsert {
 }
 
 function UnidadesPage() {
-  const { loading, isAdmin, isLogistica, isAprovado } = useAuth();
+  const { loading, isAdmin, isLogistica, isMarcacao, isAprovado } = useAuth();
   if (loading) return <div className="p-10 text-sm text-muted-foreground">Carregando…</div>;
-  if (!isAprovado || !(isAdmin || isLogistica)) {
+  if (!isAprovado || !(isAdmin || isLogistica || isMarcacao)) {
     return (
       <div className="p-10 max-w-md mx-auto text-center space-y-2">
         <Lock className="h-8 w-8 mx-auto text-muted-foreground" />
         <h2 className="font-semibold">Acesso restrito</h2>
-        <p className="text-sm text-muted-foreground">Apenas Administrador ou Logística podem acessar a base de unidades.</p>
+        <p className="text-sm text-muted-foreground">Apenas Administrador, Logística ou Agendamento podem acessar a base de unidades.</p>
       </div>
     );
   }
+  // Editar/excluir/importar seguem exclusivos de Admin e Logística.
   const podeEditar = isAdmin || isLogistica;
+  // Agendamento (Marcação) pode consultar e cadastrar novas unidades.
+  const podeCriar = podeEditar || isMarcacao;
   const qc = useQueryClient();
   const [termo, setTermo] = useState("");
   const [editando, setEditando] = useState<Unidade | null>(null);
