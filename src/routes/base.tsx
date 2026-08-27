@@ -598,6 +598,7 @@ function BaseDados() {
           onDefinirTransporte={setTransp}
           onCancelar={onCancel}
           onRetirar={(r) => setRetirarAlvo([r])}
+          podeLogistica={podeLogistica}
 
           filtros={{
             mun: { value: filtrosMun, setter: setFiltrosMun },
