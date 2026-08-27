@@ -2123,13 +2123,15 @@ function DataFlatTable({
                   </td>
                   <td className="px-4 py-3 text-right">
                     <div className="flex items-center justify-end gap-1">
-                      <button 
-                        onClick={() => onDefinirTransporte(r)}
-                        className="p-1.5 hover:bg-muted rounded text-primary transition-colors"
-                        title="Definir Transporte"
-                      >
-                        <Truck className="h-4 w-4" />
-                      </button>
+                      {podeLogistica && (
+                        <button 
+                          onClick={() => onDefinirTransporte(r)}
+                          className="p-1.5 hover:bg-muted rounded text-primary transition-colors"
+                          title="Definir Transporte"
+                        >
+                          <Truck className="h-4 w-4" />
+                        </button>
+                      )}
                       <button 
                         onClick={() => onEditar(r)}
                         className="p-1.5 hover:bg-muted rounded text-muted-foreground transition-colors"
@@ -2137,7 +2139,7 @@ function DataFlatTable({
                       >
                         <Pencil className="h-4 w-4" />
                       </button>
-                      {temTransporte && (
+                      {podeLogistica && temTransporte && (
                         <button
                           onClick={() => onRetirar(r)}
                           className="p-1.5 hover:bg-destructive/10 rounded text-destructive transition-colors"
