@@ -643,7 +643,7 @@ function BaseDados() {
             )}
             <div className="ml-auto flex gap-2">
               <button onClick={limparSel} className="h-9 px-3 rounded border text-xs">Limpar seleção</button>
-              {jaCom > 0 && (
+              {podeLogistica && jaCom > 0 && (
                 <button
                   onClick={() => setRetirarAlvo(sel.filter((p) => p.veiculo_id || p.veiculo_placa))}
                   className="h-9 px-4 rounded border border-destructive/40 text-destructive text-sm font-semibold inline-flex items-center gap-2 hover:bg-destructive/10"
@@ -651,12 +651,14 @@ function BaseDados() {
                   <UserMinus className="h-4 w-4" /> Retirar da viagem ({jaCom})
                 </button>
               )}
-              <button
-                onClick={() => setLoteOpen(true)}
-                className="h-9 px-4 rounded bg-primary text-primary-foreground text-sm font-semibold inline-flex items-center gap-2 hover:opacity-90"
-              >
-                <Truck className="h-4 w-4" /> Definir transporte em lote
-              </button>
+              {podeLogistica && (
+                <button
+                  onClick={() => setLoteOpen(true)}
+                  className="h-9 px-4 rounded bg-primary text-primary-foreground text-sm font-semibold inline-flex items-center gap-2 hover:opacity-90"
+                >
+                  <Truck className="h-4 w-4" /> Definir transporte em lote
+                </button>
+              )}
               <button
                 onClick={async () => {
                   const items = filtered.filter(r => selecionados.has(r.id));
