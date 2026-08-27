@@ -156,7 +156,12 @@ function UnidadesPage() {
           value={editando ?? criando!}
           editandoId={editando?.id ?? null}
           onClose={() => { setCriando(null); setEditando(null); }}
-          onSaved={() => { qc.invalidateQueries({ queryKey: ["unidades"] }); setCriando(null); setEditando(null); }}
+          onSaved={() => {
+            // Atualiza a listagem e os seletores de unidade usados no agendamento (sem F5).
+            qc.invalidateQueries({ queryKey: ["unidades"] });
+            qc.invalidateQueries({ queryKey: ["unidades-todas"] });
+            setCriando(null); setEditando(null);
+          }}
         />
       )}
 
