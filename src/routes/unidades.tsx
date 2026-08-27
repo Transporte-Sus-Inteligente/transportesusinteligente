@@ -69,18 +69,20 @@ function UnidadesPage() {
         description="Base de unidades para destinos do transporte. Importe planilha ou cadastre manualmente."
         actions={
           <div className="flex items-center gap-2">
-            <button onClick={() => gerarModeloPlanilhaUnidades()} className="inline-flex items-center gap-1.5 h-9 px-3 rounded border text-xs hover:bg-muted">
-              <FileDown className="h-3.5 w-3.5" /> Modelo de planilha
-            </button>
             {podeEditar && (
               <>
+                <button onClick={() => gerarModeloPlanilhaUnidades()} className="inline-flex items-center gap-1.5 h-9 px-3 rounded border text-xs hover:bg-muted">
+                  <FileDown className="h-3.5 w-3.5" /> Modelo de planilha
+                </button>
                 <button onClick={() => setImportando(true)} className="inline-flex items-center gap-1.5 h-9 px-3 rounded border text-xs hover:bg-muted">
                   <Upload className="h-3.5 w-3.5" /> Importar planilha
                 </button>
-                <button onClick={() => setCriando(vazia())} className="inline-flex items-center gap-1.5 h-9 px-3 rounded bg-primary text-primary-foreground text-xs">
-                  <Plus className="h-3.5 w-3.5" /> Nova unidade
-                </button>
               </>
+            )}
+            {podeCriar && (
+              <button onClick={() => setCriando(vazia())} className="inline-flex items-center gap-1.5 h-9 px-3 rounded bg-primary text-primary-foreground text-xs">
+                <Plus className="h-3.5 w-3.5" /> Nova unidade
+              </button>
             )}
           </div>
         }
