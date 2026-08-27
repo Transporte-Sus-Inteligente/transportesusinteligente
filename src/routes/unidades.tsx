@@ -237,6 +237,54 @@ function UnidadeForm({ value, editandoId, onClose, onSaved }: { value: UnidadeIn
         <div className="px-6 py-4 border-b">
           <h2 className="font-semibold">{editandoId ? "Editar unidade" : "Nova unidade"}</h2>
         </div>
+
+        {semelhantes && semelhantes.length > 0 && (
+          <div className="mx-6 mt-4 rounded-lg border border-warning/40 bg-warning/5 p-4 space-y-3">
+            <p className="text-sm font-semibold text-warning-foreground">
+              Encontramos unidades possivelmente correspondentes.
+            </p>
+            <ul className="space-y-2">
+              {semelhantes.map((u) => (
+                <li key={u.id} className="rounded border bg-card p-2 flex items-start justify-between gap-2">
+                  <div className="text-xs">
+                    <div className="font-semibold">{u.nome}</div>
+                    <div className="text-muted-foreground">{u.endereco} — {u.bairro}, {u.municipio}/{u.estado}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => { toast.success(`Unidade já cadastrada: ${u.nome}`); onClose(); }}
+                    className="h-8 px-3 rounded border text-xs whitespace-nowrap hover:bg-muted"
+                  >
+                    Usar esta unidade
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="flex flex-wrap justify-end gap-2">
+              <button type="button" onClick={() => setSemelhantes(null)} className="h-9 px-3 rounded border text-xs">
+                Revisar dados
+              </button>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={async () => {
+                  setConfirmadoNova(true);
+                  setSemelhantes(null);
+                  setSaving(true);
+                  try {
+                    await criarUnidade(v);
+                    toast.success("Unidade cadastrada.");
+                    onSaved();
+                  } catch (err) { toast.error((err as Error).message); }
+                  finally { setSaving(false); }
+                }}
+                className="h-9 px-3 rounded bg-primary text-primary-foreground text-xs font-semibold disabled:opacity-50"
+              >
+                É uma nova instituição — cadastrar
+              </button>
+            </div>
+          </div>
+        )}
         <form onSubmit={salvar} className="p-6 grid grid-cols-1 md:grid-cols-2 gap-3">
           <L label="Nome *" full><input required className="cinp" value={v.nome ?? ""} onChange={(e) => up("nome", e.target.value)} /></L>
           <L label="Endereço *" full><input required className="cinp" value={v.endereco ?? ""} onChange={(e) => up("endereco", e.target.value)} /></L>
