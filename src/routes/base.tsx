@@ -389,13 +389,15 @@ function BaseDados() {
             >
               <FileSpreadsheet className="h-4 w-4" /> Auditoria
             </button>
-            <button
-              onClick={() => setLimpezaOpen(true)}
-              className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-warning/10 text-warning text-sm font-semibold hover:bg-warning/20 border border-warning/20"
-              title="Limpeza de duplicidades da importação de 10/08"
-            >
-              <Trash2 className="h-4 w-4" /> Limpeza
-            </button>
+            {baseIsAdmin && (
+              <button
+                onClick={() => setLimpezaOpen(true)}
+                className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-warning/10 text-warning text-sm font-semibold hover:bg-warning/20 border border-warning/20"
+                title="Limpeza de duplicidades da importação de 10/08"
+              >
+                <Trash2 className="h-4 w-4" /> Limpeza
+              </button>
+            )}
             {selecionados.size > 0 && (
               <button
                 onClick={async () => {
