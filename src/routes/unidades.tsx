@@ -178,6 +178,9 @@ function UnidadesPage() {
 function UnidadeForm({ value, editandoId, onClose, onSaved }: { value: UnidadeInsert | Unidade; editandoId: string | null; onClose: () => void; onSaved: () => void }) {
   const [v, setV] = useState<UnidadeInsert>({ ...(value as UnidadeInsert) });
   const [saving, setSaving] = useState(false);
+  // Candidatas a duplicidade no mesmo município; nunca unificam automaticamente.
+  const [semelhantes, setSemelhantes] = useState<Unidade[] | null>(null);
+  const [confirmadoNova, setConfirmadoNova] = useState(false);
   const { buscarEndereco, loading: buscandoCep } = useEnderecoAutoFill();
 
   function up<K extends keyof UnidadeInsert>(k: K, val: UnidadeInsert[K]) {
