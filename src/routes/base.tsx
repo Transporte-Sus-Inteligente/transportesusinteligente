@@ -38,6 +38,7 @@ import { UnidadeCombobox, MunicipioCombobox } from "@/components/UnidadeCombobox
 import { localizarViagemPorHorarioPaciente, viagensDoVeiculoNaData, type ViagemExistente, agruparViagens, type Viagem, parseViagemId } from "@/lib/viagens";
 import { FolhaSaidaPreviewDialog } from "@/components/FolhaSaidaPreviewDialog";
 import { FolhaDiariaPreviewDialog } from "@/components/FolhaDiariaPreviewDialog";
+import { HistoricoPacienteDialog } from "@/components/HistoricoPacienteDialog";
 import { gerarFolhaSaidaPDF } from "@/lib/folhaSaida";
 import { gerarFolhaDiariaPDF, adicionarFolhaDiariaAoDocumento } from "@/lib/folhaDiaria";
 
@@ -166,6 +167,8 @@ function BaseDados() {
   const [dataAtualizada, setDataAtualizada] = useState(0); // Força refresh visual se necessário
   const [maisFiltros, setMaisFiltros] = useState(false);
   const [editing, setEditing] = useState<Agendamento | null>(null);
+  // Consulta histórica por paciente (somente leitura) — não interfere na agenda diária.
+  const [historicoOpen, setHistoricoOpen] = useState(false);
   const [transp, setTransp] = useState<Agendamento | null>(null);
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
   // Alvo(s) da desassociação logística ("Retirar da viagem").
@@ -354,6 +357,14 @@ function BaseDados() {
                 <Truck className="h-4 w-4" /> Planejar por veículo
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => setHistoricoOpen(true)}
+              className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border text-sm font-semibold hover:bg-muted"
+              title="Consultar todos os agendamentos de um paciente"
+            >
+              <Search className="h-4 w-4" /> Histórico do paciente
+            </button>
             <button
               type="button"
               onClick={() => setApoioOpen(true)}
@@ -722,6 +733,12 @@ function BaseDados() {
           }}
         />
       )}
+
+      <HistoricoPacienteDialog
+        open={historicoOpen}
+        onOpenChange={setHistoricoOpen}
+        onAbrirAgendamento={(row) => { setHistoricoOpen(false); setEditing(row); }}
+      />
 
       {editing && <EditDialog row={editing} rows={rows} onClose={() => { setEditing(null); qc.invalidateQueries({ queryKey: ["agendamentos"] }); }} />}
 
