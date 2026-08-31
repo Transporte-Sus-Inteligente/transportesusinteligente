@@ -380,6 +380,14 @@ function BaseDados() {
               <Download className="h-4 w-4" /> Excel
             </button>
             <button
+              onClick={() => exportarMarcacoesAntesLogistica(filtered, data || new Date().toISOString().slice(0, 10))}
+              title="Exportar marcações do dia, antes da definição de veículo e motorista"
+              className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border border-success/30 text-success text-sm font-semibold hover:bg-success/10"
+            >
+              <Download className="h-4 w-4" /> Excel — Marcações antes da logística
+            </button>
+
+            <button
               onClick={() => gerarRelatorioPDF(filtered, data || new Date().toISOString().slice(0, 10))}
               className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border text-sm font-semibold hover:bg-muted"
             >
