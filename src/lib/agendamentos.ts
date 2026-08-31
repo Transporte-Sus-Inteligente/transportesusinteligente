@@ -318,7 +318,7 @@ export async function atualizarAgendamento(id: string, patch: AgendamentoUpdate)
     query.is("veiculo_id", null);
   }
 
-  const { data, error } = await query.select().single();
+  const { error } = await query.select().single();
 
   if (error) {
     if (finalPatch.veiculo_id !== undefined && finalPatch.veiculo_id !== null && error.code === "PGRST116") {
@@ -327,15 +327,42 @@ export async function atualizarAgendamento(id: string, patch: AgendamentoUpdate)
     throw error;
   }
 
+  // Verificação de persistência: relê o registro e compara os campos enviados.
+  // Só consideramos "salvo" se o banco realmente devolver os novos valores.
+  const { data: verificado, error: erroVerificacao } = await supabase
+    .from("agendamentos").select("*").eq("id", id).single();
+  if (erroVerificacao || !verificado) {
+    throw new Error("Não foi possível confirmar a gravação no banco. Tente novamente.");
+  }
+
+  const normalizar = (v: unknown): string => {
+    if (v === null || v === undefined) return "";
+    if (typeof v === "object") return JSON.stringify(v);
+    const s = String(v).trim();
+    // Horários: comparar sempre em HH:MM
+    if (/^\d{2}:\d{2}(:\d{2})?$/.test(s)) return s.slice(0, 5);
+    return s;
+  };
+
+  const divergentes = (Object.keys(finalPatch) as (keyof AgendamentoUpdate)[]).filter(
+    (k) => k !== "atualizado_por" && normalizar((verificado as never)[k]) !== normalizar(finalPatch[k]),
+  );
+  if (divergentes.length > 0) {
+    throw new Error(
+      `A alteração não foi gravada no banco (campos: ${divergentes.join(", ")}). Verifique suas permissões e tente novamente.`,
+    );
+  }
+
   await supabase.from("historico_alteracoes").insert({
     agendamento_id: id,
     usuario_responsavel: usuario,
     acao: patch.status === "Cancelado" ? "Cancelamento" : "Edição",
     dados_anteriores: anterior as never,
-    dados_novos: data as never,
+    dados_novos: verificado as never,
   });
-  return data;
+  return verificado;
 }
+
 
 // ============================================================
 // Desassociação logística: retira o paciente do veículo/viagem

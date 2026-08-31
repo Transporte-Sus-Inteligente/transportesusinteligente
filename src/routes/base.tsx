@@ -843,7 +843,8 @@ function EditDialog({ row, onClose, rows }: { row: Agendamento; onClose: () => v
 
       setSaving(true);
       try {
-        await atualizarAgendamento(row.id, {
+        // Enviar SOMENTE campos editáveis no modal e existentes no schema de 'agendamentos'.
+        const patch: Record<string, unknown> = {
           status: form.status,
           acompanhantes: novaLista as Json,
           necessita_acompanhante: novaLista.length > 0,
@@ -853,14 +854,32 @@ function EditDialog({ row, onClose, rows }: { row: Agendamento; onClose: () => v
           necessita_maqueiro: form.necessita_maqueiro,
           restricao_veiculo: form.restricao_veiculo,
           observacoes_comorbidades_transporte: form.observacoes_comorbidades_transporte,
-          // Não enviamos campos de endereço e cadastrais para evitar erros de schema e sobrescrita indevida
-          // Apenas os campos editáveis no modal que pertencem à tabela agendamentos
-        });
+          // Campos cadastrais/endereço/viagem editáveis no formulário
+          nome_paciente: form.nome_paciente,
+          telefone: form.telefone,
+          cpf: form.cpf,
+          cns: form.cns,
+          data_nascimento: form.data_nascimento || null,
+          cep: form.cep,
+          logradouro: form.logradouro,
+          numero: form.numero,
+          bairro: form.bairro,
+          cidade: form.cidade,
+          estado: form.estado,
+          complemento: form.complemento,
+          data_viagem: form.data_viagem,
+          horario_procedimento: form.horario_procedimento,
+          municipio_destino: form.municipio_destino,
+          unidade_destino: form.unidade_destino,
+          procedimento: form.procedimento,
+        };
+        await atualizarAgendamento(row.id, patch as never);
       toast.success("Agendamento atualizado.");
       onClose();
     } catch (e) { toast.error((e as Error).message); }
     finally { setSaving(false); }
   }
+
 
   return (
     <Modal title="Editar agendamento" onClose={onClose}>
