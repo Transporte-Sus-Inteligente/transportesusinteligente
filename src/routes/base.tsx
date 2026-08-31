@@ -25,6 +25,8 @@ import { motoristaPendente, rotuloMotorista } from "@/lib/utilizacoesExtras";
 /** Valor sentinela do seletor para o modo operacional PLANTÃO (não é um motorista real). */
 const PLANTAO = "__plantao__";
 import { exportarExcel, gerarRelatorioPDF } from "@/lib/exporters";
+import { exportarMarcacoesAntesLogistica } from "@/lib/exportarMarcacoes";
+
 import { PageHeader } from "@/components/AppShell";
 import { StatusBadge } from "@/components/StatusBadge";
 import { 
