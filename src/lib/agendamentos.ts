@@ -318,7 +318,7 @@ export async function atualizarAgendamento(id: string, patch: AgendamentoUpdate)
     query.is("veiculo_id", null);
   }
 
-  const { data, error } = await query.select().single();
+  const { error } = await query.select().single();
 
   if (error) {
     if (finalPatch.veiculo_id !== undefined && finalPatch.veiculo_id !== null && error.code === "PGRST116") {
