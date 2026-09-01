@@ -104,7 +104,7 @@ export function exportarMarcacoesAntesLogistica(rows: Agendamento[]) {
   ];
 
   // AutoFilter na linha de cabeçalho para todas as colunas.
-  ws["!autofilter"] = { ref: ws["!ref"] };
+  if (ws["!ref"]) ws["!autofilter"] = { ref: ws["!ref"] };
 
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "Marcações");
