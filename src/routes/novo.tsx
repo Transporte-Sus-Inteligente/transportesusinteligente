@@ -82,6 +82,7 @@ function novaLinha(): LinhaAgenda {
     acompanhantes: 0,
     restricao_veiculo: "sem_restricao",
     necessita_maqueiro: false,
+    local_embarque: "",
     observacoes: "",
     observacoes_transporte: "",
   };
