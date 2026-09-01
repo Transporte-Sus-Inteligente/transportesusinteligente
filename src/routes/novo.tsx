@@ -491,6 +491,26 @@ function NovoAgendamento() {
                       Informe somente quando houver exigência específica para o transporte deste paciente.
                     </span>
                   </label>
+                  <div className="md:col-span-3">
+                    <span className="block text-[11px] font-medium text-muted-foreground mb-1">Local de embarque *</span>
+                    <div className="flex flex-wrap gap-2">
+                      {(["praca_polo", "residencia"] as const).map((opt) => (
+                        <label
+                          key={opt}
+                          className={`inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm cursor-pointer ${l.local_embarque === opt ? "border-primary bg-primary/10 font-semibold" : "bg-muted/30"}`}
+                        >
+                          <input
+                            type="radio"
+                            required
+                            name={`local_embarque_${l.id}`}
+                            checked={l.local_embarque === opt}
+                            onChange={() => updateLinha(l.id, { local_embarque: opt })}
+                          />
+                          <span>{LOCAL_EMBARQUE_LABEL[opt]}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
                   <label className="md:col-span-3 inline-flex items-center gap-2 rounded-md border bg-muted/30 px-3 py-2 text-sm">
                     <input
                       type="checkbox"
