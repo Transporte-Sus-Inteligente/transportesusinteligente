@@ -68,6 +68,7 @@ export type Database = {
           km_informado_em: string | null
           km_informado_por: string | null
           km_inicial: number | null
+          local_embarque: string | null
           local_saida: string | null
           logradouro: string | null
           modo_motorista: string
@@ -131,6 +132,7 @@ export type Database = {
           km_informado_em?: string | null
           km_informado_por?: string | null
           km_inicial?: number | null
+          local_embarque?: string | null
           local_saida?: string | null
           logradouro?: string | null
           modo_motorista?: string
@@ -194,6 +196,7 @@ export type Database = {
           km_informado_em?: string | null
           km_informado_por?: string | null
           km_inicial?: number | null
+          local_embarque?: string | null
           local_saida?: string | null
           logradouro?: string | null
           modo_motorista?: string

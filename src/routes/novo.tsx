@@ -22,6 +22,7 @@ import { useAuth } from "@/lib/auth";
 import { Save, Plus, Trash2, Search, UserPlus, Check, AlertTriangle, Truck, MapPin, Upload, Zap } from "lucide-react";
 import { UnidadeCombobox, MunicipioCombobox } from "@/components/UnidadeCombobox";
 import { ImportarAgendamentosDialog } from "@/components/ImportarAgendamentosDialog";
+import { LOCAL_EMBARQUE_LABEL, type LocalEmbarque } from "@/lib/localEmbarque";
 import { useQueryClient } from "@tanstack/react-query";
 
 const optStr = (s: unknown) => (typeof s === "string" && s ? s : undefined);
@@ -64,6 +65,8 @@ type LinhaAgenda = {
   acompanhantes: 0 | 1 | 2 | 3;
   restricao_veiculo: RestricaoVeiculo;
   necessita_maqueiro: boolean;
+  /** Obrigatório na marcação: "" significa ainda não selecionado. */
+  local_embarque: LocalEmbarque | "";
   observacoes: string;
   observacoes_transporte: string;
 };
@@ -79,6 +82,7 @@ function novaLinha(): LinhaAgenda {
     acompanhantes: 0,
     restricao_veiculo: "sem_restricao",
     necessita_maqueiro: false,
+    local_embarque: "",
     observacoes: "",
     observacoes_transporte: "",
   };
@@ -221,6 +225,10 @@ function NovoAgendamento() {
         toast.error("Preencha data, horário, procedimento, município e unidade em todas as linhas.");
         return;
       }
+      if (!l.local_embarque) {
+        toast.error("Selecione o local de embarque (Praça/Polo ou Residência) em todas as linhas.");
+        return;
+      }
     }
     if (temContextoViagem && ocupViagem) {
       const necessarios = 1 + (linhas[0]?.acompanhantes ?? 0);
@@ -262,6 +270,7 @@ function NovoAgendamento() {
           observacoes: l.observacoes || null,
           restricao_veiculo: l.restricao_veiculo,
           necessita_maqueiro: l.necessita_maqueiro,
+          local_embarque: l.local_embarque,
           observacoes_comorbidades_transporte: l.observacoes_transporte.trim() || null,
           status: anexar || podeVerAcompDetalhes ? "Agendado" : "Aguardando logistica",
           paciente_id: paciente.id,
@@ -482,6 +491,26 @@ function NovoAgendamento() {
                       Informe somente quando houver exigência específica para o transporte deste paciente.
                     </span>
                   </label>
+                  <div className="md:col-span-3">
+                    <span className="block text-[11px] font-medium text-muted-foreground mb-1">Local de embarque *</span>
+                    <div className="flex flex-wrap gap-2">
+                      {(["praca_polo", "residencia"] as const).map((opt) => (
+                        <label
+                          key={opt}
+                          className={`inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm cursor-pointer ${l.local_embarque === opt ? "border-primary bg-primary/10 font-semibold" : "bg-muted/30"}`}
+                        >
+                          <input
+                            type="radio"
+                            required
+                            name={`local_embarque_${l.id}`}
+                            checked={l.local_embarque === opt}
+                            onChange={() => updateLinha(l.id, { local_embarque: opt })}
+                          />
+                          <span>{LOCAL_EMBARQUE_LABEL[opt]}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
                   <label className="md:col-span-3 inline-flex items-center gap-2 rounded-md border bg-muted/30 px-3 py-2 text-sm">
                     <input
                       type="checkbox"
@@ -776,6 +805,8 @@ type BlocoComuns = {
   tipo_transporte: "intermunicipal" | "municipal";
   restricao_veiculo: RestricaoVeiculo;
   necessita_maqueiro: boolean;
+  /** Obrigatório na marcação: "" significa ainda não selecionado. */
+  local_embarque: LocalEmbarque | "";
   acompanhantes: 0 | 1 | 2 | 3;
   observacoes: string;
   observacoes_transporte: string;
@@ -789,6 +820,7 @@ function comunsVazio(): BlocoComuns {
     tipo_transporte: "intermunicipal",
     restricao_veiculo: "sem_restricao",
     necessita_maqueiro: false,
+    local_embarque: "",
     acompanhantes: 0,
     observacoes: "",
     observacoes_transporte: "",
