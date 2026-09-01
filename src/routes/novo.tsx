@@ -820,6 +820,7 @@ function comunsVazio(): BlocoComuns {
     tipo_transporte: "intermunicipal",
     restricao_veiculo: "sem_restricao",
     necessita_maqueiro: false,
+    local_embarque: "",
     acompanhantes: 0,
     observacoes: "",
     observacoes_transporte: "",
