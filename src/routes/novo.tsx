@@ -805,6 +805,8 @@ type BlocoComuns = {
   tipo_transporte: "intermunicipal" | "municipal";
   restricao_veiculo: RestricaoVeiculo;
   necessita_maqueiro: boolean;
+  /** Obrigatório na marcação: "" significa ainda não selecionado. */
+  local_embarque: LocalEmbarque | "";
   acompanhantes: 0 | 1 | 2 | 3;
   observacoes: string;
   observacoes_transporte: string;
