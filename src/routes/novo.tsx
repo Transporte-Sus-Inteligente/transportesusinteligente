@@ -65,6 +65,8 @@ type LinhaAgenda = {
   acompanhantes: 0 | 1 | 2 | 3;
   restricao_veiculo: RestricaoVeiculo;
   necessita_maqueiro: boolean;
+  /** Obrigatório na marcação: "" significa ainda não selecionado. */
+  local_embarque: LocalEmbarque | "";
   observacoes: string;
   observacoes_transporte: string;
 };
