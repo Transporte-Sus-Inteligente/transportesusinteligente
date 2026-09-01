@@ -225,6 +225,10 @@ function NovoAgendamento() {
         toast.error("Preencha data, horário, procedimento, município e unidade em todas as linhas.");
         return;
       }
+      if (!l.local_embarque) {
+        toast.error("Selecione o local de embarque (Praça/Polo ou Residência) em todas as linhas.");
+        return;
+      }
     }
     if (temContextoViagem && ocupViagem) {
       const necessarios = 1 + (linhas[0]?.acompanhantes ?? 0);
