@@ -7,7 +7,7 @@ import { motoristaEhObrigatorio } from "./veiculos";
 import { temAtencaoOperacional } from "./alertasOperacionais";
 import { supabase } from "@/integrations/supabase/client";
 import { formatarCEP, normNome } from "./unidades";
-import logoAsset from "@/assets/logo-barra-do-pirai.png.asset.json";
+
 
 /**
  * Folha de Saída do Motorista (PDF) — SMS Barra do Piraí
