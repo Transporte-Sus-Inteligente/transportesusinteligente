@@ -109,8 +109,9 @@ export function FolhaSaidaPreviewDialog({ viagem, open, onOpenChange }: FolhaSai
           <AlertDialogCancel>Voltar</AlertDialogCancel>
           <AlertDialogAction onClick={handleGerar} className="gap-2 bg-primary">
             <Printer className="h-4 w-4" />
-            Gerar Documentos {viagem.pacientes?.[0]?.possui_diaria ? "(Saída + Diária)" : "(Apenas Saída)"}
+            Gerar Folha de Saída
           </AlertDialogAction>
+
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
