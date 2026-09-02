@@ -7,7 +7,7 @@ import { motoristaEhObrigatorio } from "./veiculos";
 import { temAtencaoOperacional } from "./alertasOperacionais";
 import { supabase } from "@/integrations/supabase/client";
 import { formatarCEP, normNome } from "./unidades";
-import logoAsset from "@/assets/logo-barra-do-pirai.png.asset.json";
+
 
 /**
  * Folha de Saída do Motorista (PDF) — SMS Barra do Piraí
@@ -46,27 +46,9 @@ const COLS = [
 const BLOCO_PROPS = [0.3, 0.15, 0.25, 0.12, 0.18] as const;
 
 // ---------------------------------------------------------------------------
-// Logotipo institucional (opcional — falha de rede não impede a emissão)
+// (Cabeçalho institucional é 100% textual — sem logotipo)
 // ---------------------------------------------------------------------------
-let logoCache: string | null = null;
-async function carregarLogo(): Promise<string | null> {
-  if (logoCache) return logoCache;
-  try {
-    const res = await fetch(logoAsset.url);
-    if (!res.ok) return null;
-    const blob = await res.blob();
-    const dataUrl = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result));
-      reader.onerror = reject;
-      reader.readAsDataURL(blob);
-    });
-    logoCache = dataUrl;
-    return dataUrl;
-  } catch {
-    return null;
-  }
-}
+
 
 // ---------------------------------------------------------------------------
 // Endereços das unidades presentes na viagem (fonte: unidades_saude)
@@ -134,8 +116,9 @@ async function unidadesDaViagem(viagem: Viagem): Promise<EnderecoUnidade[]> {
 export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
   const doc = docExistente || new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
 
-  const logo = await carregarLogo();
   const unidades = await unidadesDaViagem(viagem);
+  let unidadesDesenhadas = false;
+
 
   const pacientes = viagem.pacientes ?? [];
 
@@ -154,7 +137,7 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
   const temEspecial = pacientes.some(temAtencaoOperacional);
 
   // ------------------- Paginação por espaço útil real -------------------
-  const inicioTabela = MARGIN + 30; // fim do bloco de dados da viagem + respiro
+  const inicioTabela = MARGIN + 39; // fim do bloco de dados da viagem + respiro
   const alturaDisponivel = PAGE_H - inicioTabela - RESERVA_INFERIOR;
   const linhasPorPagina = Math.max(1, Math.floor((alturaDisponivel - HEAD_H) / ROW_H));
   const numPaginas = Math.max(1, Math.ceil(pacientes.length / linhasPorPagina));
@@ -162,33 +145,23 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
   for (let p = 0; p < numPaginas; p++) {
     if (p > 0) doc.addPage();
 
-    // ---------------- BLOCO 1 — Cabeçalho institucional ----------------
+    // ---------------- BLOCO 1 — Cabeçalho institucional (sem logo) ----------------
     doc.setTextColor(0);
 
-    const logoW = 30;
-    const logoH = 24;
-    const textoX = logo ? MARGIN + logoW + 8 : MARGIN;
+    const HEADER_H = 21;
+    const textoX = MARGIN;
     const topo = MARGIN;
-
-    if (logo) {
-      try {
-        doc.addImage(logo, "PNG", MARGIN, topo, logoW, logoH);
-      } catch {
-        /* logo opcional */
-      }
-    }
 
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8.5);
-    doc.text("ESTADO DO RIO DE JANEIRO", textoX, topo + 5);
-    doc.text("PREFEITURA MUNICIPAL DE BARRA DO PIRAÍ", textoX, topo + 10);
-    doc.text("SECRETARIA MUNICIPAL DE SAÚDE", textoX, topo + 15);
-    doc.text("DEPARTAMENTO DE TRANSPORTE", textoX, topo + 20);
+    doc.text("ESTADO DO RIO DE JANEIRO", textoX, topo + 4);
+    doc.text("PREFEITURA MUNICIPAL DE BARRA DO PIRAÍ", textoX, topo + 9);
+    doc.text("SECRETARIA MUNICIPAL DE SAÚDE", textoX, topo + 14);
+    doc.text("DEPARTAMENTO DE TRANSPORTE", textoX, topo + 19);
 
-    // Título menor e mais deslocado à direita para liberar a área da logo
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(12);
-    doc.text("FOLHA DE SAÍDA DO MOTORISTA", PAGE_W * 0.62, topo + 11, { align: "center" });
+    doc.setFontSize(13);
+    doc.text("FOLHA DE SAÍDA DO MOTORISTA", PAGE_W / 2 + 12, topo + 12, { align: "center" });
 
     doc.setFont("helvetica", "bold");
     doc.setFontSize(6.5);
@@ -199,7 +172,8 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
     doc.text("PROC. - Procedimento", legX, topo + 16, { align: "right" });
 
     // ---------------- BLOCO 2 — Dados da viagem ----------------
-    const blocoY = topo + logoH + 2;
+    const blocoY = topo + HEADER_H + 2;
+
     const blocoH = 13;
     doc.setDrawColor(0);
     doc.setLineWidth(0.7);
@@ -348,10 +322,16 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
       cursorY = finalY + 9.5;
     }
 
-    // Seção de endereços apenas na última página da viagem
-    if (p === numPaginas - 1 && unidades.length > 0) {
-      cursorY = desenharEnderecosUnidades(doc, unidades, cursorY + 8);
+    // Endereços das unidades: prioridade absoluta para a PRIMEIRA página com espaço.
+    // Só vai para a página seguinte se realmente não couber em nenhuma página anterior.
+    if (!unidadesDesenhadas && unidades.length > 0) {
+      const cabe = cursorY + 8 + alturaBlocoUnidades(unidades) <= PAGE_H - 16;
+      if (cabe || p === numPaginas - 1) {
+        cursorY = desenharEnderecosUnidades(doc, unidades, cursorY + 8);
+        unidadesDesenhadas = true;
+      }
     }
+
 
     const assinaturaW = 70;
     const assinaturaX = PAGE_W - MARGIN - assinaturaW;
@@ -381,6 +361,15 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
   return doc;
 }
 
+/** Altura estimada (mm) da seção de endereços — usada para decidir a paginação. */
+const UNID_LINHA_H = 4.4;
+const UNID_ITEM_H = UNID_LINHA_H * 2 + 2.6;
+
+export function alturaBlocoUnidades(unidades: EnderecoUnidade[]): number {
+  const porColuna = Math.ceil(unidades.length / 2);
+  return 7 + porColuna * UNID_ITEM_H;
+}
+
 /**
  * Desenha a seção "ENDEREÇOS DAS UNIDADES" em duas colunas.
  * Cria nova página automaticamente se não houver espaço suficiente.
@@ -388,48 +377,45 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
  */
 function desenharEnderecosUnidades(doc: jsPDF, unidades: EnderecoUnidade[], y: number): number {
   const colW = USABLE_W / 2 - 4;
-  const linhasPorUnidade = 2;
-  const alturaUnidade = 3.6 * linhasPorUnidade + 2.2;
-  const colunas = 2;
-  const porColuna = Math.ceil(unidades.length / colunas);
-  const alturaBloco = 6 + porColuna * alturaUnidade;
+  const porColuna = Math.ceil(unidades.length / 2);
 
-  if (y + alturaBloco > PAGE_H - 16) {
+  if (y + alturaBlocoUnidades(unidades) > PAGE_H - 16) {
     doc.addPage();
     y = MARGIN + 4;
   }
 
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(8);
+  doc.setFontSize(9.5);
   doc.text("ENDEREÇOS DAS UNIDADES", MARGIN, y);
-  doc.setLineWidth(0.5);
-  doc.line(MARGIN, y + 1.4, MARGIN + 55, y + 1.4);
+  doc.setLineWidth(0.6);
+  doc.line(MARGIN, y + 1.5, MARGIN + 66, y + 1.5);
 
-  let maxY = y + 5;
+  let maxY = y + 6;
   unidades.forEach((u, i) => {
     const col = Math.floor(i / porColuna);
     const idxNaColuna = i % porColuna;
     const x = MARGIN + col * (colW + 8);
-    const baseY = y + 5 + idxNaColuna * alturaUnidade;
+    const baseY = y + 6 + idxNaColuna * UNID_ITEM_H;
 
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(7.2);
+    doc.setFontSize(8.4);
     const nomeLinha = (doc.splitTextToSize(u.nome, colW) as string[])[0] ?? u.nome;
-    doc.text(nomeLinha, x, baseY + 3);
+    doc.text(nomeLinha, x, baseY + 3.2);
 
     const partes: string[] = [];
     if (u.cep) partes.push(`CEP: ${u.cep}`);
-    if (u.endereco) partes.push(u.endereco);
-    if (u.bairro) partes.push(u.bairro);
-    if (u.municipio) partes.push(u.municipio);
+    if (u.endereco) partes.push(u.endereco.toUpperCase());
+    if (u.bairro) partes.push(u.bairro.toUpperCase());
+    if (u.municipio) partes.push(u.municipio.toUpperCase());
 
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(6.8);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.8);
     const detalhe = (doc.splitTextToSize(partes.join(" — "), colW) as string[])[0] ?? "";
-    if (detalhe) doc.text(detalhe, x, baseY + 6.4);
+    if (detalhe) doc.text(detalhe, x, baseY + 7.4);
 
-    maxY = Math.max(maxY, baseY + 6.4);
+    maxY = Math.max(maxY, baseY + 7.4);
   });
+
 
   return maxY;
 }
