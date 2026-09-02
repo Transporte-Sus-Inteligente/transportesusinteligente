@@ -46,27 +46,9 @@ const COLS = [
 const BLOCO_PROPS = [0.3, 0.15, 0.25, 0.12, 0.18] as const;
 
 // ---------------------------------------------------------------------------
-// Logotipo institucional (opcional — falha de rede não impede a emissão)
+// (Cabeçalho institucional é 100% textual — sem logotipo)
 // ---------------------------------------------------------------------------
-let logoCache: string | null = null;
-async function carregarLogo(): Promise<string | null> {
-  if (logoCache) return logoCache;
-  try {
-    const res = await fetch(logoAsset.url);
-    if (!res.ok) return null;
-    const blob = await res.blob();
-    const dataUrl = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result));
-      reader.onerror = reject;
-      reader.readAsDataURL(blob);
-    });
-    logoCache = dataUrl;
-    return dataUrl;
-  } catch {
-    return null;
-  }
-}
+
 
 // ---------------------------------------------------------------------------
 // Endereços das unidades presentes na viagem (fonte: unidades_saude)
