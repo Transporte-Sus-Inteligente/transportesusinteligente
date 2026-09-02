@@ -35,12 +35,17 @@ function hojeISO(): string {
   return `${y}-${m}-${day}`;
 }
 
-/** Converte "YYYY-MM-DD" em Date local (meia-noite) — nunca usa fuso UTC. */
-function parseData(iso?: string | null): Date | null {
+/**
+ * Converte "YYYY-MM-DD" no número de série de data do Excel (base 1899-12-30).
+ * Trata a data como DATA DE CALENDÁRIO: nenhum fuso horário é aplicado, por isso
+ * 2026-09-03 nunca vira 02/09/2026 em fusos negativos como o do Brasil.
+ */
+function serialExcel(iso?: string | null): number | null {
   const [y, m, d] = (iso ?? "").split("-");
   if (!y || !m || !d) return null;
-  const dt = new Date(Number(y), Number(m) - 1, Number(d));
-  return isNaN(dt.getTime()) ? null : dt;
+  const ms = Date.UTC(Number(y), Number(m) - 1, Number(d));
+  if (isNaN(ms)) return null;
+  return ms / 86400000 + 25569;
 }
 
 /** Converte "HH:MM" em minutos para ordenação; vazio = infinito (vai para o fim). */
