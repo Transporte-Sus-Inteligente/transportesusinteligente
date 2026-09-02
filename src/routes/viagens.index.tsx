@@ -10,14 +10,13 @@ import { listarVeiculos, detectarConflitoHorario, lugaresDeAgendamento } from "@
 import { listarMotoristas } from "@/lib/motoristas";
 import { agruparViagens, ocupacaoDaViagem, type Viagem } from "@/lib/viagens";
 import { PageHeader } from "@/components/AppShell";
-import { Truck, FileText, Plus, UserPlus, X, Save, AlertTriangle, Users, Pencil, Briefcase, UserCheck, Ban, WalletCards, ClipboardCheck } from "lucide-react";
+import { Truck, FileText, Plus, UserPlus, X, Save, AlertTriangle, Users, Pencil, Briefcase, UserCheck, Ban, ClipboardCheck, Printer } from "lucide-react";
 import { UtilizacaoExtraDialog } from "@/components/UtilizacaoExtraDialog";
 import { RelatorioDiarioViagensDialog } from "@/components/RelatorioDiarioViagensDialog";
 import { IdentificarMotoristaDialog } from "@/components/IdentificarMotoristaDialog";
-import { FolhaDiariaPreviewDialog } from "@/components/FolhaDiariaPreviewDialog";
 import { FolhaSaidaPreviewDialog } from "@/components/FolhaSaidaPreviewDialog";
-import { gerarFolhaSaidaPDF } from "@/lib/folhaSaida";
-import { gerarFolhaDiariaPDF, adicionarFolhaDiariaAoDocumento } from "@/lib/folhaDiaria";
+import { gerarFolhasSaidaConjuntoPDF } from "@/lib/folhaSaida";
+
 import {
   listarUtilizacoesExtras,
   cancelarUtilizacaoExtra,
@@ -49,8 +48,14 @@ function ViagensPage() {
     return <div className="p-10 text-sm text-muted-foreground">Acesso restrito à Logística/Administrador.</div>;
   }
 
-  const hoje = new Date().toISOString().slice(0, 10);
-  const [data, setData] = useState(hoje);
+  // A logística prepara hoje as viagens do dia seguinte: data padrão = amanhã (fuso local).
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  const amanha = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const [data, setData] = useState(amanha);
+
+  const [gerandoTodas, setGerandoTodas] = useState(false);
+
   const [filtroVeiculo, setFiltroVeiculo] = useState("");
   const [filtroMotorista, setFiltroMotorista] = useState("");
   const [filtroUnidade, setFiltroUnidade] = useState("");
@@ -119,12 +124,39 @@ function ViagensPage() {
               <Briefcase className="h-4 w-4" /> Registrar utilização extra
             </button>
             <button
+              onClick={async () => {
+                if (viagensVisiveis.length === 0) {
+                  toast.error("Nenhuma viagem nesta data.");
+                  return;
+                }
+                setGerandoTodas(true);
+                const t = toast.loading("Gerando PDF único com todas as folhas de saída...");
+                try {
+                  await gerarFolhasSaidaConjuntoPDF(viagensVisiveis, data);
+                  toast.dismiss(t);
+                  toast.success(`PDF gerado com ${viagensVisiveis.length} folha(s) de saída.`);
+                } catch (e) {
+                  console.error(e);
+                  toast.dismiss(t);
+                  toast.error("Erro ao gerar o PDF conjunto.");
+                } finally {
+                  setGerandoTodas(false);
+                }
+              }}
+              disabled={gerandoTodas}
+              className="inline-flex items-center gap-2 h-9 px-3 rounded border text-sm font-semibold disabled:opacity-60"
+              title="Gera um único PDF com a Folha de Saída de todas as viagens da data selecionada"
+            >
+              <Printer className="h-4 w-4" /> {gerandoTodas ? "Gerando..." : "Imprimir todas as saídas"}
+            </button>
+            <button
               onClick={() => setRelatorioDia(true)}
               className="inline-flex items-center gap-2 h-9 px-3 rounded border text-sm font-semibold"
               title="Relação gerencial de todas as viagens do dia (PDF/Excel)"
             >
               <FileText className="h-4 w-4" /> Relatório do Dia
             </button>
+
           </div>
         }
       />
@@ -199,32 +231,9 @@ function ViagemCard({ v, rows }: { v: Viagem; rows: Agendamento[] }) {
   const [adicionando, setAdicionando] = useState(false);
   const [editandoHorarios, setEditandoHorarios] = useState(false);
   const [identificando, setIdentificando] = useState(false);
-  const [folhaDiariaOpen, setFolhaDiariaOpen] = useState(false);
   const [folhaSaidaOpen, setFolhaSaidaOpen] = useState(false);
 
-  const agendamentoRef = v.pacientes?.[0];
-  const temDiaria = agendamentoRef?.possui_diaria;
-  const valorDiaria = agendamentoRef?.valor_diaria;
-  const kmInformado = false; // KM não é mais informado no sistema
 
-  async function handleGerarDocumentos() {
-    try {
-      if (!temDiaria) {
-        setFolhaSaidaOpen(true);
-        return;
-      }
-
-      toast.loading("Gerando documentos conjuntos...");
-      const doc = await gerarFolhaSaidaPDF(v);
-      await adicionarFolhaDiariaAoDocumento(doc, v, valorDiaria || 0);
-      doc.save(`Saida_e_Diaria_${v.motorista_nome || "Externo"}_${v.data_viagem}.pdf`);
-      toast.dismiss();
-      toast.success("Documentos gerados com sucesso.");
-    } catch (error) {
-      console.error(error);
-      toast.error("Erro ao gerar documentos.");
-    }
-  }
   const ocup = v.veiculo
 
     ? { capacidade: v.veiculo.capacidade, ocupados: v.pacientes.reduce((s, p) => s + lugaresDeAgendamento(p), 0) }
@@ -297,39 +306,13 @@ function ViagemCard({ v, rows }: { v: Viagem; rows: Agendamento[] }) {
           </Link>
 
           <button
-            onClick={handleGerarDocumentos}
+            onClick={() => setFolhaSaidaOpen(true)}
             className="inline-flex items-center gap-1.5 h-9 px-3 rounded bg-blue-600 text-white text-xs font-semibold shadow-sm hover:bg-blue-700 transition-colors"
-            title={temDiaria ? "Gerar Folha de Saída + Folha de Diária" : "Gerar Folha de Saída"}
+            title="Gerar Folha de Saída"
           >
-            <ClipboardCheck className="h-3.5 w-3.5" /> Gerar documentos
+            <ClipboardCheck className="h-3.5 w-3.5" /> Folha de Saída
           </button>
         </div>
-      </div>
-
-      <div className="px-5 py-2 border-b bg-muted/10 flex items-center justify-between text-[11px]">
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-1.5">
-            <span className="text-muted-foreground uppercase font-semibold">Diária:</span>
-            {!temDiaria ? (
-              <span className="text-muted-foreground">Não informada</span>
-            ) : (
-              <span className="text-success font-bold">Sim — R$ {(valorDiaria || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
-            )}
-          </div>
-          {temDiaria && (
-            <div className="flex items-center gap-1.5 border-l pl-4">
-              <span className="text-muted-foreground uppercase font-semibold">Quilometragem:</span>
-              <span className="text-muted-foreground italic">Preenchimento manual no PDF</span>
-            </div>
-          )}
-        </div>
-        <button
-          onClick={() => setFolhaDiariaOpen(true)}
-          className="inline-flex items-center gap-1 text-primary hover:underline font-semibold"
-        >
-          <WalletCards className="h-3 w-3" />
-          {!temDiaria ? "Registrar diária" : "Editar diária / KM"}
-        </button>
       </div>
 
       {adicionando && (
@@ -341,13 +324,7 @@ function ViagemCard({ v, rows }: { v: Viagem; rows: Agendamento[] }) {
       {identificando && (
         <IdentificarMotoristaDialog viagem={v} rows={rows} onClose={() => setIdentificando(false)} />
       )}
-      {folhaDiariaOpen && (
-        <FolhaDiariaPreviewDialog 
-          open={folhaDiariaOpen} 
-          onOpenChange={setFolhaDiariaOpen} 
-          viagem={v} 
-        />
-      )}
+
       {folhaSaidaOpen && (
         <FolhaSaidaPreviewDialog
           open={folhaSaidaOpen}
