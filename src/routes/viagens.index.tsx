@@ -306,39 +306,13 @@ function ViagemCard({ v, rows }: { v: Viagem; rows: Agendamento[] }) {
           </Link>
 
           <button
-            onClick={handleGerarDocumentos}
+            onClick={() => setFolhaSaidaOpen(true)}
             className="inline-flex items-center gap-1.5 h-9 px-3 rounded bg-blue-600 text-white text-xs font-semibold shadow-sm hover:bg-blue-700 transition-colors"
-            title={temDiaria ? "Gerar Folha de Saída + Folha de Diária" : "Gerar Folha de Saída"}
+            title="Gerar Folha de Saída"
           >
-            <ClipboardCheck className="h-3.5 w-3.5" /> Gerar documentos
+            <ClipboardCheck className="h-3.5 w-3.5" /> Folha de Saída
           </button>
         </div>
-      </div>
-
-      <div className="px-5 py-2 border-b bg-muted/10 flex items-center justify-between text-[11px]">
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-1.5">
-            <span className="text-muted-foreground uppercase font-semibold">Diária:</span>
-            {!temDiaria ? (
-              <span className="text-muted-foreground">Não informada</span>
-            ) : (
-              <span className="text-success font-bold">Sim — R$ {(valorDiaria || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
-            )}
-          </div>
-          {temDiaria && (
-            <div className="flex items-center gap-1.5 border-l pl-4">
-              <span className="text-muted-foreground uppercase font-semibold">Quilometragem:</span>
-              <span className="text-muted-foreground italic">Preenchimento manual no PDF</span>
-            </div>
-          )}
-        </div>
-        <button
-          onClick={() => setFolhaDiariaOpen(true)}
-          className="inline-flex items-center gap-1 text-primary hover:underline font-semibold"
-        >
-          <WalletCards className="h-3 w-3" />
-          {!temDiaria ? "Registrar diária" : "Editar diária / KM"}
-        </button>
       </div>
 
       {adicionando && (
@@ -350,13 +324,7 @@ function ViagemCard({ v, rows }: { v: Viagem; rows: Agendamento[] }) {
       {identificando && (
         <IdentificarMotoristaDialog viagem={v} rows={rows} onClose={() => setIdentificando(false)} />
       )}
-      {folhaDiariaOpen && (
-        <FolhaDiariaPreviewDialog 
-          open={folhaDiariaOpen} 
-          onOpenChange={setFolhaDiariaOpen} 
-          viagem={v} 
-        />
-      )}
+
       {folhaSaidaOpen && (
         <FolhaSaidaPreviewDialog
           open={folhaSaidaOpen}
