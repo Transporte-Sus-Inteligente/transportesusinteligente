@@ -35,12 +35,17 @@ function hojeISO(): string {
   return `${y}-${m}-${day}`;
 }
 
-/** Converte "YYYY-MM-DD" em Date local (meia-noite) — nunca usa fuso UTC. */
-function parseData(iso?: string | null): Date | null {
+/**
+ * Converte "YYYY-MM-DD" no número de série de data do Excel (base 1899-12-30).
+ * Trata a data como DATA DE CALENDÁRIO: nenhum fuso horário é aplicado, por isso
+ * 2026-09-03 nunca vira 02/09/2026 em fusos negativos como o do Brasil.
+ */
+function serialExcel(iso?: string | null): number | null {
   const [y, m, d] = (iso ?? "").split("-");
   if (!y || !m || !d) return null;
-  const dt = new Date(Number(y), Number(m) - 1, Number(d));
-  return isNaN(dt.getTime()) ? null : dt;
+  const ms = Date.UTC(Number(y), Number(m) - 1, Number(d));
+  if (isNaN(ms)) return null;
+  return ms / 86400000 + 25569;
 }
 
 /** Converte "HH:MM" em minutos para ordenação; vazio = infinito (vai para o fim). */
@@ -68,7 +73,7 @@ export function exportarMarcacoesAntesLogistica(rows: Agendamento[]) {
   const linhas = selecionados.map((r) => {
     const acomp = getAcompanhantes(r).length;
     return {
-      "DATA DO AGENDAMENTO": parseData(r.data_viagem) ?? (r.data_viagem ?? ""),
+      "DATA DO AGENDAMENTO": r.data_viagem ?? "",
       "NOME DO PACIENTE": r.nome_paciente ?? "",
       "ACOMP.": acomp,
       "QTDE PASS.": 1 + acomp,
@@ -83,18 +88,19 @@ export function exportarMarcacoesAntesLogistica(rows: Agendamento[]) {
     };
   });
 
-  // cellDates:true => a coluna de data vira célula de tipo "d" (data real do Excel),
-  // permitindo filtro, ordenação e filtro por intervalo — não é texto.
-  const ws = XLSX.utils.json_to_sheet(linhas, { cellDates: true });
+  // A coluna de data é gravada como número de série do Excel (data real, filtrável
+  // e ordenável) calculado direto de ano/mês/dia — sem conversão de fuso.
+  const ws = XLSX.utils.json_to_sheet(linhas);
 
-  // Garante o formato DD/MM/AAAA em todas as células da coluna DATA DO AGENDAMENTO.
-  for (let i = 0; i < linhas.length; i++) {
+  for (let i = 0; i < selecionados.length; i++) {
     const addr = XLSX.utils.encode_cell({ r: i + 1, c: 0 });
     const cell = ws[addr];
-    if (cell && linhas[i]["DATA DO AGENDAMENTO"] instanceof Date) {
-      cell.t = "d";
-      cell.v = linhas[i]["DATA DO AGENDAMENTO"] as Date;
+    const serial = serialExcel(selecionados[i].data_viagem);
+    if (cell && serial !== null) {
+      cell.t = "n";
+      cell.v = serial;
       cell.z = "dd/mm/yyyy";
+      delete cell.w;
     }
   }
 
