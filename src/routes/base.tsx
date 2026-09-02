@@ -40,7 +40,6 @@ import { UnidadeCombobox, MunicipioCombobox } from "@/components/UnidadeCombobox
 import { localizarViagemPorHorarioPaciente, viagensDoVeiculoNaData, type ViagemExistente, agruparViagens, type Viagem, parseViagemId } from "@/lib/viagens";
 import { FolhaSaidaPreviewDialog } from "@/components/FolhaSaidaPreviewDialog";
 import { HistoricoPacienteDialog } from "@/components/HistoricoPacienteDialog";
-import { gerarFolhaSaidaPDF } from "@/lib/folhaSaida";
 
 import { detectarProximidade, MOTIVO_LABEL, type AgendamentoProximo } from "@/lib/proximidade";
 import { useAuth } from "@/lib/auth";
@@ -173,7 +172,6 @@ function BaseDados() {
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
   // Alvo(s) da desassociação logística ("Retirar da viagem").
   const [retirarAlvo, setRetirarAlvo] = useState<Agendamento[] | null>(null);
-  const [savingDiaria, setSavingDiaria] = useState<string | null>(null);
 
   const [loteOpen, setLoteOpen] = useState(false);
   const [limpezaOpen, setLimpezaOpen] = useState(false);
