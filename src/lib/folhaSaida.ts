@@ -321,10 +321,16 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
       cursorY = finalY + 9.5;
     }
 
-    // Seção de endereços apenas na última página da viagem
-    if (p === numPaginas - 1 && unidades.length > 0) {
-      cursorY = desenharEnderecosUnidades(doc, unidades, cursorY + 8);
+    // Endereços das unidades: prioridade absoluta para a PRIMEIRA página com espaço.
+    // Só vai para a página seguinte se realmente não couber em nenhuma página anterior.
+    if (!unidadesDesenhadas && unidades.length > 0) {
+      const cabe = cursorY + 8 + alturaBlocoUnidades(unidades) <= PAGE_H - 16;
+      if (cabe || p === numPaginas - 1) {
+        cursorY = desenharEnderecosUnidades(doc, unidades, cursorY + 8);
+        unidadesDesenhadas = true;
+      }
     }
+
 
     const assinaturaW = 70;
     const assinaturaX = PAGE_W - MARGIN - assinaturaW;
