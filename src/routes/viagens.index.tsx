@@ -124,12 +124,39 @@ function ViagensPage() {
               <Briefcase className="h-4 w-4" /> Registrar utilização extra
             </button>
             <button
+              onClick={async () => {
+                if (viagensVisiveis.length === 0) {
+                  toast.error("Nenhuma viagem nesta data.");
+                  return;
+                }
+                setGerandoTodas(true);
+                const t = toast.loading("Gerando PDF único com todas as folhas de saída...");
+                try {
+                  await gerarFolhasSaidaConjuntoPDF(viagensVisiveis, data);
+                  toast.dismiss(t);
+                  toast.success(`PDF gerado com ${viagensVisiveis.length} folha(s) de saída.`);
+                } catch (e) {
+                  console.error(e);
+                  toast.dismiss(t);
+                  toast.error("Erro ao gerar o PDF conjunto.");
+                } finally {
+                  setGerandoTodas(false);
+                }
+              }}
+              disabled={gerandoTodas}
+              className="inline-flex items-center gap-2 h-9 px-3 rounded border text-sm font-semibold disabled:opacity-60"
+              title="Gera um único PDF com a Folha de Saída de todas as viagens da data selecionada"
+            >
+              <Printer className="h-4 w-4" /> {gerandoTodas ? "Gerando..." : "Imprimir todas as saídas"}
+            </button>
+            <button
               onClick={() => setRelatorioDia(true)}
               className="inline-flex items-center gap-2 h-9 px-3 rounded border text-sm font-semibold"
               title="Relação gerencial de todas as viagens do dia (PDF/Excel)"
             >
               <FileText className="h-4 w-4" /> Relatório do Dia
             </button>
+
           </div>
         }
       />
