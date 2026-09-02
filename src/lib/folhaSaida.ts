@@ -165,9 +165,9 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
     // ---------------- BLOCO 1 — Cabeçalho institucional ----------------
     doc.setTextColor(0);
 
-    const logoW = 26;
-    const logoH = 22;
-    const textoX = logo ? MARGIN + logoW + 6 : MARGIN;
+    const logoW = 30;
+    const logoH = 24;
+    const textoX = logo ? MARGIN + logoW + 8 : MARGIN;
     const topo = MARGIN;
 
     if (logo) {
@@ -185,8 +185,10 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
     doc.text("SECRETARIA MUNICIPAL DE SAÚDE", textoX, topo + 15);
     doc.text("DEPARTAMENTO DE TRANSPORTE", textoX, topo + 20);
 
-    doc.setFontSize(15);
-    doc.text("FOLHA DE SAÍDA DO MOTORISTA", PAGE_W / 2 + 12, topo + 11, { align: "center" });
+    // Título menor e mais deslocado à direita para liberar a área da logo
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    doc.text("FOLHA DE SAÍDA DO MOTORISTA", PAGE_W * 0.62, topo + 11, { align: "center" });
 
     doc.setFont("helvetica", "bold");
     doc.setFontSize(6.5);
@@ -233,7 +235,7 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
     const fatia = pacientes.slice(startIndex, startIndex + linhasPorPagina);
     const body: string[][] = fatia.map((r, i) => {
       const acomp = getAcompanhantes(r);
-      const endereco = [r.logradouro, r.numero, r.complemento].filter(Boolean).join(", ");
+      const endereco = [r.logradouro, r.numero, r.complemento].filter(Boolean).join(", ").toUpperCase();
       const especial = temAtencaoOperacional(r) ? " *" : "";
       const sufixoAcomp = acomp.length > 0 ? ` (+${acomp.length})` : "";
       return [
