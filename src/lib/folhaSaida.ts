@@ -361,6 +361,15 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
   return doc;
 }
 
+/** Altura estimada (mm) da seção de endereços — usada para decidir a paginação. */
+const UNID_LINHA_H = 4.4;
+const UNID_ITEM_H = UNID_LINHA_H * 2 + 2.6;
+
+export function alturaBlocoUnidades(unidades: EnderecoUnidade[]): number {
+  const porColuna = Math.ceil(unidades.length / 2);
+  return 7 + porColuna * UNID_ITEM_H;
+}
+
 /**
  * Desenha a seção "ENDEREÇOS DAS UNIDADES" em duas colunas.
  * Cria nova página automaticamente se não houver espaço suficiente.
@@ -368,48 +377,45 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
  */
 function desenharEnderecosUnidades(doc: jsPDF, unidades: EnderecoUnidade[], y: number): number {
   const colW = USABLE_W / 2 - 4;
-  const linhasPorUnidade = 2;
-  const alturaUnidade = 3.6 * linhasPorUnidade + 2.2;
-  const colunas = 2;
-  const porColuna = Math.ceil(unidades.length / colunas);
-  const alturaBloco = 6 + porColuna * alturaUnidade;
+  const porColuna = Math.ceil(unidades.length / 2);
 
-  if (y + alturaBloco > PAGE_H - 16) {
+  if (y + alturaBlocoUnidades(unidades) > PAGE_H - 16) {
     doc.addPage();
     y = MARGIN + 4;
   }
 
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(8);
+  doc.setFontSize(9.5);
   doc.text("ENDEREÇOS DAS UNIDADES", MARGIN, y);
-  doc.setLineWidth(0.5);
-  doc.line(MARGIN, y + 1.4, MARGIN + 55, y + 1.4);
+  doc.setLineWidth(0.6);
+  doc.line(MARGIN, y + 1.5, MARGIN + 66, y + 1.5);
 
-  let maxY = y + 5;
+  let maxY = y + 6;
   unidades.forEach((u, i) => {
     const col = Math.floor(i / porColuna);
     const idxNaColuna = i % porColuna;
     const x = MARGIN + col * (colW + 8);
-    const baseY = y + 5 + idxNaColuna * alturaUnidade;
+    const baseY = y + 6 + idxNaColuna * UNID_ITEM_H;
 
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(7.2);
+    doc.setFontSize(8.4);
     const nomeLinha = (doc.splitTextToSize(u.nome, colW) as string[])[0] ?? u.nome;
-    doc.text(nomeLinha, x, baseY + 3);
+    doc.text(nomeLinha, x, baseY + 3.2);
 
     const partes: string[] = [];
     if (u.cep) partes.push(`CEP: ${u.cep}`);
-    if (u.endereco) partes.push(u.endereco);
-    if (u.bairro) partes.push(u.bairro);
-    if (u.municipio) partes.push(u.municipio);
+    if (u.endereco) partes.push(u.endereco.toUpperCase());
+    if (u.bairro) partes.push(u.bairro.toUpperCase());
+    if (u.municipio) partes.push(u.municipio.toUpperCase());
 
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(6.8);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.8);
     const detalhe = (doc.splitTextToSize(partes.join(" — "), colW) as string[])[0] ?? "";
-    if (detalhe) doc.text(detalhe, x, baseY + 6.4);
+    if (detalhe) doc.text(detalhe, x, baseY + 7.4);
 
-    maxY = Math.max(maxY, baseY + 6.4);
+    maxY = Math.max(maxY, baseY + 7.4);
   });
+
 
   return maxY;
 }
