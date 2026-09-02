@@ -162,33 +162,23 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
   for (let p = 0; p < numPaginas; p++) {
     if (p > 0) doc.addPage();
 
-    // ---------------- BLOCO 1 — Cabeçalho institucional ----------------
+    // ---------------- BLOCO 1 — Cabeçalho institucional (sem logo) ----------------
     doc.setTextColor(0);
 
-    const logoW = 30;
-    const logoH = 24;
-    const textoX = logo ? MARGIN + logoW + 8 : MARGIN;
+    const HEADER_H = 21;
+    const textoX = MARGIN;
     const topo = MARGIN;
-
-    if (logo) {
-      try {
-        doc.addImage(logo, "PNG", MARGIN, topo, logoW, logoH);
-      } catch {
-        /* logo opcional */
-      }
-    }
 
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8.5);
-    doc.text("ESTADO DO RIO DE JANEIRO", textoX, topo + 5);
-    doc.text("PREFEITURA MUNICIPAL DE BARRA DO PIRAÍ", textoX, topo + 10);
-    doc.text("SECRETARIA MUNICIPAL DE SAÚDE", textoX, topo + 15);
-    doc.text("DEPARTAMENTO DE TRANSPORTE", textoX, topo + 20);
+    doc.text("ESTADO DO RIO DE JANEIRO", textoX, topo + 4);
+    doc.text("PREFEITURA MUNICIPAL DE BARRA DO PIRAÍ", textoX, topo + 9);
+    doc.text("SECRETARIA MUNICIPAL DE SAÚDE", textoX, topo + 14);
+    doc.text("DEPARTAMENTO DE TRANSPORTE", textoX, topo + 19);
 
-    // Título menor e mais deslocado à direita para liberar a área da logo
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(12);
-    doc.text("FOLHA DE SAÍDA DO MOTORISTA", PAGE_W * 0.62, topo + 11, { align: "center" });
+    doc.setFontSize(13);
+    doc.text("FOLHA DE SAÍDA DO MOTORISTA", PAGE_W / 2 + 12, topo + 12, { align: "center" });
 
     doc.setFont("helvetica", "bold");
     doc.setFontSize(6.5);
@@ -199,7 +189,8 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
     doc.text("PROC. - Procedimento", legX, topo + 16, { align: "right" });
 
     // ---------------- BLOCO 2 — Dados da viagem ----------------
-    const blocoY = topo + logoH + 2;
+    const blocoY = topo + HEADER_H + 2;
+
     const blocoH = 13;
     doc.setDrawColor(0);
     doc.setLineWidth(0.7);
