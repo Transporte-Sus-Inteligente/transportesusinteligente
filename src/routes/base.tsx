@@ -39,10 +39,8 @@ import {
 import { UnidadeCombobox, MunicipioCombobox } from "@/components/UnidadeCombobox";
 import { localizarViagemPorHorarioPaciente, viagensDoVeiculoNaData, type ViagemExistente, agruparViagens, type Viagem, parseViagemId } from "@/lib/viagens";
 import { FolhaSaidaPreviewDialog } from "@/components/FolhaSaidaPreviewDialog";
-import { FolhaDiariaPreviewDialog } from "@/components/FolhaDiariaPreviewDialog";
 import { HistoricoPacienteDialog } from "@/components/HistoricoPacienteDialog";
 import { gerarFolhaSaidaPDF } from "@/lib/folhaSaida";
-import { gerarFolhaDiariaPDF, adicionarFolhaDiariaAoDocumento } from "@/lib/folhaDiaria";
 
 import { detectarProximidade, MOTIVO_LABEL, type AgendamentoProximo } from "@/lib/proximidade";
 import { useAuth } from "@/lib/auth";
@@ -176,7 +174,6 @@ function BaseDados() {
   // Alvo(s) da desassociação logística ("Retirar da viagem").
   const [retirarAlvo, setRetirarAlvo] = useState<Agendamento[] | null>(null);
   const [savingDiaria, setSavingDiaria] = useState<string | null>(null);
-  const [folhaDiariaOpen, setFolhaDiariaOpen] = useState(false);
 
   const [loteOpen, setLoteOpen] = useState(false);
   const [limpezaOpen, setLimpezaOpen] = useState(false);
@@ -455,13 +452,6 @@ function BaseDados() {
             viagem={viagemSelecionada} 
           />
         )}
-        {viagemSelecionada && (
-          <FolhaDiariaPreviewDialog 
-            open={folhaDiariaOpen} 
-            onOpenChange={setFolhaDiariaOpen} 
-            viagem={viagemSelecionada} 
-          />
-        )}
         {/* Navegação entre datas */}
         <DateNavigator 
           data={data} 
@@ -697,26 +687,8 @@ function BaseDados() {
                   }
                   
                   const v = vgs[0];
-                  const agendamentoRef = v.pacientes?.[0];
-                  const temDiaria = agendamentoRef?.possui_diaria;
-
-                  if (temDiaria) {
-                    toast.loading("Gerando documentos conjuntos...");
-                    try {
-                      const doc = await gerarFolhaSaidaPDF(v);
-                      await adicionarFolhaDiariaAoDocumento(doc, v, agendamentoRef?.valor_diaria || 0);
-                      doc.save(`Saida_e_Diaria_${v.motorista_nome || "Externo"}_${v.data_viagem}.pdf`);
-                      toast.dismiss();
-                      toast.success("Documentos gerados com sucesso.");
-                    } catch (e) {
-                      console.error(e);
-                      toast.dismiss();
-                      toast.error("Erro ao gerar documentos.");
-                    }
-                  } else {
-                    setViagemSelecionada(v);
-                    setFolhaSaidaOpen(true);
-                  }
+                  setViagemSelecionada(v);
+                  setFolhaSaidaOpen(true);
                 }}
                 className="h-9 px-4 rounded border border-primary/40 text-primary text-sm font-semibold inline-flex items-center gap-2 hover:bg-primary/5"
               >
