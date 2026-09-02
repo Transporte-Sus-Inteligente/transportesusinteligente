@@ -121,7 +121,13 @@ function BaseDados() {
   // Data selecionada persistida na URL (?data=yyyy-MM-dd) — recarregar/compartilhar mantém o dia.
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  const data = search.data ?? new Date().toISOString().slice(0, 10);
+  // Padrão inicial: amanhã (fuso local) — a logística prepara o dia seguinte.
+  const amanhaISO = () => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+  const data = search.data ?? amanhaISO();
   const setData = (d: string) => {
     navigate({ to: ".", search: (prev) => ({ ...prev, data: d }) });
   };
