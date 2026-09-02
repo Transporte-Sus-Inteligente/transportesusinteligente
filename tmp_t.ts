@@ -7,3 +7,6 @@ console.log("individual pages", doc.getNumberOfPages());
 const doc2:any = await gerarFolhaSaidaPDF(d, new (await import("jspdf")).default({orientation:"landscape",unit:"mm",format:"a4"}));
 console.log("40 pacientes pages", doc2.getNumberOfPages());
 fs.writeFileSync("/tmp/fs/out.pdf", Buffer.from(doc2.output("arraybuffer")));
+const doc3:any = await gerarFolhaSaidaPDF(b, new (await import("jspdf")).default({orientation:"landscape",unit:"mm",format:"a4"}));
+await gerarFolhaSaidaPDF(c, doc3); 
+fs.writeFileSync("/tmp/fs/out2.pdf", Buffer.from(doc3.output("arraybuffer")));

@@ -348,7 +348,7 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
 
     // Seção de endereços apenas na última página da viagem
     if (p === numPaginas - 1 && unidades.length > 0) {
-      cursorY = desenharEnderecosUnidades(doc, unidades, cursorY + 4);
+      cursorY = desenharEnderecosUnidades(doc, unidades, cursorY + 8);
     }
 
     const assinaturaW = 70;
