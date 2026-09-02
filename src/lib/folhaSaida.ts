@@ -458,6 +458,6 @@ export async function gerarFolhasSaidaConjuntoPDF(viagens: Viagem[], dataRef?: s
 function formatarTelefone(v: string) {
   if (!v) return "";
   if (v.length === 11) return `(${v.slice(0, 2)}) ${v.slice(2, 7)}-${v.slice(7)}`;
-  if (v.length === 10) return `(${v.slice(0, 6)}) ${v.slice(2, 6)}-${v.slice(6)}`;
+  if (v.length === 10) return `(${v.slice(0, 2)}) ${v.slice(2, 6)}-${v.slice(6)}`;
   return v;
 }
