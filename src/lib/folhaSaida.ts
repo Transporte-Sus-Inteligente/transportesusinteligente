@@ -137,7 +137,7 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
   const temEspecial = pacientes.some(temAtencaoOperacional);
 
   // ------------------- Paginação por espaço útil real -------------------
-  const inicioTabela = MARGIN + 30; // fim do bloco de dados da viagem + respiro
+  const inicioTabela = MARGIN + 39; // fim do bloco de dados da viagem + respiro
   const alturaDisponivel = PAGE_H - inicioTabela - RESERVA_INFERIOR;
   const linhasPorPagina = Math.max(1, Math.floor((alturaDisponivel - HEAD_H) / ROW_H));
   const numPaginas = Math.max(1, Math.ceil(pacientes.length / linhasPorPagina));
