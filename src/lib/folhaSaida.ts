@@ -116,8 +116,9 @@ async function unidadesDaViagem(viagem: Viagem): Promise<EnderecoUnidade[]> {
 export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
   const doc = docExistente || new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
 
-  const logo = await carregarLogo();
   const unidades = await unidadesDaViagem(viagem);
+  let unidadesDesenhadas = false;
+
 
   const pacientes = viagem.pacientes ?? [];
 
