@@ -231,32 +231,9 @@ function ViagemCard({ v, rows }: { v: Viagem; rows: Agendamento[] }) {
   const [adicionando, setAdicionando] = useState(false);
   const [editandoHorarios, setEditandoHorarios] = useState(false);
   const [identificando, setIdentificando] = useState(false);
-  const [folhaDiariaOpen, setFolhaDiariaOpen] = useState(false);
   const [folhaSaidaOpen, setFolhaSaidaOpen] = useState(false);
 
-  const agendamentoRef = v.pacientes?.[0];
-  const temDiaria = agendamentoRef?.possui_diaria;
-  const valorDiaria = agendamentoRef?.valor_diaria;
-  const kmInformado = false; // KM não é mais informado no sistema
 
-  async function handleGerarDocumentos() {
-    try {
-      if (!temDiaria) {
-        setFolhaSaidaOpen(true);
-        return;
-      }
-
-      toast.loading("Gerando documentos conjuntos...");
-      const doc = await gerarFolhaSaidaPDF(v);
-      await adicionarFolhaDiariaAoDocumento(doc, v, valorDiaria || 0);
-      doc.save(`Saida_e_Diaria_${v.motorista_nome || "Externo"}_${v.data_viagem}.pdf`);
-      toast.dismiss();
-      toast.success("Documentos gerados com sucesso.");
-    } catch (error) {
-      console.error(error);
-      toast.error("Erro ao gerar documentos.");
-    }
-  }
   const ocup = v.veiculo
 
     ? { capacidade: v.veiculo.capacidade, ocupados: v.pacientes.reduce((s, p) => s + lugaresDeAgendamento(p), 0) }
