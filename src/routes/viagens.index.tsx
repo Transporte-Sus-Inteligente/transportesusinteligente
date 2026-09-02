@@ -10,14 +10,13 @@ import { listarVeiculos, detectarConflitoHorario, lugaresDeAgendamento } from "@
 import { listarMotoristas } from "@/lib/motoristas";
 import { agruparViagens, ocupacaoDaViagem, type Viagem } from "@/lib/viagens";
 import { PageHeader } from "@/components/AppShell";
-import { Truck, FileText, Plus, UserPlus, X, Save, AlertTriangle, Users, Pencil, Briefcase, UserCheck, Ban, WalletCards, ClipboardCheck } from "lucide-react";
+import { Truck, FileText, Plus, UserPlus, X, Save, AlertTriangle, Users, Pencil, Briefcase, UserCheck, Ban, ClipboardCheck, Printer } from "lucide-react";
 import { UtilizacaoExtraDialog } from "@/components/UtilizacaoExtraDialog";
 import { RelatorioDiarioViagensDialog } from "@/components/RelatorioDiarioViagensDialog";
 import { IdentificarMotoristaDialog } from "@/components/IdentificarMotoristaDialog";
-import { FolhaDiariaPreviewDialog } from "@/components/FolhaDiariaPreviewDialog";
 import { FolhaSaidaPreviewDialog } from "@/components/FolhaSaidaPreviewDialog";
-import { gerarFolhaSaidaPDF } from "@/lib/folhaSaida";
-import { gerarFolhaDiariaPDF, adicionarFolhaDiariaAoDocumento } from "@/lib/folhaDiaria";
+import { gerarFolhasSaidaConjuntoPDF } from "@/lib/folhaSaida";
+
 import {
   listarUtilizacoesExtras,
   cancelarUtilizacaoExtra,
