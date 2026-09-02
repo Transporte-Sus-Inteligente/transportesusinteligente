@@ -260,6 +260,31 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
   return doc;
 }
 
+/**
+ * Gera UM ÚNICO PDF contendo a Folha de Saída de várias viagens.
+ * Cada viagem inicia em uma nova página; o layout individual é preservado.
+ * Ordena por horário de saída crescente.
+ */
+export async function gerarFolhasSaidaConjuntoPDF(viagens: Viagem[], dataRef?: string) {
+  const lista = [...viagens].sort((a, b) =>
+    (a.horario_saida || "").localeCompare(b.horario_saida || ""),
+  );
+  if (lista.length === 0) throw new Error("Nenhuma viagem para gerar.");
+
+  const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+
+  for (let i = 0; i < lista.length; i++) {
+    if (i > 0) doc.addPage();
+    await gerarFolhaSaidaPDF(lista[i], doc);
+  }
+
+  const dataFmt = (dataRef || lista[0].data_viagem).split("-").reverse().join("-");
+  doc.save(`Folhas_Saida_${dataFmt}.pdf`);
+  return doc;
+}
+
+
+
 function formatarTelefone(v: string) {
   if (!v) return "";
   if (v.length === 11) return `(${v.slice(0, 2)}) ${v.slice(2, 7)}-${v.slice(7)}`;
