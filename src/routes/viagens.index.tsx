@@ -48,9 +48,12 @@ function ViagensPage() {
     return <div className="p-10 text-sm text-muted-foreground">Acesso restrito à Logística/Administrador.</div>;
   }
 
-  // A logística prepara hoje as viagens do dia seguinte: data padrão = amanhã.
-  const amanha = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  // A logística prepara hoje as viagens do dia seguinte: data padrão = amanhã (fuso local).
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  const amanha = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const [data, setData] = useState(amanha);
+
   const [gerandoTodas, setGerandoTodas] = useState(false);
 
   const [filtroVeiculo, setFiltroVeiculo] = useState("");
