@@ -73,7 +73,7 @@ export function exportarMarcacoesAntesLogistica(rows: Agendamento[]) {
   const linhas = selecionados.map((r) => {
     const acomp = getAcompanhantes(r).length;
     return {
-      "DATA DO AGENDAMENTO": parseData(r.data_viagem) ?? (r.data_viagem ?? ""),
+      "DATA DO AGENDAMENTO": r.data_viagem ?? "",
       "NOME DO PACIENTE": r.nome_paciente ?? "",
       "ACOMP.": acomp,
       "QTDE PASS.": 1 + acomp,
