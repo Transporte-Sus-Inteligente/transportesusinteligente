@@ -88,18 +88,19 @@ export function exportarMarcacoesAntesLogistica(rows: Agendamento[]) {
     };
   });
 
-  // cellDates:true => a coluna de data vira célula de tipo "d" (data real do Excel),
-  // permitindo filtro, ordenação e filtro por intervalo — não é texto.
-  const ws = XLSX.utils.json_to_sheet(linhas, { cellDates: true });
+  // A coluna de data é gravada como número de série do Excel (data real, filtrável
+  // e ordenável) calculado direto de ano/mês/dia — sem conversão de fuso.
+  const ws = XLSX.utils.json_to_sheet(linhas);
 
-  // Garante o formato DD/MM/AAAA em todas as células da coluna DATA DO AGENDAMENTO.
-  for (let i = 0; i < linhas.length; i++) {
+  for (let i = 0; i < selecionados.length; i++) {
     const addr = XLSX.utils.encode_cell({ r: i + 1, c: 0 });
     const cell = ws[addr];
-    if (cell && linhas[i]["DATA DO AGENDAMENTO"] instanceof Date) {
-      cell.t = "d";
-      cell.v = linhas[i]["DATA DO AGENDAMENTO"] as Date;
+    const serial = serialExcel(selecionados[i].data_viagem);
+    if (cell && serial !== null) {
+      cell.t = "n";
+      cell.v = serial;
       cell.z = "dd/mm/yyyy";
+      delete cell.w;
     }
   }
 
