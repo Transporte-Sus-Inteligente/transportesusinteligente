@@ -247,7 +247,7 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
     });
 
     autoTable(doc, {
-      startY: blocoY + blocoH + 3,
+      startY: blocoY + blocoH + 2,
       head: [
         [
           "Nº",
@@ -274,14 +274,15 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
         font: "helvetica",
         fontStyle: "bold",
         fontSize: 7.5,
-        cellPadding: { top: 1.5, right: 1.5, bottom: 1.5, left: 1.5 },
+        cellPadding: { top: rowH > 7 ? 1.4 : 0.9, right: 1.4, bottom: rowH > 7 ? 1.4 : 0.9, left: 1.4 },
         valign: "middle",
         textColor: 0,
         lineColor: 0,
         lineWidth: 0.4,
-        minCellHeight: ROW_H,
+        minCellHeight: rowH,
         overflow: "linebreak",
       },
+
       headStyles: {
         fillColor: [225, 225, 225],
         textColor: 0,
