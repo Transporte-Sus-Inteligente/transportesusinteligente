@@ -21,10 +21,13 @@ const PAGE_W = 297;
 const PAGE_H = 210;
 const MARGIN = 8;
 const USABLE_W = PAGE_W - MARGIN * 2; // 281 mm
-const ROW_H = 8.2;
-const HEAD_H = 9;
-/** Altura reservada abaixo da tabela (totais, unidades, assinatura, rodapé). */
-const RESERVA_INFERIOR = 34;
+/** Altura de linha: adaptativa entre o mínimo legível e o confortável. */
+const ROW_H_MIN = 6.2;
+const ROW_H_MAX = 8.6;
+const HEAD_H = 8;
+/** Altura reservada abaixo da tabela (totais, assinatura, rodapé) — sem endereços. */
+const RESERVA_BASE = 22;
+
 
 /** Larguras fixas por coluna — soma exata = 281 mm */
 const COLS = [
@@ -136,11 +139,89 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
   const totalPassageiros = pacientes.reduce((s, r) => s + 1 + getAcompanhantes(r).length, 0);
   const temEspecial = pacientes.some(temAtencaoOperacional);
 
-  // ------------------- Paginação por espaço útil real -------------------
-  const inicioTabela = MARGIN + 39; // fim do bloco de dados da viagem + respiro
-  const alturaDisponivel = PAGE_H - inicioTabela - RESERVA_INFERIOR;
-  const linhasPorPagina = Math.max(1, Math.floor((alturaDisponivel - HEAD_H) / ROW_H));
-  const numPaginas = Math.max(1, Math.ceil(pacientes.length / linhasPorPagina));
+  // ------------------- Montagem das linhas (uma linha por agendamento) -------------------
+  const bodyAll: string[][] = pacientes.map((r, i) => {
+    const acomp = getAcompanhantes(r);
+    const endereco = [r.logradouro, r.numero, r.complemento].filter(Boolean).join(", ").toUpperCase();
+    const especial = temAtencaoOperacional(r) ? " *" : "";
+    const sufixoAcomp = acomp.length > 0 ? ` (+${acomp.length})` : "";
+    return [
+      String(i + 1).padStart(2, "0"),
+      `${(r.nome_paciente || "").toUpperCase()}${sufixoAcomp}${especial}`,
+      acomp.length > 0 ? "S" : "N",
+      String(1 + acomp.length),
+      endereco,
+      (r.bairro || "").toUpperCase(),
+      (r.horario_procedimento || "").slice(0, 5),
+      (r.horario_saida || "").slice(0, 5),
+      (r.procedimento || "").toUpperCase(),
+      formatarTelefone((r.telefone || "").replace(/\D/g, "")),
+      (r.unidade_destino || "").toUpperCase(),
+      (r.municipio_destino || "").toUpperCase(),
+    ];
+  });
+
+  // ------------------- Paginação com espaço reservado para os endereços -------------------
+  const hUnidades = unidades.length > 0 ? alturaBlocoUnidades(unidades) : 0;
+  const extraEspecial = temEspecial ? 4.5 : 0;
+  const inicioTabela = MARGIN + 34; // cabeçalho compacto + bloco de dados da viagem
+  const reserva = RESERVA_BASE + extraEspecial + hUnidades;
+  const alturaDisponivel = PAGE_H - inicioTabela - reserva - HEAD_H;
+
+  // Estima quantas linhas de texto cada registro ocupará nas colunas que quebram.
+  const COLS_QUEBRA: Array<[number, number]> = [
+    [1, 7.8],
+    [4, 7.6],
+    [5, 7.4],
+    [8, 7],
+    [10, 7],
+  ];
+  const linhasTexto = bodyAll.map((row) => {
+    let max = 1;
+    for (const [idx, size] of COLS_QUEBRA) {
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(size);
+      const partes = doc.splitTextToSize(row[idx] ?? "", COLS[idx]! - 2.8) as string[];
+      max = Math.max(max, partes.length);
+    }
+    return max;
+  });
+
+  const cabeConfortavel = linhasTexto.reduce((s, l) => s + Math.max(ROW_H_MIN, l * 3.4 + 2), 0);
+  const compacto = cabeConfortavel > alturaDisponivel;
+  const padding = compacto ? 0.9 : 1.4;
+  const lineH = compacto ? 3.1 : 3.4;
+  const rowMin = compacto ? ROW_H_MIN : ROW_H_MIN + 0.6;
+  const alturas = linhasTexto.map((l) => Math.max(rowMin, l * lineH + padding * 2));
+
+  // Distribui as linhas por página respeitando o espaço reservado abaixo da tabela.
+  const paginas: Array<{ inicio: number; fim: number }> = [];
+  {
+    let inicio = 0;
+    let acc = 0;
+    for (let i = 0; i < alturas.length; i++) {
+      const h = alturas[i]!;
+      if (acc + h > alturaDisponivel && i > inicio) {
+        paginas.push({ inicio, fim: i });
+        inicio = i;
+        acc = 0;
+      }
+      acc += h;
+    }
+    paginas.push({ inicio, fim: alturas.length });
+  }
+  const numPaginas = paginas.length;
+
+  // Em página única com sobra, distribui o espaço restante entre as linhas.
+  const folga =
+    numPaginas === 1 && alturas.length > 0
+      ? Math.min(
+          ROW_H_MAX - rowMin,
+          (alturaDisponivel - alturas.reduce((s, h) => s + h, 0)) / alturas.length,
+        )
+      : 0;
+  const rowH = rowMin + Math.max(0, folga);
+
 
   for (let p = 0; p < numPaginas; p++) {
     if (p > 0) doc.addPage();
@@ -148,37 +229,40 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
     // ---------------- BLOCO 1 — Cabeçalho institucional (sem logo) ----------------
     doc.setTextColor(0);
 
-    const HEADER_H = 21;
+
+
+    const HEADER_H = 18;
     const textoX = MARGIN;
     const topo = MARGIN;
 
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(8.5);
-    doc.text("ESTADO DO RIO DE JANEIRO", textoX, topo + 4);
-    doc.text("PREFEITURA MUNICIPAL DE BARRA DO PIRAÍ", textoX, topo + 9);
-    doc.text("SECRETARIA MUNICIPAL DE SAÚDE", textoX, topo + 14);
-    doc.text("DEPARTAMENTO DE TRANSPORTE", textoX, topo + 19);
+    doc.setFontSize(8.2);
+    doc.text("ESTADO DO RIO DE JANEIRO", textoX, topo + 3.5);
+    doc.text("PREFEITURA MUNICIPAL DE BARRA DO PIRAÍ", textoX, topo + 8);
+    doc.text("SECRETARIA MUNICIPAL DE SAÚDE", textoX, topo + 12.5);
+    doc.text("DEPARTAMENTO DE TRANSPORTE", textoX, topo + 17);
 
     doc.setFont("helvetica", "bold");
     doc.setFontSize(13);
-    doc.text("FOLHA DE SAÍDA DO MOTORISTA", PAGE_W / 2 + 12, topo + 12, { align: "center" });
+    doc.text("FOLHA DE SAÍDA DO MOTORISTA", PAGE_W / 2 + 12, topo + 10.5, { align: "center" });
 
     doc.setFont("helvetica", "bold");
     doc.setFontSize(6.5);
     const legX = PAGE_W - MARGIN;
-    doc.text("AC - Acompanhante", legX, topo + 4, { align: "right" });
-    doc.text("QTD - Quantidade", legX, topo + 8, { align: "right" });
-    doc.text("H. - Hora", legX, topo + 12, { align: "right" });
-    doc.text("PROC. - Procedimento", legX, topo + 16, { align: "right" });
+    doc.text("AC - Acompanhante", legX, topo + 3.5, { align: "right" });
+    doc.text("QTD - Quantidade", legX, topo + 7.5, { align: "right" });
+    doc.text("H. - Hora", legX, topo + 11.5, { align: "right" });
+    doc.text("PROC. - Procedimento", legX, topo + 15.5, { align: "right" });
 
     // ---------------- BLOCO 2 — Dados da viagem ----------------
-    const blocoY = topo + HEADER_H + 2;
+    const blocoY = topo + HEADER_H + 1.5;
 
-    const blocoH = 13;
+    const blocoH = 11;
     doc.setDrawColor(0);
     doc.setLineWidth(0.7);
     doc.rect(MARGIN, blocoY, USABLE_W, blocoH);
     doc.setLineWidth(0.5);
+
 
     const larguras = BLOCO_PROPS.map((f) => USABLE_W * f);
     const titulos = ["MOTORISTA", "PLACA", "VEÍCULO", "H. SAÍDA", "DATA DA VIAGEM"];
@@ -190,46 +274,28 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
       const w = larguras[i]!;
 
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(6.8);
-      doc.text(titulos[i]!, x + 2, blocoY + 4);
+      doc.setFontSize(6.6);
+      doc.text(titulos[i]!, x + 2, blocoY + 3.4);
 
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(10);
+      doc.setFontSize(9.5);
       const usadas = (doc.splitTextToSize(valores[i]!, w - 4) as string[]).slice(0, 2);
-      if (usadas.length > 1) doc.setFontSize(8);
+      if (usadas.length > 1) doc.setFontSize(7.6);
       usadas.forEach((ln, k) => {
-        doc.text(ln, x + 2, blocoY + (usadas.length > 1 ? 8 + k * 3.6 : 10));
+        doc.text(ln, x + 2, blocoY + (usadas.length > 1 ? 6.8 + k * 3.3 : 8.8));
       });
+
 
       x += w;
     }
 
     // ---------------- BLOCO 3 — Tabela de pacientes ----------------
-    const startIndex = p * linhasPorPagina;
-    const fatia = pacientes.slice(startIndex, startIndex + linhasPorPagina);
-    const body: string[][] = fatia.map((r, i) => {
-      const acomp = getAcompanhantes(r);
-      const endereco = [r.logradouro, r.numero, r.complemento].filter(Boolean).join(", ").toUpperCase();
-      const especial = temAtencaoOperacional(r) ? " *" : "";
-      const sufixoAcomp = acomp.length > 0 ? ` (+${acomp.length})` : "";
-      return [
-        String(startIndex + i + 1).padStart(2, "0"),
-        `${(r.nome_paciente || "").toUpperCase()}${sufixoAcomp}${especial}`,
-        acomp.length > 0 ? "S" : "N",
-        String(1 + acomp.length),
-        endereco,
-        (r.bairro || "").toUpperCase(),
-        (r.horario_procedimento || "").slice(0, 5),
-        (r.horario_saida || "").slice(0, 5),
-        (r.procedimento || "").toUpperCase(),
-        formatarTelefone((r.telefone || "").replace(/\D/g, "")),
-        (r.unidade_destino || "").toUpperCase(),
-        (r.municipio_destino || "").toUpperCase(),
-      ];
-    });
+    const startIndex = paginas[p]!.inicio;
+    const body: string[][] = bodyAll.slice(startIndex, paginas[p]!.fim);
+
 
     autoTable(doc, {
-      startY: blocoY + blocoH + 3,
+      startY: blocoY + blocoH + 2,
       head: [
         [
           "Nº",
@@ -256,14 +322,15 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
         font: "helvetica",
         fontStyle: "bold",
         fontSize: 7.5,
-        cellPadding: { top: 1.5, right: 1.5, bottom: 1.5, left: 1.5 },
+        cellPadding: { top: padding, right: 1.4, bottom: padding, left: 1.4 },
         valign: "middle",
         textColor: 0,
         lineColor: 0,
         lineWidth: 0.4,
-        minCellHeight: ROW_H,
+        minCellHeight: rowH,
         overflow: "linebreak",
       },
+
       headStyles: {
         fillColor: [225, 225, 225],
         textColor: 0,
@@ -322,15 +389,13 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
       cursorY = finalY + 9.5;
     }
 
-    // Endereços das unidades: prioridade absoluta para a PRIMEIRA página com espaço.
-    // Só vai para a página seguinte se realmente não couber em nenhuma página anterior.
-    if (!unidadesDesenhadas && unidades.length > 0) {
-      const cabe = cursorY + 8 + alturaBlocoUnidades(unidades) <= PAGE_H - 16;
-      if (cabe || p === numPaginas - 1) {
-        cursorY = desenharEnderecosUnidades(doc, unidades, cursorY + 8);
-        unidadesDesenhadas = true;
-      }
+    // Endereços das unidades: o espaço já foi reservado na paginação, então
+    // desenhamos na última página da viagem — nunca em uma página extra.
+    if (!unidadesDesenhadas && unidades.length > 0 && p === numPaginas - 1) {
+      cursorY = desenharEnderecosUnidades(doc, unidades, cursorY + 6);
+      unidadesDesenhadas = true;
     }
+
 
 
     const assinaturaW = 70;
@@ -361,64 +426,68 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
   return doc;
 }
 
-/** Altura estimada (mm) da seção de endereços — usada para decidir a paginação. */
-const UNID_LINHA_H = 4.4;
-const UNID_ITEM_H = UNID_LINHA_H * 2 + 2.6;
+/** Altura estimada (mm) da seção de endereços — usada para reservar espaço na paginação. */
+const UNID_ITEM_H = 4.6;
+
+function colunasUnidades(n: number) {
+  return n > 3 ? 2 : 1;
+}
 
 export function alturaBlocoUnidades(unidades: EnderecoUnidade[]): number {
-  const porColuna = Math.ceil(unidades.length / 2);
-  return 7 + porColuna * UNID_ITEM_H;
+  const cols = colunasUnidades(unidades.length);
+  const porColuna = Math.ceil(unidades.length / cols);
+  return 6 + porColuna * UNID_ITEM_H;
+}
+
+function linhaUnidade(u: EnderecoUnidade): string {
+  const partes = [u.nome];
+  if (u.endereco) partes.push(u.endereco.toUpperCase());
+  if (u.bairro) partes.push(u.bairro.toUpperCase());
+  if (u.municipio) partes.push(u.municipio.toUpperCase());
+  if (u.cep) partes.push(`CEP ${u.cep}`);
+  return partes.join(" — ");
 }
 
 /**
- * Desenha a seção "ENDEREÇOS DAS UNIDADES" em duas colunas.
- * Cria nova página automaticamente se não houver espaço suficiente.
+ * Desenha a seção "ENDEREÇOS DAS UNIDADES" em formato compacto (1 linha por unidade),
+ * em uma ou duas colunas. Nunca cria página nova — o espaço é reservado antes.
  * Retorna a coordenada Y final utilizada.
  */
 function desenharEnderecosUnidades(doc: jsPDF, unidades: EnderecoUnidade[], y: number): number {
-  const colW = USABLE_W / 2 - 4;
-  const porColuna = Math.ceil(unidades.length / 2);
-
-  if (y + alturaBlocoUnidades(unidades) > PAGE_H - 16) {
-    doc.addPage();
-    y = MARGIN + 4;
-  }
+  const cols = colunasUnidades(unidades.length);
+  const colW = cols === 1 ? USABLE_W : USABLE_W / 2 - 4;
+  const porColuna = Math.ceil(unidades.length / cols);
 
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(9.5);
+  doc.setFontSize(8.6);
   doc.text("ENDEREÇOS DAS UNIDADES", MARGIN, y);
   doc.setLineWidth(0.6);
-  doc.line(MARGIN, y + 1.5, MARGIN + 66, y + 1.5);
+  doc.line(MARGIN, y + 1.2, MARGIN + 58, y + 1.2);
 
-  let maxY = y + 6;
+  let maxY = y + 5;
   unidades.forEach((u, i) => {
     const col = Math.floor(i / porColuna);
     const idxNaColuna = i % porColuna;
     const x = MARGIN + col * (colW + 8);
-    const baseY = y + 6 + idxNaColuna * UNID_ITEM_H;
+    const baseY = y + 5 + idxNaColuna * UNID_ITEM_H;
 
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(8.4);
-    const nomeLinha = (doc.splitTextToSize(u.nome, colW) as string[])[0] ?? u.nome;
-    doc.text(nomeLinha, x, baseY + 3.2);
+    let size = 7.8;
+    let linha = linhaUnidade(u);
+    while (size > 6.2 && doc.getStringUnitWidth(linha) * size * 0.3528 > colW) {
+      size -= 0.2;
+    }
+    doc.setFontSize(size);
+    linha = (doc.splitTextToSize(linha, colW) as string[])[0] ?? linha;
+    doc.text(linha, x, baseY + 3);
 
-    const partes: string[] = [];
-    if (u.cep) partes.push(`CEP: ${u.cep}`);
-    if (u.endereco) partes.push(u.endereco.toUpperCase());
-    if (u.bairro) partes.push(u.bairro.toUpperCase());
-    if (u.municipio) partes.push(u.municipio.toUpperCase());
-
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(7.8);
-    const detalhe = (doc.splitTextToSize(partes.join(" — "), colW) as string[])[0] ?? "";
-    if (detalhe) doc.text(detalhe, x, baseY + 7.4);
-
-    maxY = Math.max(maxY, baseY + 7.4);
+    maxY = Math.max(maxY, baseY + 3);
   });
-
 
   return maxY;
 }
+
+
 
 /**
  * Gera UM ÚNICO PDF contendo a Folha de Saída de várias viagens.
