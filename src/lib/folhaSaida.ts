@@ -207,16 +207,17 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
       const w = larguras[i]!;
 
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(6.8);
-      doc.text(titulos[i]!, x + 2, blocoY + 4);
+      doc.setFontSize(6.6);
+      doc.text(titulos[i]!, x + 2, blocoY + 3.4);
 
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(10);
+      doc.setFontSize(9.5);
       const usadas = (doc.splitTextToSize(valores[i]!, w - 4) as string[]).slice(0, 2);
-      if (usadas.length > 1) doc.setFontSize(8);
+      if (usadas.length > 1) doc.setFontSize(7.6);
       usadas.forEach((ln, k) => {
-        doc.text(ln, x + 2, blocoY + (usadas.length > 1 ? 8 + k * 3.6 : 10));
+        doc.text(ln, x + 2, blocoY + (usadas.length > 1 ? 6.8 + k * 3.3 : 8.8));
       });
+
 
       x += w;
     }
