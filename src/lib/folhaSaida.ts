@@ -322,7 +322,7 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
         font: "helvetica",
         fontStyle: "bold",
         fontSize: 7.5,
-        cellPadding: { top: rowH > 7 ? 1.4 : 0.9, right: 1.4, bottom: rowH > 7 ? 1.4 : 0.9, left: 1.4 },
+        cellPadding: { top: padding, right: 1.4, bottom: padding, left: 1.4 },
         valign: "middle",
         textColor: 0,
         lineColor: 0,
