@@ -223,28 +223,9 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
     }
 
     // ---------------- BLOCO 3 — Tabela de pacientes ----------------
-    const startIndex = p * linhasPorPagina;
-    const fatia = pacientes.slice(startIndex, startIndex + linhasPorPagina);
-    const body: string[][] = fatia.map((r, i) => {
-      const acomp = getAcompanhantes(r);
-      const endereco = [r.logradouro, r.numero, r.complemento].filter(Boolean).join(", ").toUpperCase();
-      const especial = temAtencaoOperacional(r) ? " *" : "";
-      const sufixoAcomp = acomp.length > 0 ? ` (+${acomp.length})` : "";
-      return [
-        String(startIndex + i + 1).padStart(2, "0"),
-        `${(r.nome_paciente || "").toUpperCase()}${sufixoAcomp}${especial}`,
-        acomp.length > 0 ? "S" : "N",
-        String(1 + acomp.length),
-        endereco,
-        (r.bairro || "").toUpperCase(),
-        (r.horario_procedimento || "").slice(0, 5),
-        (r.horario_saida || "").slice(0, 5),
-        (r.procedimento || "").toUpperCase(),
-        formatarTelefone((r.telefone || "").replace(/\D/g, "")),
-        (r.unidade_destino || "").toUpperCase(),
-        (r.municipio_destino || "").toUpperCase(),
-      ];
-    });
+    const startIndex = paginas[p]!.inicio;
+    const body: string[][] = bodyAll.slice(startIndex, paginas[p]!.fim);
+
 
     autoTable(doc, {
       startY: blocoY + blocoH + 2,
