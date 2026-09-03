@@ -21,10 +21,13 @@ const PAGE_W = 297;
 const PAGE_H = 210;
 const MARGIN = 8;
 const USABLE_W = PAGE_W - MARGIN * 2; // 281 mm
-const ROW_H = 8.2;
-const HEAD_H = 9;
-/** Altura reservada abaixo da tabela (totais, unidades, assinatura, rodapé). */
-const RESERVA_INFERIOR = 34;
+/** Altura de linha: adaptativa entre o mínimo legível e o confortável. */
+const ROW_H_MIN = 6.2;
+const ROW_H_MAX = 8.6;
+const HEAD_H = 8;
+/** Altura reservada abaixo da tabela (totais, assinatura, rodapé) — sem endereços. */
+const RESERVA_BASE = 22;
+
 
 /** Larguras fixas por coluna — soma exata = 281 mm */
 const COLS = [
