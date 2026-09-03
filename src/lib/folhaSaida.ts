@@ -164,37 +164,38 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
 
 
 
-    const HEADER_H = 21;
+    const HEADER_H = 18;
     const textoX = MARGIN;
     const topo = MARGIN;
 
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(8.5);
-    doc.text("ESTADO DO RIO DE JANEIRO", textoX, topo + 4);
-    doc.text("PREFEITURA MUNICIPAL DE BARRA DO PIRAÍ", textoX, topo + 9);
-    doc.text("SECRETARIA MUNICIPAL DE SAÚDE", textoX, topo + 14);
-    doc.text("DEPARTAMENTO DE TRANSPORTE", textoX, topo + 19);
+    doc.setFontSize(8.2);
+    doc.text("ESTADO DO RIO DE JANEIRO", textoX, topo + 3.5);
+    doc.text("PREFEITURA MUNICIPAL DE BARRA DO PIRAÍ", textoX, topo + 8);
+    doc.text("SECRETARIA MUNICIPAL DE SAÚDE", textoX, topo + 12.5);
+    doc.text("DEPARTAMENTO DE TRANSPORTE", textoX, topo + 17);
 
     doc.setFont("helvetica", "bold");
     doc.setFontSize(13);
-    doc.text("FOLHA DE SAÍDA DO MOTORISTA", PAGE_W / 2 + 12, topo + 12, { align: "center" });
+    doc.text("FOLHA DE SAÍDA DO MOTORISTA", PAGE_W / 2 + 12, topo + 10.5, { align: "center" });
 
     doc.setFont("helvetica", "bold");
     doc.setFontSize(6.5);
     const legX = PAGE_W - MARGIN;
-    doc.text("AC - Acompanhante", legX, topo + 4, { align: "right" });
-    doc.text("QTD - Quantidade", legX, topo + 8, { align: "right" });
-    doc.text("H. - Hora", legX, topo + 12, { align: "right" });
-    doc.text("PROC. - Procedimento", legX, topo + 16, { align: "right" });
+    doc.text("AC - Acompanhante", legX, topo + 3.5, { align: "right" });
+    doc.text("QTD - Quantidade", legX, topo + 7.5, { align: "right" });
+    doc.text("H. - Hora", legX, topo + 11.5, { align: "right" });
+    doc.text("PROC. - Procedimento", legX, topo + 15.5, { align: "right" });
 
     // ---------------- BLOCO 2 — Dados da viagem ----------------
-    const blocoY = topo + HEADER_H + 2;
+    const blocoY = topo + HEADER_H + 1.5;
 
-    const blocoH = 13;
+    const blocoH = 11;
     doc.setDrawColor(0);
     doc.setLineWidth(0.7);
     doc.rect(MARGIN, blocoY, USABLE_W, blocoH);
     doc.setLineWidth(0.5);
+
 
     const larguras = BLOCO_PROPS.map((f) => USABLE_W * f);
     const titulos = ["MOTORISTA", "PLACA", "VEÍCULO", "H. SAÍDA", "DATA DA VIAGEM"];
