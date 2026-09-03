@@ -139,10 +139,21 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
   const totalPassageiros = pacientes.reduce((s, r) => s + 1 + getAcompanhantes(r).length, 0);
   const temEspecial = pacientes.some(temAtencaoOperacional);
 
-  // ------------------- Paginação por espaço útil real -------------------
-  const inicioTabela = MARGIN + 39; // fim do bloco de dados da viagem + respiro
-  const alturaDisponivel = PAGE_H - inicioTabela - RESERVA_INFERIOR;
-  const linhasPorPagina = Math.max(1, Math.floor((alturaDisponivel - HEAD_H) / ROW_H));
+  // ------------------- Paginação com espaço reservado para os endereços -------------------
+  const hUnidades = unidades.length > 0 ? alturaBlocoUnidades(unidades) : 0;
+  const extraEspecial = temEspecial ? 4.5 : 0;
+  const inicioTabela = MARGIN + 34; // cabeçalho compacto + bloco de dados da viagem
+  const reserva = RESERVA_BASE + extraEspecial + hUnidades;
+  const alturaDisponivel = PAGE_H - inicioTabela - reserva;
+
+  const capacidadeMin = Math.max(1, Math.floor((alturaDisponivel - HEAD_H) / ROW_H_MIN));
+  const nLinhas = Math.max(1, pacientes.length);
+  // Se tudo cabe em uma página, distribui o espaço (linhas mais confortáveis).
+  const rowH =
+    nLinhas <= capacidadeMin
+      ? Math.min(ROW_H_MAX, Math.max(ROW_H_MIN, (alturaDisponivel - HEAD_H) / nLinhas))
+      : ROW_H_MIN;
+  const linhasPorPagina = Math.max(1, Math.floor((alturaDisponivel - HEAD_H) / rowH));
   const numPaginas = Math.max(1, Math.ceil(pacientes.length / linhasPorPagina));
 
   for (let p = 0; p < numPaginas; p++) {
@@ -150,6 +161,8 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
 
     // ---------------- BLOCO 1 — Cabeçalho institucional (sem logo) ----------------
     doc.setTextColor(0);
+
+
 
     const HEADER_H = 21;
     const textoX = MARGIN;
