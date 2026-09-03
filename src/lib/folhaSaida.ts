@@ -139,22 +139,89 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
   const totalPassageiros = pacientes.reduce((s, r) => s + 1 + getAcompanhantes(r).length, 0);
   const temEspecial = pacientes.some(temAtencaoOperacional);
 
+  // ------------------- Montagem das linhas (uma linha por agendamento) -------------------
+  const bodyAll: string[][] = pacientes.map((r, i) => {
+    const acomp = getAcompanhantes(r);
+    const endereco = [r.logradouro, r.numero, r.complemento].filter(Boolean).join(", ").toUpperCase();
+    const especial = temAtencaoOperacional(r) ? " *" : "";
+    const sufixoAcomp = acomp.length > 0 ? ` (+${acomp.length})` : "";
+    return [
+      String(i + 1).padStart(2, "0"),
+      `${(r.nome_paciente || "").toUpperCase()}${sufixoAcomp}${especial}`,
+      acomp.length > 0 ? "S" : "N",
+      String(1 + acomp.length),
+      endereco,
+      (r.bairro || "").toUpperCase(),
+      (r.horario_procedimento || "").slice(0, 5),
+      (r.horario_saida || "").slice(0, 5),
+      (r.procedimento || "").toUpperCase(),
+      formatarTelefone((r.telefone || "").replace(/\D/g, "")),
+      (r.unidade_destino || "").toUpperCase(),
+      (r.municipio_destino || "").toUpperCase(),
+    ];
+  });
+
   // ------------------- Paginação com espaço reservado para os endereços -------------------
   const hUnidades = unidades.length > 0 ? alturaBlocoUnidades(unidades) : 0;
   const extraEspecial = temEspecial ? 4.5 : 0;
   const inicioTabela = MARGIN + 34; // cabeçalho compacto + bloco de dados da viagem
   const reserva = RESERVA_BASE + extraEspecial + hUnidades;
-  const alturaDisponivel = PAGE_H - inicioTabela - reserva;
+  const alturaDisponivel = PAGE_H - inicioTabela - reserva - HEAD_H;
 
-  const capacidadeMin = Math.max(1, Math.floor((alturaDisponivel - HEAD_H) / ROW_H_MIN));
-  const nLinhas = Math.max(1, pacientes.length);
-  // Se tudo cabe em uma página, distribui o espaço (linhas mais confortáveis).
-  const rowH =
-    nLinhas <= capacidadeMin
-      ? Math.min(ROW_H_MAX, Math.max(ROW_H_MIN, (alturaDisponivel - HEAD_H) / nLinhas))
-      : ROW_H_MIN;
-  const linhasPorPagina = Math.max(1, Math.floor((alturaDisponivel - HEAD_H) / rowH));
-  const numPaginas = Math.max(1, Math.ceil(pacientes.length / linhasPorPagina));
+  // Estima quantas linhas de texto cada registro ocupará nas colunas que quebram.
+  const COLS_QUEBRA: Array<[number, number]> = [
+    [1, 7.8],
+    [4, 7.6],
+    [5, 7.4],
+    [8, 7],
+    [10, 7],
+  ];
+  const linhasTexto = bodyAll.map((row) => {
+    let max = 1;
+    for (const [idx, size] of COLS_QUEBRA) {
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(size);
+      const partes = doc.splitTextToSize(row[idx] ?? "", COLS[idx]! - 2.8) as string[];
+      max = Math.max(max, partes.length);
+    }
+    return max;
+  });
+
+  const cabeConfortavel = linhasTexto.reduce((s, l) => s + Math.max(ROW_H_MIN, l * 3.4 + 2), 0);
+  const compacto = cabeConfortavel > alturaDisponivel;
+  const padding = compacto ? 0.9 : 1.4;
+  const lineH = compacto ? 3.1 : 3.4;
+  const rowMin = compacto ? ROW_H_MIN : ROW_H_MIN + 0.6;
+  const alturas = linhasTexto.map((l) => Math.max(rowMin, l * lineH + padding * 2));
+
+  // Distribui as linhas por página respeitando o espaço reservado abaixo da tabela.
+  const paginas: Array<{ inicio: number; fim: number }> = [];
+  {
+    let inicio = 0;
+    let acc = 0;
+    for (let i = 0; i < alturas.length; i++) {
+      const h = alturas[i]!;
+      if (acc + h > alturaDisponivel && i > inicio) {
+        paginas.push({ inicio, fim: i });
+        inicio = i;
+        acc = 0;
+      }
+      acc += h;
+    }
+    paginas.push({ inicio, fim: alturas.length });
+  }
+  const numPaginas = paginas.length;
+
+  // Em página única com sobra, distribui o espaço restante entre as linhas.
+  const folga =
+    numPaginas === 1 && alturas.length > 0
+      ? Math.min(
+          ROW_H_MAX - rowMin,
+          (alturaDisponivel - alturas.reduce((s, h) => s + h, 0)) / alturas.length,
+        )
+      : 0;
+  const rowH = rowMin + Math.max(0, folga);
+
 
   for (let p = 0; p < numPaginas; p++) {
     if (p > 0) doc.addPage();
