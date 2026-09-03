@@ -441,9 +441,6 @@ function desenharEnderecosUnidades(doc: jsPDF, unidades: EnderecoUnidade[], y: n
 
 
 
-  return maxY;
-}
-
 /**
  * Gera UM ÚNICO PDF contendo a Folha de Saída de várias viagens.
  * Cada viagem inicia em uma nova página; o layout individual é preservado.
