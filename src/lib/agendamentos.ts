@@ -235,18 +235,22 @@ export async function criarAgendamento(input: AgendamentoInsert) {
     criado_por_user_id: userId,
   };
 
-  // dedup por CPF + data + unidade + horário (normalizado para HH:mm)
+  // dedup por CPF + data + unidade + horário (comparação em JS: filtro ilike
+  // sobre coluna `time` falha no PostgREST e o erro era silenciosamente ignorado)
   const norm = (v: string) => (v.length >= 5 ? v.slice(0, 5) : v);
   const { data: dup } = await supabase
     .from("agendamentos")
-    .select("id, unidade_destino, procedimento")
+    .select("id, unidade_destino, procedimento, horario_procedimento")
     .eq("cpf", payload.cpf!)
     .eq("data_viagem", payload.data_viagem!)
-    .filter("horario_procedimento", "ilike", `${norm(payload.horario_procedimento!)}%`)
     .neq("status", "Cancelado");
 
-  if (dup && dup.length > 0) {
-    const coincidencia = dup.some(r => 
+  const mesmaHora = (dup ?? []).filter(
+    (r) => norm(String((r as any).horario_procedimento ?? "")) === norm(payload.horario_procedimento!),
+  );
+
+  if (mesmaHora.length > 0) {
+    const coincidencia = mesmaHora.some(r => 
       normNome((r as any).unidade_destino) === normNome(payload.unidade_destino!) ||
       normNome((r as any).procedimento) === normNome(payload.procedimento!)
     );
@@ -264,7 +268,13 @@ export async function criarAgendamento(input: AgendamentoInsert) {
     .insert(payload)
     .select()
     .single();
-  if (error) throw error;
+  if (error) {
+    // PostgrestError não é instância de Error — sem isto a tela mostrava só "Erro ao salvar".
+    if (error.code === "23505") {
+      throw new Error("Já existe um agendamento ativo para este paciente nessa data, unidade e horário.");
+    }
+    throw new Error(error.message || "Não foi possível salvar o agendamento.");
+  }
 
   await supabase.from("historico_alteracoes").insert({
     agendamento_id: data.id,
