@@ -1,16 +1,19 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Truck, Users, MapPin, CalendarPlus } from "lucide-react";
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Truck, Users, MapPin, CalendarPlus, XCircle } from "lucide-react";
+import { toast } from "sonner";
 import { PageHeader } from "@/components/AppShell";
-import { listarAgendamentosPorTipo } from "@/lib/agendamentos";
+import { listarAgendamentosPorTipo, cancelarAgendamento, type Agendamento } from "@/lib/agendamentos";
 import { listarVeiculos, lugaresDeAgendamento } from "@/lib/veiculos";
 import { agruparViagens, type Viagem } from "@/lib/viagens";
+import { useAuth } from "@/lib/auth";
 import {
   TIPO_ATENDIMENTO_MUNICIPAL_LABEL,
   isTipoAtendimentoMunicipal,
 } from "@/lib/transporte-municipal";
 import { formatarDataBR } from "@/lib/exporters";
+
 
 export const Route = createFileRoute("/municipal/viagens")({
   head: () => ({
@@ -85,8 +88,10 @@ function MunicipalViagens() {
                       )}
                     </div>
                   </div>
+                  <CancelarMarcacaoButton agendamento={p} />
                 </li>
               ))}
+
             </ul>
           </div>
         )}
@@ -158,9 +163,54 @@ function ViagemMunicipalCard({ v }: { v: Viagem }) {
                 )}
               </div>
             </div>
+            <CancelarMarcacaoButton agendamento={p} />
           </li>
         ))}
       </ul>
     </div>
   );
 }
+
+/**
+ * Cancelamento reutilizando exatamente o fluxo padrão do sistema
+ * (`cancelarAgendamento` → status "Cancelado" + histórico, sem exclusão).
+ */
+function CancelarMarcacaoButton({ agendamento }: { agendamento: Agendamento }) {
+  const { isAprovado, isAdmin, isLogistica, isMarcacao } = useAuth();
+  const qc = useQueryClient();
+  const [salvando, setSalvando] = useState(false);
+
+  const podeCancelar = isAprovado && (isAdmin || isLogistica || isMarcacao);
+  if (!podeCancelar || agendamento.status === "Cancelado") return null;
+
+  async function cancelar() {
+    const motivo = window.prompt(
+      `Cancelar a marcação de ${agendamento.nome_paciente}?\n\nInforme o motivo (opcional):`,
+      "",
+    );
+    if (motivo === null) return; // usuário desistiu
+    setSalvando(true);
+    try {
+      await cancelarAgendamento(agendamento.id, motivo.trim() || undefined);
+      await qc.invalidateQueries({ queryKey: ["agendamentos"] });
+      await qc.invalidateQueries({ queryKey: ["viagens-municipais-agrupadas"] });
+      toast.success("Marcação cancelada.");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível cancelar a marcação.");
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={cancelar}
+      disabled={salvando}
+      className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded border text-xs font-medium text-destructive hover:bg-destructive/10 disabled:opacity-50"
+    >
+      <XCircle className="h-3.5 w-3.5" /> {salvando ? "Cancelando..." : "Cancelar marcação"}
+    </button>
+  );
+}
+
