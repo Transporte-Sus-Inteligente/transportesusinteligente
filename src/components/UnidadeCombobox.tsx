@@ -37,9 +37,11 @@ export function UnidadeCombobox({
   const lista = useMemo(() => {
     if (!municipio) return unidades;
     const m = norm(municipio);
-    const filtradas = unidades.filter((u) => norm(u.municipio) === m);
-    return filtradas.length > 0 ? filtradas : unidades;
+    // Somente unidades do município selecionado. Se ainda não houver nenhuma
+    // (ex.: Barra do Piraí), a lista fica vazia e o usuário cadastra a unidade.
+    return unidades.filter((u) => norm(u.municipio) === m);
   }, [unidades, municipio]);
+
 
   function abrirCadastro(termo: string) {
     if (!municipio?.trim()) {
