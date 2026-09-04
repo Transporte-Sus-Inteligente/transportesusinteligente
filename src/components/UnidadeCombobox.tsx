@@ -254,6 +254,8 @@ export function MunicipioCombobox({
 
   const municipios = useMemo(() => {
     const map = new Map<string, string>();
+    // O município sede sempre disponível, mesmo sem unidades cadastradas ainda.
+    map.set(norm(MUNICIPIO_SEDE), MUNICIPIO_SEDE);
     for (const u of unidades) {
       if (!u.municipio) continue;
       const key = norm(u.municipio);
@@ -261,6 +263,7 @@ export function MunicipioCombobox({
     }
     return Array.from(map.values()).sort((a, b) => a.localeCompare(b, "pt-BR"));
   }, [unidades]);
+
 
   return (
     <>
