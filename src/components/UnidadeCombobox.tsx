@@ -8,9 +8,13 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { listarUnidades, criarOuLocalizarUnidade, type Unidade, type UnidadeInsert } from "@/lib/unidades";
 import { cn } from "@/lib/utils";
 
+/** Município sede — atendimentos realizados dentro de Barra do Piraí. */
+export const MUNICIPIO_SEDE = "BARRA DO PIRAÍ";
+
 function norm(v?: string | null) {
   return (v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toUpperCase();
 }
+
 
 export function UnidadeCombobox({
   value,
@@ -37,9 +41,11 @@ export function UnidadeCombobox({
   const lista = useMemo(() => {
     if (!municipio) return unidades;
     const m = norm(municipio);
-    const filtradas = unidades.filter((u) => norm(u.municipio) === m);
-    return filtradas.length > 0 ? filtradas : unidades;
+    // Somente unidades do município selecionado. Se ainda não houver nenhuma
+    // (ex.: Barra do Piraí), a lista fica vazia e o usuário cadastra a unidade.
+    return unidades.filter((u) => norm(u.municipio) === m);
   }, [unidades, municipio]);
+
 
   function abrirCadastro(termo: string) {
     if (!municipio?.trim()) {
@@ -252,6 +258,8 @@ export function MunicipioCombobox({
 
   const municipios = useMemo(() => {
     const map = new Map<string, string>();
+    // O município sede sempre disponível, mesmo sem unidades cadastradas ainda.
+    map.set(norm(MUNICIPIO_SEDE), MUNICIPIO_SEDE);
     for (const u of unidades) {
       if (!u.municipio) continue;
       const key = norm(u.municipio);
@@ -259,6 +267,7 @@ export function MunicipioCombobox({
     }
     return Array.from(map.values()).sort((a, b) => a.localeCompare(b, "pt-BR"));
   }, [unidades]);
+
 
   return (
     <>
