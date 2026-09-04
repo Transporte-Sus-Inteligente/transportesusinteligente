@@ -8,9 +8,13 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { listarUnidades, criarOuLocalizarUnidade, type Unidade, type UnidadeInsert } from "@/lib/unidades";
 import { cn } from "@/lib/utils";
 
+/** Município sede — atendimentos realizados dentro de Barra do Piraí. */
+export const MUNICIPIO_SEDE = "BARRA DO PIRAÍ";
+
 function norm(v?: string | null) {
   return (v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toUpperCase();
 }
+
 
 export function UnidadeCombobox({
   value,
