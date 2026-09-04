@@ -88,8 +88,10 @@ function MunicipalViagens() {
                       )}
                     </div>
                   </div>
+                  <CancelarMarcacaoButton agendamento={p} />
                 </li>
               ))}
+
             </ul>
           </div>
         )}
