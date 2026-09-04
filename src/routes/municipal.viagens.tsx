@@ -1,16 +1,19 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Truck, Users, MapPin, CalendarPlus } from "lucide-react";
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Truck, Users, MapPin, CalendarPlus, XCircle } from "lucide-react";
+import { toast } from "sonner";
 import { PageHeader } from "@/components/AppShell";
-import { listarAgendamentosPorTipo } from "@/lib/agendamentos";
+import { listarAgendamentosPorTipo, cancelarAgendamento, type Agendamento } from "@/lib/agendamentos";
 import { listarVeiculos, lugaresDeAgendamento } from "@/lib/veiculos";
 import { agruparViagens, type Viagem } from "@/lib/viagens";
+import { useAuth } from "@/lib/auth";
 import {
   TIPO_ATENDIMENTO_MUNICIPAL_LABEL,
   isTipoAtendimentoMunicipal,
 } from "@/lib/transporte-municipal";
 import { formatarDataBR } from "@/lib/exporters";
+
 
 export const Route = createFileRoute("/municipal/viagens")({
   head: () => ({
