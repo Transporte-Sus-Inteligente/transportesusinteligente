@@ -16,6 +16,7 @@ const NAV: NavItem[] = [
   { to: "/veiculos", label: "Veículos", icon: Truck, roles: ["admin", "logistica"] },
   { to: "/motoristas", label: "Motoristas", icon: UserCog, roles: ["admin", "logistica", "marcacao"] },
   { to: "/viagens", label: "Relatórios por Viagem", icon: FileText, roles: ["admin", "logistica"] },
+  { to: "/historico-utilizacao", label: "Histórico de Veículos e Motoristas", icon: BarChart3, roles: ["admin", "logistica"] },
   { to: "/base", label: "Base de Dados", icon: Database, roles: ["admin", "logistica", "marcacao"] },
   { to: "/relatorio", label: "Relatório", icon: Printer, roles: ["admin", "logistica"] },
   { to: "/admin/usuarios", label: "Usuários", icon: Users, roles: ["admin"] },
