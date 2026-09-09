@@ -19,6 +19,7 @@ import { Route as NovoRouteImport } from './routes/novo'
 import { Route as MunicipalRouteImport } from './routes/municipal'
 import { Route as MotoristasRouteImport } from './routes/motoristas'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as HistoricoUtilizacaoRouteImport } from './routes/historico-utilizacao'
 import { Route as HemodialiseRouteImport } from './routes/hemodialise'
 import { Route as CepsRouteImport } from './routes/ceps'
 import { Route as BaseRouteImport } from './routes/base'
@@ -92,6 +93,11 @@ const MotoristasRoute = MotoristasRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HistoricoUtilizacaoRoute = HistoricoUtilizacaoRouteImport.update({
+  id: '/historico-utilizacao',
+  path: '/historico-utilizacao',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HemodialiseRoute = HemodialiseRouteImport.update({
@@ -225,6 +231,7 @@ export interface FileRoutesByFullPath {
   '/base': typeof BaseRoute
   '/ceps': typeof CepsRoute
   '/hemodialise': typeof HemodialiseRouteWithChildren
+  '/historico-utilizacao': typeof HistoricoUtilizacaoRoute
   '/login': typeof LoginRoute
   '/motoristas': typeof MotoristasRoute
   '/municipal': typeof MunicipalRouteWithChildren
@@ -260,6 +267,7 @@ export interface FileRoutesByTo {
   '/atendimento': typeof AtendimentoRoute
   '/base': typeof BaseRoute
   '/ceps': typeof CepsRoute
+  '/historico-utilizacao': typeof HistoricoUtilizacaoRoute
   '/login': typeof LoginRoute
   '/motoristas': typeof MotoristasRoute
   '/novo': typeof NovoRoute
@@ -296,6 +304,7 @@ export interface FileRoutesById {
   '/base': typeof BaseRoute
   '/ceps': typeof CepsRoute
   '/hemodialise': typeof HemodialiseRouteWithChildren
+  '/historico-utilizacao': typeof HistoricoUtilizacaoRoute
   '/login': typeof LoginRoute
   '/motoristas': typeof MotoristasRoute
   '/municipal': typeof MunicipalRouteWithChildren
@@ -334,6 +343,7 @@ export interface FileRouteTypes {
     | '/base'
     | '/ceps'
     | '/hemodialise'
+    | '/historico-utilizacao'
     | '/login'
     | '/motoristas'
     | '/municipal'
@@ -369,6 +379,7 @@ export interface FileRouteTypes {
     | '/atendimento'
     | '/base'
     | '/ceps'
+    | '/historico-utilizacao'
     | '/login'
     | '/motoristas'
     | '/novo'
@@ -404,6 +415,7 @@ export interface FileRouteTypes {
     | '/base'
     | '/ceps'
     | '/hemodialise'
+    | '/historico-utilizacao'
     | '/login'
     | '/motoristas'
     | '/municipal'
@@ -441,6 +453,7 @@ export interface RootRouteChildren {
   BaseRoute: typeof BaseRoute
   CepsRoute: typeof CepsRoute
   HemodialiseRoute: typeof HemodialiseRouteWithChildren
+  HistoricoUtilizacaoRoute: typeof HistoricoUtilizacaoRoute
   LoginRoute: typeof LoginRoute
   MotoristasRoute: typeof MotoristasRoute
   MunicipalRoute: typeof MunicipalRouteWithChildren
@@ -529,6 +542,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/historico-utilizacao': {
+      id: '/historico-utilizacao'
+      path: '/historico-utilizacao'
+      fullPath: '/historico-utilizacao'
+      preLoaderRoute: typeof HistoricoUtilizacaoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/hemodialise': {
@@ -752,6 +772,7 @@ const rootRouteChildren: RootRouteChildren = {
   BaseRoute: BaseRoute,
   CepsRoute: CepsRoute,
   HemodialiseRoute: HemodialiseRouteWithChildren,
+  HistoricoUtilizacaoRoute: HistoricoUtilizacaoRoute,
   LoginRoute: LoginRoute,
   MotoristasRoute: MotoristasRoute,
   MunicipalRoute: MunicipalRouteWithChildren,
