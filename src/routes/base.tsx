@@ -60,6 +60,7 @@ import { ExcelColumnFilter } from "@/components/ExcelColumnFilter";
 import { exportarAuditoriaDuplicidades } from "@/lib/auditoriaDuplicidades";
 import { LimpezaDuplicidadesDialog } from "@/components/LimpezaDuplicidadesDialog";
 import { CalendarioOperacional } from "@/components/CalendarioOperacional";
+import { LocalEmbarqueMenu } from "@/components/LocalEmbarqueMenu";
 
 
 
@@ -2138,6 +2139,14 @@ function DataFlatTable({
                       <span className="text-warning text-[10px] font-bold uppercase flex items-center gap-1">
                         <AlertTriangle className="h-3 w-3" /> Sem veículo
                       </span>
+                    )}
+                    {podeLogistica && !cancelado && (
+                      <div className="mt-1.5">
+                        <LocalEmbarqueMenu
+                          agendamentoId={r.id}
+                          valor={r.local_embarque}
+                        />
+                      </div>
                     )}
                   </td>
                   <td className="px-2 py-3">
