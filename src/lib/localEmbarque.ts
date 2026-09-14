@@ -16,6 +16,7 @@ export const LOCAL_EMBARQUE_LABEL: Record<LocalEmbarque, string> = {
 
 export const TEXTO_EMBARQUE_PRACA = "PRAÇA NILO PEÇANHA";
 export const TEXTO_EMBARQUE_POLO = "PÁTIO DO POLO DE EMERGÊNCIA (UPA- SANTA CASA)";
+export const TEXTO_EMBARQUE_LEGADO = `${TEXTO_EMBARQUE_PRACA} / ${TEXTO_EMBARQUE_POLO}`;
 
 export function labelLocalEmbarque(valor: string | null | undefined): string {
   if (valor && (LOCAIS_EMBARQUE as readonly string[]).includes(valor)) {
@@ -31,5 +32,6 @@ export function textoLocalEmbarque(
 ): string {
   if (valor === "praca") return TEXTO_EMBARQUE_PRACA;
   if (valor === "polo") return TEXTO_EMBARQUE_POLO;
+  if (valor === "praca_polo") return TEXTO_EMBARQUE_LEGADO;
   return enderecoResidencial;
 }
