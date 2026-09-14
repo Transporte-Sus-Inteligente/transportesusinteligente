@@ -7,6 +7,7 @@ import { motoristaEhObrigatorio } from "./veiculos";
 import { temAtencaoOperacional } from "./alertasOperacionais";
 import { supabase } from "@/integrations/supabase/client";
 import { formatarCEP, normNome } from "./unidades";
+import { textoLocalEmbarque } from "./localEmbarque";
 
 
 /**
@@ -142,7 +143,11 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
   // ------------------- Montagem das linhas (uma linha por agendamento) -------------------
   const bodyAll: string[][] = pacientes.map((r, i) => {
     const acomp = getAcompanhantes(r);
-    const endereco = [r.logradouro, r.numero, r.complemento].filter(Boolean).join(", ").toUpperCase();
+    const enderecoResidencial = [r.logradouro, r.numero, r.complemento]
+      .filter(Boolean)
+      .join(", ")
+      .toUpperCase();
+    const endereco = textoLocalEmbarque(r.local_embarque, enderecoResidencial);
     const especial = temAtencaoOperacional(r) ? " *" : "";
     const sufixoAcomp = acomp.length > 0 ? ` (+${acomp.length})` : "";
     return [
