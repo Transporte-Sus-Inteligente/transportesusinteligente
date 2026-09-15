@@ -54,7 +54,7 @@ export async function exportarMarcacoesAntesLogistica() {
 
   // Busca diretamente no banco, sem depender da página, filtros ou cache da /base.
   // listarAgendamentosPorTipo pagina internamente até carregar todos os registros.
-  const rows = await listarAgendamentosPorTipo("intermunicipal");
+  const rows = await listarAgendamentosPorTipo("todos");
 
   // Cada agendamento.id gera exatamente uma linha. Não há agrupamento por paciente.
   // A cópia evita ordenar/mutar o array armazenado no cache da aplicação.
@@ -73,6 +73,7 @@ export async function exportarMarcacoesAntesLogistica() {
     return {
       "DATA DO AGENDAMENTO": dataBR(r.data_viagem),
       "NOME DO PACIENTE": r.nome_paciente ?? "",
+      "STATUS": r.status === "Cancelado" ? "CANCELADO" : "ATIVO",
       "ACOMP.": acomp,
       "QTDE PASS.": 1 + acomp,
       "ENDEREÇO": enderecoCompleto(r),
@@ -91,7 +92,7 @@ export async function exportarMarcacoesAntesLogistica() {
   const ws = XLSX.utils.json_to_sheet(linhas);
 
   ws["!cols"] = [
-    { wch: 18 }, { wch: 34 }, { wch: 8 }, { wch: 11 }, { wch: 40 }, { wch: 22 },
+    { wch: 18 }, { wch: 34 }, { wch: 12 }, { wch: 8 }, { wch: 11 }, { wch: 40 }, { wch: 22 },
     { wch: 11 }, { wch: 11 }, { wch: 28 }, { wch: 16 }, { wch: 32 }, { wch: 20 },
   ];
 
@@ -100,5 +101,10 @@ export async function exportarMarcacoesAntesLogistica() {
 
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "Marcações");
-  XLSX.writeFile(wb, `Marcacoes_Antes_Logistica_${hoje.split("-").reverse().join("-")}.xlsx`);
+  const agora = new Date();
+  const horaArquivo = `${String(agora.getHours()).padStart(2, "0")}-${String(agora.getMinutes()).padStart(2, "0")}`;
+  XLSX.writeFile(
+    wb,
+    `Marcacoes_Atualizadas_${hoje.split("-").reverse().join("-")}_${horaArquivo}.xlsx`,
+  );
 }
