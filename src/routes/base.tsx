@@ -384,7 +384,14 @@ function BaseDados() {
               <Download className="h-4 w-4" /> Excel
             </button>
             <button
-              onClick={() => exportarMarcacoesAntesLogistica(rows)}
+              onClick={async () => {
+                try {
+                  await exportarMarcacoesAntesLogistica();
+                  toast.success("Extração concluída com dados atualizados do banco.");
+                } catch (e) {
+                  toast.error(`Erro ao extrair marcações: ${(e as Error).message}`);
+                }
+              }}
               title="Exporta TODOS os agendamentos de hoje em diante (um único arquivo), antes da definição de veículo e motorista"
               className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border border-success/30 text-success text-sm font-semibold hover:bg-success/10"
             >

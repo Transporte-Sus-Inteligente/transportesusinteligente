@@ -1,5 +1,5 @@
 import * as XLSX from "xlsx";
-import { getAcompanhantes, type Agendamento } from "./agendamentos";
+import { getAcompanhantes, listarAgendamentosPorTipo, type Agendamento } from "./agendamentos";
 
 /**
  * Modalidade 1 — "Marcações antes da logística".
@@ -35,17 +35,10 @@ function hojeISO(): string {
   return `${y}-${m}-${day}`;
 }
 
-/**
- * Converte "YYYY-MM-DD" no número de série de data do Excel (base 1899-12-30).
- * Trata a data como DATA DE CALENDÁRIO: nenhum fuso horário é aplicado, por isso
- * 2026-09-03 nunca vira 02/09/2026 em fusos negativos como o do Brasil.
- */
-function serialExcel(iso?: string | null): number | null {
-  const [y, m, d] = (iso ?? "").split("-");
-  if (!y || !m || !d) return null;
-  const ms = Date.UTC(Number(y), Number(m) - 1, Number(d));
-  if (isNaN(ms)) return null;
-  return ms / 86400000 + 25569;
+/** Formata uma data de calendário sem passar por Date/timezone. */
+function dataBR(iso?: string | null): string {
+  const match = (iso ?? "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : "";
 }
 
 /** Converte "HH:MM" em minutos para ordenação; vazio = infinito (vai para o fim). */
@@ -56,13 +49,18 @@ function horaMin(v?: string | null): number {
   return (Number(h) || 0) * 60 + (Number(m) || 0);
 }
 
-export function exportarMarcacoesAntesLogistica(rows: Agendamento[]) {
+export async function exportarMarcacoesAntesLogistica() {
   const hoje = hojeISO();
 
-  // Seleciona somente agendamentos de hoje em diante (sem limite final),
-  // ordenados por data crescente e, dentro da mesma data, por HORA ATDTO crescente.
+  // Busca diretamente no banco, sem depender da página, filtros ou cache da /base.
+  // listarAgendamentosPorTipo pagina internamente até carregar todos os registros.
+  const rows = await listarAgendamentosPorTipo("intermunicipal");
+
+  // Cada agendamento.id gera exatamente uma linha. Não há agrupamento por paciente.
+  // A cópia evita ordenar/mutar o array armazenado no cache da aplicação.
   const selecionados = rows
     .filter((r) => (r.data_viagem ?? "") >= hoje)
+    .slice()
     .sort((a, b) => {
       const da = a.data_viagem ?? "";
       const db = b.data_viagem ?? "";
@@ -73,7 +71,7 @@ export function exportarMarcacoesAntesLogistica(rows: Agendamento[]) {
   const linhas = selecionados.map((r) => {
     const acomp = getAcompanhantes(r).length;
     return {
-      "DATA DO AGENDAMENTO": r.data_viagem ?? "",
+      "DATA DO AGENDAMENTO": dataBR(r.data_viagem),
       "NOME DO PACIENTE": r.nome_paciente ?? "",
       "ACOMP.": acomp,
       "QTDE PASS.": 1 + acomp,
@@ -88,21 +86,9 @@ export function exportarMarcacoesAntesLogistica(rows: Agendamento[]) {
     };
   });
 
-  // A coluna de data é gravada como número de série do Excel (data real, filtrável
-  // e ordenável) calculado direto de ano/mês/dia — sem conversão de fuso.
+  // A data é formatada diretamente do campo YYYY-MM-DD.
+  // Não passa por Date, UTC ou conversão de fuso.
   const ws = XLSX.utils.json_to_sheet(linhas);
-
-  for (let i = 0; i < selecionados.length; i++) {
-    const addr = XLSX.utils.encode_cell({ r: i + 1, c: 0 });
-    const cell = ws[addr];
-    const serial = serialExcel(selecionados[i].data_viagem);
-    if (cell && serial !== null) {
-      cell.t = "n";
-      cell.v = serial;
-      cell.z = "dd/mm/yyyy";
-      delete cell.w;
-    }
-  }
 
   ws["!cols"] = [
     { wch: 18 }, { wch: 34 }, { wch: 8 }, { wch: 11 }, { wch: 40 }, { wch: 22 },
