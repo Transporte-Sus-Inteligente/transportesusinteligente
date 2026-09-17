@@ -169,19 +169,30 @@ function VoucherTermico({
         </div>
       </div>
       {/* Passageiro */}
-      <div style={{ marginTop: "1.5mm", background: "#000", color: "#fff", padding: "1.5mm" }}>
-        <div style={{ fontSize: "7pt", fontWeight: 900, letterSpacing: "1px" }}>PASSAGEIRO</div>
+      <div
+        style={{
+          marginTop: "1.5mm",
+          background: "#000",
+          color: "#fff",
+          padding: "1.5mm",
+          fontWeight: 400,
+          backgroundColor: "#000",
+          WebkitPrintColorAdjust: "exact",
+          printColorAdjust: "exact",
+        }}
+      >
+        <div style={{ fontSize: "7pt", fontWeight: 400, letterSpacing: "1px" }}>PASSAGEIRO</div>
         <div
           style={{
             fontSize: data.nome_paciente.length > 28 ? "11pt" : "13pt",
-            fontWeight: 900,
+            fontWeight: 400,
             lineHeight: 1.1,
             wordBreak: "break-word",
           }}
         >
           {data.nome_paciente}
         </div>
-        <div style={{ fontSize: "7.5pt", fontWeight: 700, marginTop: "0.5mm" }}>
+        <div style={{ fontSize: "7.5pt", fontWeight: 400, marginTop: "0.5mm" }}>
           CPF {data.cpf}
           {data.telefone ? ` · TEL ${data.telefone}` : ""}
         </div>
@@ -231,8 +242,8 @@ function VoucherTermico({
 
 
       {/* Orientação ao paciente */}
-      <div style={{ marginTop: "auto", border: "2px solid #000", padding: "1.5mm", fontSize: "6.5pt", lineHeight: 1.2, fontWeight: 900 }}>
-        <div style={{ fontSize: "7pt", marginBottom: "0.5mm" }}>OBSERVAÇÃO:</div>
+      <div style={{ marginTop: "auto", border: "2px solid #000", padding: "1.5mm", fontSize: "6.5pt", lineHeight: 1.2, fontWeight: 700 }}>
+        <div style={{ fontSize: "7pt", marginBottom: "0.5mm", fontWeight: 700 }}>OBSERVAÇÃO:</div>
         O LOCAL E O HORÁRIO DE EMBARQUE, DEVERÃO SER CONFIRMADOS NO DIA ANTERIOR À VIAGEM, ENTRE 18:00HRS E 20:00HRS, ATRAVÉS DOS NÚMEROS (24) 99986-1857 (SOMENTE WHATSAPP), E 2447-1100 (RAMAL 4065).
       </div>
 
