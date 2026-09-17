@@ -141,8 +141,8 @@ function VoucherTermico({
       <div
         style={{
           textAlign: "center",
-          backgroundColor: "#000",
-          color: "#fff",
+          backgroundColor: "#fff",
+          color: "#000",
           padding: "1.5mm 1mm",
           marginBottom: "1.5mm",
           WebkitPrintColorAdjust: "exact",
@@ -172,27 +172,27 @@ function VoucherTermico({
       <div
         style={{
           marginTop: "1.5mm",
-          background: "#000",
-          color: "#fff",
+          background: "#fff",
+          color: "#000",
           padding: "1.5mm",
-          fontWeight: 400,
-          backgroundColor: "#000",
+          fontWeight: 700,
+          backgroundColor: "#fff",
           WebkitPrintColorAdjust: "exact",
           printColorAdjust: "exact",
         }}
       >
-        <div style={{ fontSize: "7pt", fontWeight: 400, letterSpacing: "1px" }}>PASSAGEIRO</div>
+        <div style={{ fontSize: "7pt", fontWeight: 700, letterSpacing: "1px" }}>PASSAGEIRO</div>
         <div
           style={{
             fontSize: data.nome_paciente.length > 28 ? "11pt" : "13pt",
-            fontWeight: 400,
+            fontWeight: 700,
             lineHeight: 1.1,
             wordBreak: "break-word",
           }}
         >
           {data.nome_paciente}
         </div>
-        <div style={{ fontSize: "7.5pt", fontWeight: 400, marginTop: "0.5mm" }}>
+        <div style={{ fontSize: "7.5pt", fontWeight: 700, marginTop: "0.5mm" }}>
           CPF {data.cpf}
           {data.telefone ? ` · TEL ${data.telefone}` : ""}
         </div>
@@ -210,8 +210,8 @@ function VoucherTermico({
           <div
             style={{
               minWidth: "16mm",
-              background: "#000",
-              color: "#fff",
+              background: "#fff",
+              color: "#000",
               padding: "0.5mm",
               textAlign: "center",
               display: "flex",
@@ -242,7 +242,20 @@ function VoucherTermico({
 
 
       {/* Orientação ao paciente */}
-      <div style={{ marginTop: "auto", border: "2px solid #000", padding: "1.5mm", fontSize: "6.5pt", lineHeight: 1.2, fontWeight: 700 }}>
+      <div
+        style={{
+          marginTop: "auto",
+          border: "2px solid #000",
+          padding: "1.5mm",
+          fontSize: "6.5pt",
+          lineHeight: 1.2,
+          fontWeight: 700,
+          backgroundColor: "#000",
+          color: "#fff",
+          WebkitPrintColorAdjust: "exact",
+          printColorAdjust: "exact",
+        }}
+      >
         <div style={{ fontSize: "7pt", marginBottom: "0.5mm", fontWeight: 700 }}>OBSERVAÇÃO:</div>
         O LOCAL E O HORÁRIO DE EMBARQUE, DEVERÃO SER CONFIRMADOS NO DIA ANTERIOR À VIAGEM, ENTRE 18:00HRS E 20:00HRS, ATRAVÉS DOS NÚMEROS (24) 99986-1857 (SOMENTE WHATSAPP), E 2447-1100 (RAMAL 4065).
       </div>
@@ -281,8 +294,8 @@ function VoucherTermico({
             right: "2mm",
             fontSize: "7pt",
             fontWeight: 900,
-            color: "#fff",
-            background: "#000",
+            color: "#000",
+            background: "#fff",
             padding: "0.5mm 1.5mm",
           }}
         >
