@@ -63,10 +63,9 @@ function VoucherPage() {
           </div>
 
           <div className="bg-white shadow-lg rounded p-4 inline-block">
-            <div style={{ width: "100mm", height: "80mm", transform: "scale(2.4)", transformOrigin: "top left" }}>
+            <div style={{ width: "76.6mm", height: "93mm" }}>
               <VoucherTermico data={data} numero={numero} acomp={acomp} reimpressao={reimpressao} />
             </div>
-            <div style={{ width: `${100 * 2.4}mm`, height: `${80 * 2.4}mm` }} />
           </div>
         </div>
       </div>
@@ -76,12 +75,30 @@ function VoucherPage() {
       </div>
 
       <style>{`
-        @page { size: 100mm 80mm; margin: 0; }
-        .print-only { display: none; }
+        @page { size: 82.6mm 100mm; margin: 0; }
+        .print-only {
+          display: none;
+          box-sizing: border-box;
+        }
         @media print {
           .no-print { display: none !important; }
-          .print-only { display: block !important; }
-          html, body { margin: 0; padding: 0; background: white; }
+          .print-only {
+            display: block !important;
+            width: 82.6mm;
+            height: 100mm;
+            padding: 4.5mm 3mm 2.5mm;
+            box-sizing: border-box;
+          }
+          html, body {
+            width: 82.6mm;
+            height: 100mm;
+            margin: 0;
+            padding: 0;
+            background: white;
+            overflow: hidden;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
         }
       `}</style>
 
@@ -101,9 +118,9 @@ function VoucherTermico({
   return (
     <div
       style={{
-        width: "100mm",
-        height: "80mm",
-        padding: "3mm",
+        width: "76.6mm",
+        height: "93mm",
+        padding: "2.5mm",
         boxSizing: "border-box",
         fontFamily: "Arial, Helvetica, sans-serif",
         color: "#000",
@@ -112,6 +129,8 @@ function VoucherTermico({
         flexDirection: "column",
         fontSize: "9pt",
         lineHeight: 1.2,
+        WebkitPrintColorAdjust: "exact",
+        printColorAdjust: "exact",
         overflow: "hidden",
         position: "relative",
         textTransform: "uppercase",
@@ -122,16 +141,18 @@ function VoucherTermico({
       <div
         style={{
           textAlign: "center",
-          background: "#000",
+          backgroundColor: "#000",
           color: "#fff",
-          padding: "1.2mm 1mm",
+          padding: "1.5mm 1mm",
           marginBottom: "1.5mm",
+          WebkitPrintColorAdjust: "exact",
+          printColorAdjust: "exact",
         }}
       >
-        <div style={{ fontSize: "7pt", fontWeight: 900, lineHeight: 1.2, letterSpacing: "0.2px" }}>
+        <div style={{ fontSize: "7.8pt", fontWeight: 900, lineHeight: 1.25, letterSpacing: "0.1px" }}>
           SECRETARIA MUNICIPAL DE SAÚDE DE BARRA DO PIRAÍ
         </div>
-        <div style={{ fontSize: "8pt", fontWeight: 900, lineHeight: 1.2, marginTop: "1mm" }}>
+        <div style={{ fontSize: "8.6pt", fontWeight: 900, lineHeight: 1.25, marginTop: "1.2mm" }}>
           DEPARTAMENTO DE TRANSPORTES - TFD
         </div>
       </div>
