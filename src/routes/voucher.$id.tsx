@@ -128,14 +128,11 @@ function VoucherTermico({
           marginBottom: "1.5mm",
         }}
       >
-        <div style={{ fontSize: "8pt", fontWeight: 900, lineHeight: 1.2, letterSpacing: "0.2px" }}>
-          DEPARTAMENTO DE TRANSPORTES
-        </div>
-        <div style={{ fontSize: "6.8pt", fontWeight: 900, lineHeight: 1.2, marginTop: "0.8mm" }}>
-          TRATAMENTO FORA DE DOMICÍLIO - TFD
-        </div>
-        <div style={{ fontSize: "5.8pt", fontWeight: 900, lineHeight: 1.2, marginTop: "0.8mm" }}>
+        <div style={{ fontSize: "7pt", fontWeight: 900, lineHeight: 1.2, letterSpacing: "0.2px" }}>
           SECRETARIA MUNICIPAL DE SAÚDE DE BARRA DO PIRAÍ
+        </div>
+        <div style={{ fontSize: "8pt", fontWeight: 900, lineHeight: 1.2, marginTop: "1mm" }}>
+          DEPARTAMENTO DE TRANSPORTES - TFD
         </div>
       </div>
 
