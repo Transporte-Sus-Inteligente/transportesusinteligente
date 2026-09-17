@@ -2192,6 +2192,15 @@ function DataFlatTable({
                           <UserMinus className="h-4 w-4" />
                         </button>
                       )}
+                      <Link
+                        to="/voucher/$id"
+                        params={{ id: r.id }}
+                        className="p-1.5 hover:bg-primary/10 rounded text-primary transition-colors"
+                        title="Imprimir voucher"
+                        aria-label={`Imprimir voucher de ${r.nome_paciente}`}
+                      >
+                        <Printer className="h-4 w-4" />
+                      </Link>
                       <button 
                         onClick={() => onCancelar(r)}
                         className="p-1.5 hover:bg-muted rounded text-destructive transition-colors"
