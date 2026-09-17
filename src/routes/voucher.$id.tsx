@@ -120,9 +120,16 @@ function VoucherTermico({
     >
       {/* Cabeçalho */}
       <div style={{ textAlign: "center", background: "#000", color: "#fff", padding: "1.5mm 1mm", marginBottom: "1.5mm" }}>
-        <div style={{ fontSize: "13pt", fontWeight: 900, letterSpacing: "1px" }}>TRANSPORTE SUS</div>
-        <div style={{ fontSize: "7pt", display: "flex", justifyContent: "space-between", marginTop: "0.5mm", fontWeight: 700 }}>
-          <span>BARRA DO PIRAÍ</span>
+        <div style={{ fontSize: "10pt", fontWeight: 900, lineHeight: 1.1, letterSpacing: "0.4px" }}>
+          DEPARTAMENTO DE TRANSPORTES
+        </div>
+        <div style={{ fontSize: "8pt", fontWeight: 900, lineHeight: 1.1, marginTop: "0.5mm" }}>
+          TRATAMENTO FORA DE DOMICÍLIO - TFD
+        </div>
+        <div style={{ fontSize: "7pt", fontWeight: 900, lineHeight: 1.1, marginTop: "0.5mm" }}>
+          SECRETARIA MUNICIPAL DE SAÚDE DE BARRA DO PIRAÍ
+        </div>
+        <div style={{ fontSize: "6.5pt", display: "flex", justifyContent: "flex-end", marginTop: "0.8mm", fontWeight: 700 }}>
           <span style={{ fontFamily: "monospace" }}>{numero}</span>
         </div>
       </div>
@@ -203,7 +210,7 @@ function VoucherTermico({
       {/* Orientação ao paciente */}
       <div style={{ marginTop: "auto", border: "2px solid #000", padding: "1.5mm", fontSize: "6.5pt", lineHeight: 1.2, fontWeight: 900 }}>
         <div style={{ fontSize: "7pt", marginBottom: "0.5mm" }}>OBSERVAÇÃO:</div>
-        O LOCAL E O HORÁRIO DE EMBARQUE, DEVERÃO SER CONFIRMADOS NO DIA ANTERIOR À VIAGEM, ENTRE 18:00HRS E 20:00HRS, ATRAVÉS DOS NÚMERO (24) 99986-1857 (SOMENTE WHATSAPP), E 2447-1100 (RAMAL 4065).
+        O LOCAL E O HORÁRIO DE EMBARQUE, DEVERÃO SER CONFIRMADOS NO DIA ANTERIOR À VIAGEM, ENTRE 18:00HRS E 20:00HRS, ATRAVÉS DOS NÚMEROS (24) 99986-1857 (SOMENTE WHATSAPP), E 2447-1100 (RAMAL 4065).
       </div>
 
       {/* Veículo / Motorista */}
