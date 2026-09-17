@@ -156,23 +156,6 @@ function VoucherTermico({
           {data.telefone ? ` · TEL ${data.telefone}` : ""}
         </div>
       </div>
-
->>>>>>> REPLACE
-
-FILE: src/routes/voucher.$id.tsx
-<<<<<<< SEARCH
-      {/* Comorbidade */}
-      <div style={{ marginTop: "1mm", fontSize: "8pt", lineHeight: 1.2, fontWeight: 900 }}>
-        COMORBIDADE:{" "}
-        <span style={{ background: data.comorbidades || data.necessidade_especial ? "#000" : "transparent", color: data.comorbidades || data.necessidade_especial ? "#fff" : "#000", padding: "0 1mm" }}>
-          {data.comorbidades || data.necessidade_especial ? "SIM" : "NÃO"}
-        </span>
-        {data.comorbidades && (
-          <div style={{ fontSize: "7pt", fontWeight: 700, marginTop: "0.5mm", textTransform: "uppercase" }}>{data.comorbidades}</div>
-        )}
-      </div>
-
-=======
       {/* Destino */}
       <div style={{ marginTop: "1.5mm" }}>
         <div style={{ fontSize: "7pt", fontWeight: 900, letterSpacing: "1px" }}>DESTINO</div>

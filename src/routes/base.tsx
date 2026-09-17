@@ -2192,34 +2192,6 @@ function DataFlatTable({
                           <UserMinus className="h-4 w-4" />
                         </button>
                       )}
->>>>>>> REPLACE
-
-FILE: src/routes/base.tsx
-<<<<<<< SEARCH
-      </div>
-      <DialogFooter saving={saving} onSave={save} onClose={onClose} />
-    </Modal>
-  );
-}
-
-function TransporteDialog
-=======
-      </div>
-      <div className="px-6 pb-2">
-        <Link
-          to="/voucher/$id"
-          params={{ id: row.id }}
-          className="inline-flex items-center gap-2 text-xs font-semibold text-primary hover:underline"
-        >
-          <Printer className="h-3.5 w-3.5" /> Reimprimir voucher desta marcação
-        </Link>
-      </div>
-      <DialogFooter saving={saving} onSave={save} onClose={onClose} />
-    </Modal>
-  );
-}
-
-function TransporteDialog
                       <button 
                         onClick={() => onCancelar(r)}
                         className="p-1.5 hover:bg-muted rounded text-destructive transition-colors"
