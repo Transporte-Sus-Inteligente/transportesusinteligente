@@ -113,6 +113,7 @@ function NovoAgendamento() {
   });
   const [saving, setSaving] = useState(false);
   const [novoPaciente, setNovoPaciente] = useState<PacienteInsert | null>(null);
+  const [voucherId, setVoucherId] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const qc = useQueryClient();
   // No modo "anexar a viagem existente" o bloco não faz sentido — forçar único.
@@ -240,6 +241,7 @@ function NovoAgendamento() {
     setSaving(true);
     try {
       const idade = calcularIdade(paciente.data_nascimento);
+      const idsCriados: string[] = [];
       for (let i = 0; i < linhas.length; i++) {
         const l = linhas[i];
         const acompPlaceholders = Array.from({ length: l.acompanhantes }, () => ({ nome: "", cpf: "", telefone: "", vinculo: "", observacao: "" }));
@@ -287,10 +289,11 @@ function NovoAgendamento() {
             observacao_viagem: obsViagemEfetiva,
           } : {}),
         } as AgendamentoInsert & { paciente_id: string; observacoes_comorbidades_transporte?: string | null };
-        await criarAgendamento(payload);
+        const criado = await criarAgendamento(payload);
+        idsCriados.push(criado.id);
       }
       toast.success(`${linhas.length} agendamento(s) salvo(s) para ${paciente.nome}.`);
-      nav({ to: temContextoViagem ? "/viagens" : "/agenda" });
+      setVoucherId(idsCriados[0] ?? null);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao salvar");
     } finally {
@@ -327,6 +330,32 @@ function NovoAgendamento() {
         onOpenChange={setImportOpen} 
         onImportado={() => qc.invalidateQueries({ queryKey: ["agendamentos"] })} 
       />
+
+      {voucherId && (
+        <div className="mx-8 mt-6 max-w-5xl rounded-xl border border-success/40 bg-success/10 p-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="font-semibold text-success">Agendamento salvo com sucesso.</p>
+            <p className="text-xs text-muted-foreground">O voucher está disponível para impressão desta marcação.</p>
+          </div>
+          <div className="flex gap-2">
+            <Link
+              to="/voucher/$id"
+              params={{ id: voucherId }}
+              className="inline-flex items-center justify-center h-10 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold"
+            >
+              Imprimir voucher
+            </Link>
+            <button
+              type="button"
+              onClick={() => nav({ to: temContextoViagem ? "/viagens" : "/agenda" })}
+              className="h-10 px-4 rounded-lg border text-sm font-semibold hover:bg-muted"
+            >
+              Concluir
+            </button>
+          </div>
+        </div>
+      )}
+
       <form onSubmit={onSubmit} className="p-8 space-y-6 max-w-5xl">
         {temContextoViagem && (
           <div className="rounded-xl border border-info/40 bg-info/5 p-4 text-sm flex items-start gap-3">

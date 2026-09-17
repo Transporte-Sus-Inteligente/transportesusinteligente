@@ -63,10 +63,10 @@ function VoucherPage() {
           </div>
 
           <div className="bg-white shadow-lg rounded p-4 inline-block">
-            <div style={{ width: "80mm", height: "100mm", transform: "scale(2.4)", transformOrigin: "top left" }}>
+            <div style={{ width: "100mm", height: "80mm", transform: "scale(2.4)", transformOrigin: "top left" }}>
               <VoucherTermico data={data} numero={numero} acomp={acomp} reimpressao={reimpressao} />
             </div>
-            <div style={{ width: `${80 * 2.4}mm`, height: `${100 * 2.4}mm` }} />
+            <div style={{ width: `${100 * 2.4}mm`, height: `${80 * 2.4}mm` }} />
           </div>
         </div>
       </div>
@@ -76,7 +76,7 @@ function VoucherPage() {
       </div>
 
       <style>{`
-        @page { size: 80mm 100mm; margin: 0; }
+        @page { size: 100mm 80mm; margin: 0; }
         .print-only { display: none; }
         @media print {
           .no-print { display: none !important; }
@@ -96,13 +96,13 @@ function VoucherTermico({
 }) {
   const dataBR = formatarDataBR(data.data_viagem);
   const hora = data.horario_procedimento.slice(0, 5);
-  const horaSaida = data.horario_saida ? data.horario_saida.slice(0, 5) : null;
+  const quantidadeAcompanhantes = acomp.length;
 
   return (
     <div
       style={{
-        width: "80mm",
-        height: "100mm",
+        width: "100mm",
+        height: "80mm",
         padding: "3mm",
         boxSizing: "border-box",
         fontFamily: "Arial, Helvetica, sans-serif",
@@ -138,13 +138,6 @@ function VoucherTermico({
           <div style={{ fontSize: "13pt", fontWeight: 900, lineHeight: 1 }}>{hora}</div>
         </div>
       </div>
-      {horaSaida && (
-        <div style={{ marginTop: "1mm", fontSize: "8.5pt", textAlign: "center", fontWeight: 900 }}>
-          SAÍDA: <span style={{ fontSize: "11pt" }}>{horaSaida}</span>
-        </div>
-      )}
-
-
       {/* Passageiro */}
       <div style={{ marginTop: "1.5mm", background: "#000", color: "#fff", padding: "1.5mm" }}>
         <div style={{ fontSize: "7pt", fontWeight: 900, letterSpacing: "1px" }}>PASSAGEIRO</div>
@@ -164,22 +157,22 @@ function VoucherTermico({
         </div>
       </div>
 
-      {/* Endereço */}
-      {(data.logradouro || data.cep) && (
-        <div style={{ marginTop: "1mm", fontSize: "7pt", lineHeight: 1.25, fontWeight: 700 }}>
-          <span style={{ fontWeight: 900 }}>END.: </span>
-          {[
-            data.logradouro,
-            data.numero ? `Nº ${data.numero}` : null,
-            data.bairro,
-            data.cidade,
-            data.estado,
-            data.cep ? `CEP ${data.cep}` : null,
-          ].filter(Boolean).join(" · ")}
-          {data.complemento ? ` · ${data.complemento}` : ""}
-        </div>
-      )}
+>>>>>>> REPLACE
 
+FILE: src/routes/voucher.$id.tsx
+<<<<<<< SEARCH
+      {/* Comorbidade */}
+      <div style={{ marginTop: "1mm", fontSize: "8pt", lineHeight: 1.2, fontWeight: 900 }}>
+        COMORBIDADE:{" "}
+        <span style={{ background: data.comorbidades || data.necessidade_especial ? "#000" : "transparent", color: data.comorbidades || data.necessidade_especial ? "#fff" : "#000", padding: "0 1mm" }}>
+          {data.comorbidades || data.necessidade_especial ? "SIM" : "NÃO"}
+        </span>
+        {data.comorbidades && (
+          <div style={{ fontSize: "7pt", fontWeight: 700, marginTop: "0.5mm", textTransform: "uppercase" }}>{data.comorbidades}</div>
+        )}
+      </div>
+
+=======
       {/* Destino */}
       <div style={{ marginTop: "1.5mm" }}>
         <div style={{ fontSize: "7pt", fontWeight: 900, letterSpacing: "1px" }}>DESTINO</div>
@@ -235,16 +228,14 @@ function VoucherTermico({
       )}
 
 
-      {/* Local de saída */}
-      {data.local_saida && (
-        <div style={{ marginTop: "1mm", fontSize: "8pt", lineHeight: 1.2, fontWeight: 700 }}>
-          <span style={{ fontWeight: 900 }}>LOCAL DE SAÍDA: </span>
-          {data.local_saida}
-        </div>
-      )}
+      {/* Orientação ao paciente */}
+      <div style={{ marginTop: "auto", border: "2px solid #000", padding: "1.5mm", fontSize: "6.5pt", lineHeight: 1.2, fontWeight: 900 }}>
+        <div style={{ fontSize: "7pt", marginBottom: "0.5mm" }}>OBSERVAÇÃO:</div>
+        O LOCAL E O HORÁRIO DE EMBARQUE DEVERÃO SER CONFIRMADOS NO DIA ANTERIOR À VIAGEM, ATRAVÉS DO NÚMERO (24) 99986-1857, PREFERENCIALMENTE POR WHATSAPP, NO HORÁRIO DE 18:00H ÀS 20:00H.
+      </div>
 
       {/* Veículo / Motorista */}
-      {(data.veiculo || data.veiculo_placa || data.motorista_nome) && (
+      {false && (data.veiculo || data.veiculo_placa || data.motorista_nome) && (
         <div
           style={{
             marginTop: "auto",
