@@ -10,6 +10,7 @@ const NAV: NavItem[] = [
   { to: "/unidades", label: "Unidades de Saúde", icon: Hospital, roles: ["admin", "logistica", "marcacao"] },
   { to: "/agendar-guiado", label: "Agendamento Guiado", icon: Wand2, roles: ["admin", "logistica", "marcacao"] },
   { to: "/novo", label: "Novo Agendamento", icon: CalendarPlus, roles: ["admin", "logistica", "marcacao"] },
+  { to: "/agendados-do-dia", label: "Agendados do dia", icon: ClipboardList, roles: ["admin", "logistica", "marcacao"] },
   { to: "/ceps", label: "Base de CEP", icon: MapPin, roles: ["admin", "logistica"] },
   { to: "/agenda", label: "Agenda Diária", icon: ClipboardList, roles: ["admin", "logistica", "marcacao"] },
   { to: "/atendimento", label: "Atendimento", icon: PhoneCall, roles: ["admin", "atendente"] },
