@@ -141,8 +141,8 @@ function VoucherTermico({
       <div
         style={{
           textAlign: "center",
-          backgroundColor: "#fff",
-          color: "#000",
+          backgroundColor: "#000",
+          color: "#fff",
           padding: "1.5mm 1mm",
           marginBottom: "1.5mm",
           WebkitPrintColorAdjust: "exact",
@@ -172,11 +172,11 @@ function VoucherTermico({
       <div
         style={{
           marginTop: "1.5mm",
-          background: "#fff",
-          color: "#000",
+          background: "#000",
+          color: "#fff",
           padding: "1.5mm",
           fontWeight: 700,
-          backgroundColor: "#fff",
+          backgroundColor: "#000",
           WebkitPrintColorAdjust: "exact",
           printColorAdjust: "exact",
         }}
@@ -210,8 +210,8 @@ function VoucherTermico({
           <div
             style={{
               minWidth: "16mm",
-              background: "#fff",
-              color: "#000",
+              background: "#000",
+              color: "#fff",
               padding: "0.5mm",
               textAlign: "center",
               display: "flex",
