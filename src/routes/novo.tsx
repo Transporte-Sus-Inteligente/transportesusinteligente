@@ -227,13 +227,6 @@ function NovoAgendamento() {
         toast.error("Preencha data, horário, procedimento, município e unidade em todas as linhas.");
         return;
       }
->>>>>>> REPLACE
-
-FILE: src/routes/novo.tsx
-<<<<<<< SEARCH
-          local_embarque: l.local_embarque,
-=======
-          local_embarque: l.local_embarque || null,
     }
     if (temContextoViagem && ocupViagem) {
       const necessarios = 1 + (linhas[0]?.acompanhantes ?? 0);
@@ -276,7 +269,7 @@ FILE: src/routes/novo.tsx
           observacoes: l.observacoes || null,
           restricao_veiculo: l.restricao_veiculo,
           necessita_maqueiro: l.necessita_maqueiro,
-          local_embarque: l.local_embarque,
+          local_embarque: l.local_embarque || null,
           observacoes_comorbidades_transporte: l.observacoes_transporte.trim() || null,
           status: anexar || podeVerAcompDetalhes ? "Agendado" : "Aguardando logistica",
           paciente_id: paciente.id,
