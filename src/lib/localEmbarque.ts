@@ -30,8 +30,22 @@ export function textoLocalEmbarque(
   valor: string | null | undefined,
   enderecoResidencial: string,
 ): string {
-  if (valor === "praca") return TEXTO_EMBARQUE_PRACA;
-  if (valor === "polo") return TEXTO_EMBARQUE_POLO;
-  if (valor === "praca_polo") return TEXTO_EMBARQUE_LEGADO;
+  const local = String(valor ?? "").trim().toLowerCase();
+
+  if (local === "praca") return TEXTO_EMBARQUE_PRACA;
+  if (local === "polo") return TEXTO_EMBARQUE_POLO;
+  if (local === "praca_polo") return TEXTO_EMBARQUE_LEGADO;
   return enderecoResidencial;
+}
+
+/** Retorna o bairro correspondente ao local de embarque do próprio agendamento. */
+export function bairroLocalEmbarque(valor: string | null | undefined): string {
+  const local = String(valor ?? "").trim().toLowerCase();
+
+  if (local === "praca" || local === "polo" || local === "praca_polo") {
+    return "CENTRO";
+  }
+
+  // Sem Praça/Polo, a Folha de Saída deve usar o bairro residencial da linha.
+  return "";
 }

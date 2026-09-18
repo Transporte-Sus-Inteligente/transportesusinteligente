@@ -7,7 +7,7 @@ import { motoristaEhObrigatorio } from "./veiculos";
 import { temAtencaoOperacional } from "./alertasOperacionais";
 import { supabase } from "@/integrations/supabase/client";
 import { formatarCEP, normNome } from "./unidades";
-import { textoLocalEmbarque } from "./localEmbarque";
+import { bairroLocalEmbarque, textoLocalEmbarque } from "./localEmbarque";
 
 
 /**
@@ -147,13 +147,11 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
       .filter(Boolean)
       .join(", ")
       .toUpperCase();
+    // A decisão é feita individualmente para cada agendamento da viagem.
+    // Nunca usar um modo de embarque ou bairro comum à viagem inteira.
     const endereco = textoLocalEmbarque(r.local_embarque, enderecoResidencial);
-    const bairroEmbarque =
-      r.local_embarque === "praca" ||
-      r.local_embarque === "polo" ||
-      r.local_embarque === "praca_polo"
-        ? "CENTRO"
-        : (r.bairro || "").toUpperCase();
+    const bairroPonto = bairroLocalEmbarque(r.local_embarque);
+    const bairroEmbarque = bairroPonto || (r.bairro || "").toUpperCase();
     const especial = temAtencaoOperacional(r) ? " *" : "";
     const sufixoAcomp = acomp.length > 0 ? ` (+${acomp.length})` : "";
     return [
