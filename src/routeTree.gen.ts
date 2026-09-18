@@ -21,10 +21,12 @@ import { Route as MotoristasRouteImport } from './routes/motoristas'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as HistoricoUtilizacaoRouteImport } from './routes/historico-utilizacao'
 import { Route as HemodialiseRouteImport } from './routes/hemodialise'
+import { Route as DiariasRouteImport } from './routes/diarias'
 import { Route as CepsRouteImport } from './routes/ceps'
 import { Route as BaseRouteImport } from './routes/base'
 import { Route as AtendimentoRouteImport } from './routes/atendimento'
 import { Route as AgendarGuiadoRouteImport } from './routes/agendar-guiado'
+import { Route as AgendadosDoDiaRouteImport } from './routes/agendados-do-dia'
 import { Route as AgendaRouteImport } from './routes/agenda'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ViagensIndexRouteImport } from './routes/viagens.index'
@@ -105,6 +107,11 @@ const HemodialiseRoute = HemodialiseRouteImport.update({
   path: '/hemodialise',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DiariasRoute = DiariasRouteImport.update({
+  id: '/diarias',
+  path: '/diarias',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CepsRoute = CepsRouteImport.update({
   id: '/ceps',
   path: '/ceps',
@@ -123,6 +130,11 @@ const AtendimentoRoute = AtendimentoRouteImport.update({
 const AgendarGuiadoRoute = AgendarGuiadoRouteImport.update({
   id: '/agendar-guiado',
   path: '/agendar-guiado',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AgendadosDoDiaRoute = AgendadosDoDiaRouteImport.update({
+  id: '/agendados-do-dia',
+  path: '/agendados-do-dia',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AgendaRoute = AgendaRouteImport.update({
@@ -226,10 +238,12 @@ const HemodialisePacientesIdRoute = HemodialisePacientesIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/agenda': typeof AgendaRoute
+  '/agendados-do-dia': typeof AgendadosDoDiaRoute
   '/agendar-guiado': typeof AgendarGuiadoRoute
   '/atendimento': typeof AtendimentoRoute
   '/base': typeof BaseRoute
   '/ceps': typeof CepsRoute
+  '/diarias': typeof DiariasRoute
   '/hemodialise': typeof HemodialiseRouteWithChildren
   '/historico-utilizacao': typeof HistoricoUtilizacaoRoute
   '/login': typeof LoginRoute
@@ -263,10 +277,12 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/agenda': typeof AgendaRoute
+  '/agendados-do-dia': typeof AgendadosDoDiaRoute
   '/agendar-guiado': typeof AgendarGuiadoRoute
   '/atendimento': typeof AtendimentoRoute
   '/base': typeof BaseRoute
   '/ceps': typeof CepsRoute
+  '/diarias': typeof DiariasRoute
   '/historico-utilizacao': typeof HistoricoUtilizacaoRoute
   '/login': typeof LoginRoute
   '/motoristas': typeof MotoristasRoute
@@ -299,10 +315,12 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/agenda': typeof AgendaRoute
+  '/agendados-do-dia': typeof AgendadosDoDiaRoute
   '/agendar-guiado': typeof AgendarGuiadoRoute
   '/atendimento': typeof AtendimentoRoute
   '/base': typeof BaseRoute
   '/ceps': typeof CepsRoute
+  '/diarias': typeof DiariasRoute
   '/hemodialise': typeof HemodialiseRouteWithChildren
   '/historico-utilizacao': typeof HistoricoUtilizacaoRoute
   '/login': typeof LoginRoute
@@ -338,10 +356,12 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/agenda'
+    | '/agendados-do-dia'
     | '/agendar-guiado'
     | '/atendimento'
     | '/base'
     | '/ceps'
+    | '/diarias'
     | '/hemodialise'
     | '/historico-utilizacao'
     | '/login'
@@ -375,10 +395,12 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/agenda'
+    | '/agendados-do-dia'
     | '/agendar-guiado'
     | '/atendimento'
     | '/base'
     | '/ceps'
+    | '/diarias'
     | '/historico-utilizacao'
     | '/login'
     | '/motoristas'
@@ -410,10 +432,12 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/agenda'
+    | '/agendados-do-dia'
     | '/agendar-guiado'
     | '/atendimento'
     | '/base'
     | '/ceps'
+    | '/diarias'
     | '/hemodialise'
     | '/historico-utilizacao'
     | '/login'
@@ -448,10 +472,12 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AgendaRoute: typeof AgendaRoute
+  AgendadosDoDiaRoute: typeof AgendadosDoDiaRoute
   AgendarGuiadoRoute: typeof AgendarGuiadoRoute
   AtendimentoRoute: typeof AtendimentoRoute
   BaseRoute: typeof BaseRoute
   CepsRoute: typeof CepsRoute
+  DiariasRoute: typeof DiariasRoute
   HemodialiseRoute: typeof HemodialiseRouteWithChildren
   HistoricoUtilizacaoRoute: typeof HistoricoUtilizacaoRoute
   LoginRoute: typeof LoginRoute
@@ -558,6 +584,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HemodialiseRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/diarias': {
+      id: '/diarias'
+      path: '/diarias'
+      fullPath: '/diarias'
+      preLoaderRoute: typeof DiariasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/ceps': {
       id: '/ceps'
       path: '/ceps'
@@ -584,6 +617,13 @@ declare module '@tanstack/react-router' {
       path: '/agendar-guiado'
       fullPath: '/agendar-guiado'
       preLoaderRoute: typeof AgendarGuiadoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/agendados-do-dia': {
+      id: '/agendados-do-dia'
+      path: '/agendados-do-dia'
+      fullPath: '/agendados-do-dia'
+      preLoaderRoute: typeof AgendadosDoDiaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/agenda': {
@@ -767,10 +807,12 @@ const MunicipalRouteWithChildren = MunicipalRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AgendaRoute: AgendaRoute,
+  AgendadosDoDiaRoute: AgendadosDoDiaRoute,
   AgendarGuiadoRoute: AgendarGuiadoRoute,
   AtendimentoRoute: AtendimentoRoute,
   BaseRoute: BaseRoute,
   CepsRoute: CepsRoute,
+  DiariasRoute: DiariasRoute,
   HemodialiseRoute: HemodialiseRouteWithChildren,
   HistoricoUtilizacaoRoute: HistoricoUtilizacaoRoute,
   LoginRoute: LoginRoute,
