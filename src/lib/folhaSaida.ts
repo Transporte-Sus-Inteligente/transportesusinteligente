@@ -148,6 +148,12 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
       .join(", ")
       .toUpperCase();
     const endereco = textoLocalEmbarque(r.local_embarque, enderecoResidencial);
+    const bairroEmbarque =
+      r.local_embarque === "praca" ||
+      r.local_embarque === "polo" ||
+      r.local_embarque === "praca_polo"
+        ? "CENTRO"
+        : (r.bairro || "").toUpperCase();
     const especial = temAtencaoOperacional(r) ? " *" : "";
     const sufixoAcomp = acomp.length > 0 ? ` (+${acomp.length})` : "";
     return [
@@ -156,7 +162,7 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
       acomp.length > 0 ? "S" : "N",
       String(1 + acomp.length),
       endereco,
-      (r.bairro || "").toUpperCase(),
+      bairroEmbarque,
       (r.horario_procedimento || "").slice(0, 5),
       (r.horario_saida || "").slice(0, 5),
       (r.procedimento || "").toUpperCase(),
@@ -307,7 +313,7 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
           "NOME DO PACIENTE",
           "AC",
           "QTD",
-          "ENDEREÇO DO PACIENTE",
+          "ENDEREÇO DE EMBARQUE",
           "BAIRRO",
           "ATEND.",
           "H. SAÍDA",
