@@ -104,7 +104,7 @@ function desenharFolha(doc: jsPDF, diaria: DiariaMotorista, valor: number) {
   y += 8;
 
   const dados: [string, string][] = [
-    ["NOME DO MOTORISTA", diaria.motoristaNome],
+    ["NOME DO MOTORISTA", diaria.motoristaNome.toLocaleUpperCase("pt-BR")],
     ["MATRÍCULA", diaria.matricula || "—"],
     ["VEÍCULO", diaria.veiculoNome],
     ["PLACA", diaria.placa],
@@ -142,59 +142,84 @@ function desenharFolha(doc: jsPDF, diaria: DiariaMotorista, valor: number) {
   // @ts-expect-error lastAutoTable é adicionado pelo jspdf-autotable
   y = (doc.lastAutoTable?.finalY ?? y + 18) + 9;
 
-  const campos: [string, string][] = [
-    ["VELOCÍMETRO - SAÍDA", "____________________________________________"],
-    ["VELOCÍMETRO - CHEGADA", "____________________________________________"],
-    ["DATA DE SAÍDA", formatarDataBR(diaria.data)],
-    ["HORÁRIO DE SAÍDA", "____________________________________________"],
-    ["DATA DA CHEGADA", "____________________________________________"],
-    ["HORÁRIO DA CHEGADA", "____________________________________________"],
+  const columnGap = 10;
+  const columnWidth = (width - columnGap) / 2;
+  const rightColumnX = margin + columnWidth + columnGap;
+  const fieldRows: Array<[
+    [label: string, value: string],
+    [label: string, value: string],
+  ]> = [
+    [
+      ["VELOCÍMETRO - SAÍDA", ""],
+      ["VELOCÍMETRO - CHEGADA", ""],
+    ],
+    [
+      ["DATA DE SAÍDA", formatarDataBR(diaria.data)],
+      ["HORÁRIO DE SAÍDA", ""],
+    ],
+    [
+      ["DATA DA CHEGADA", ""],
+      ["HORÁRIO DA CHEGADA", ""],
+    ],
   ];
 
-  doc.setFontSize(9);
-  for (const [label, value] of campos) {
+  const desenharCampo = (x: number, fieldWidth: number, label: string, value: string) => {
+    doc.setFontSize(8);
     doc.setFont("helvetica", "bold");
-    doc.text(`${label}:`, margin, y);
+    const labelText = `${label}:`;
+    doc.text(labelText, x, y);
+    const valueX = x + doc.getTextWidth(labelText) + 2;
+    const lineY = y + 0.8;
     doc.setFont("helvetica", "normal");
-    doc.text(value, margin + 43, y);
-    y += 6;
+    if (value) doc.text(value, valueX, y);
+    doc.line(valueX, lineY, x + fieldWidth, lineY);
+  };
+
+  for (const [leftField, rightField] of fieldRows) {
+    desenharCampo(margin, columnWidth, leftField[0], leftField[1]);
+    desenharCampo(rightColumnX, columnWidth, rightField[0], rightField[1]);
+    y += 8;
   }
 
-  y += 3;
+  y += 2;
+  doc.setFontSize(9);
   doc.setFont("helvetica", "bold");
   doc.text("MOTIVO DA VIAGEM", margin, y);
   y += 4;
+  const motivoHeight = 34;
   doc.setDrawColor(100);
-  doc.rect(margin, y, width, 27);
-  y += 8;
-  doc.setFont("helvetica", "normal");
-  doc.text("________________________________________________________________________________", margin + 3, y);
-  y += 7;
-  doc.text("________________________________________________________________________________", margin + 3, y);
-  y += 18;
+  doc.rect(margin, y, width, motivoHeight);
+  doc.setLineWidth(0.2);
+  const motivoPadding = 4;
+  const motivoLineGap = 9;
+  for (let index = 1; index <= 3; index += 1) {
+    const lineY = y + motivoPadding + motivoLineGap * index;
+    doc.line(margin + motivoPadding, lineY, pageWidth - margin - motivoPadding, lineY);
+  }
+  y += motivoHeight;
 
-  const assinatura = (label: string, x: number, w: number) => {
-    doc.line(x, y, x + w, y);
+  const assinatura = (label: string, x: number, w: number, lineY: number) => {
+    doc.setLineWidth(0.4);
+    doc.line(x, lineY, x + w, lineY);
     doc.setFontSize(8);
-    doc.text(label, x + w / 2, y + 5, { align: "center" });
+    doc.setFont("helvetica", "normal");
+    doc.text(label, x + w / 2, lineY + 5, { align: "center" });
   };
 
-  assinatura("AUTORIZADA POR", margin, 80);
-  assinatura("ASSINATURA DO SERVIDOR", pageWidth - margin - 80, 80);
-  y += 18;
+  const signatureWidth = 80;
+  const leftSignatureX = margin;
+  const rightSignatureX = pageWidth - margin - signatureWidth;
 
-  doc.setFontSize(9);
-  doc.setFont("helvetica", "bold");
-  doc.text("PACIENTE / PASSAGEIRO", margin, y);
-  y += 4;
-  doc.setFont("helvetica", "normal");
-  doc.rect(margin, y, width, 18);
-  y += 25;
-
-  assinatura("ASSINATURA DO CHEFE IMEDIATO", margin, 80);
-  assinatura("ASSINATURA DO PACIENTE / PASSAGEIRO", pageWidth - margin - 80, 80);
   y += 18;
-  assinatura("SECRETÁRIO MUNICIPAL DE SAÚDE", pageWidth / 2 - 40, 80);
+  assinatura("AUTORIZADA POR", leftSignatureX, signatureWidth, y);
+  assinatura("ASSINATURA DO SERVIDOR", rightSignatureX, signatureWidth, y);
+
+  y += 31;
+  assinatura("ASSINATURA DO CHEFE IMEDIATO", leftSignatureX, signatureWidth, y);
+  assinatura("ASSINATURA DO PACIENTE / PASSAGEIRO", rightSignatureX, signatureWidth, y);
+
+  y += 31;
+  assinatura("SECRETÁRIO MUNICIPAL DE SAÚDE", pageWidth / 2 - signatureWidth / 2, signatureWidth, y);
 
   doc.setFontSize(7);
   doc.setTextColor(110);
