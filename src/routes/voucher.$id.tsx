@@ -246,9 +246,12 @@ function VoucherTermico({
         style={{
           marginTop: "auto",
           border: "2px solid #000",
-          padding: "1.5mm",
-          fontSize: "7pt",
-          lineHeight: 1.2,
+          padding: "2mm",
+          minHeight: "25mm",
+          boxSizing: "border-box",
+          flexShrink: 0,
+          fontSize: "7.5pt",
+          lineHeight: 1.15,
           fontWeight: 700,
           backgroundColor: "#fff",
           color: "#000",
@@ -256,7 +259,7 @@ function VoucherTermico({
           printColorAdjust: "exact",
         }}
       >
-        <div style={{ fontSize: "7pt", marginBottom: "0.5mm", fontWeight: 700 }}>OBSERVAÇÃO:</div>
+        <div style={{ fontSize: "7.5pt", marginBottom: "0.5mm", fontWeight: 700 }}>OBSERVAÇÃO:</div>
         O LOCAL E O HORÁRIO DE EMBARQUE, DEVERÃO SER CONFIRMADOS NO DIA ANTERIOR À VIAGEM, ENTRE 18:00HRS E 20:00HRS, ATRAVÉS DOS NÚMEROS (24) 99986-1857 (SOMENTE WHATSAPP), E 2447-1100 (RAMAL 4065).
       </div>
 
