@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { buscarLogradourosCep } from "@/lib/ceps.functions";
 import { atualizarEnderecoPaciente, type Paciente } from "@/lib/pacientes";
+import { useEnderecoAutoFill } from "@/hooks/useEnderecoAutoFill";
 
 type Endereco = Pick<
   Paciente,
@@ -23,6 +24,8 @@ export function ConfirmarEnderecoPacienteDialog({
 }: Props) {
   const [corrigindo, setCorrigindo] = useState(false);
   const [saving, setSaving] = useState(false);
+  const { buscarEndereco } = useEnderecoAutoFill();
+  const ignorarProximaBuscaRua = useRef(false);
   const [v, setV] = useState<Endereco>(() => ({
     cep: paciente.cep,
     logradouro: paciente.logradouro,
@@ -44,6 +47,7 @@ export function ConfirmarEnderecoPacienteDialog({
     if (!open) return;
     setCorrigindo(false);
     setSugestoes([]);
+    ignorarProximaBuscaRua.current = false;
     setV({
       cep: paciente.cep,
       logradouro: paciente.logradouro,
@@ -54,6 +58,67 @@ export function ConfirmarEnderecoPacienteDialog({
       estado: paciente.estado,
     });
   }, [open, paciente]);
+
+  // Completa o endereço pelo CEP ao abrir a correção ou ao alterar um CEP válido.
+  // Número e complemento nunca são alterados por esta consulta.
+  useEffect(() => {
+    if (!open || !corrigindo) return;
+
+    const cep = String(v.cep ?? "").replace(/\D/g, "");
+    if (cep.length !== 8) return;
+
+    let ativo = true;
+    const timer = window.setTimeout(async () => {
+      const resultado = await buscarEndereco(cep);
+      if (!ativo || !resultado) return;
+
+      ignorarProximaBuscaRua.current = true;
+      setV((atual) => ({
+        ...atual,
+        logradouro: resultado.logradouro || atual.logradouro,
+        bairro: resultado.bairro || atual.bairro,
+        cidade: resultado.cidade || atual.cidade,
+        estado: resultado.estado || atual.estado,
+      }));
+    }, 350);
+
+    return () => {
+      ativo = false;
+      window.clearTimeout(timer);
+    };
+  }, [open, corrigindo, v.cep]);
+
+  // Busca inversa durante a digitação, sem depender apenas do blur.
+  useEffect(() => {
+    if (!open || !corrigindo) return;
+
+    if (ignorarProximaBuscaRua.current) {
+      ignorarProximaBuscaRua.current = false;
+      return;
+    }
+
+    const termo = String(v.logradouro ?? "").trim();
+    if (termo.length < 3) {
+      setSugestoes([]);
+      return;
+    }
+
+    const timer = window.setTimeout(async () => {
+      try {
+        const rows = await buscarLogradourosCep({
+          data: {
+            logradouro: termo,
+            municipio: v.cidade || null,
+          },
+        });
+        setSugestoes(rows);
+      } catch (e) {
+        setSugestoes([]);
+      }
+    }, 350);
+
+    return () => window.clearTimeout(timer);
+  }, [open, corrigindo, v.logradouro, v.cidade]);
 
   if (!open) return null;
 
@@ -75,6 +140,7 @@ export function ConfirmarEnderecoPacienteDialog({
   }
 
   function selecionarSugestao(s: (typeof sugestoes)[number]) {
+    ignorarProximaBuscaRua.current = true;
     setV((atual) => ({
       ...atual,
       cep: s.cep,
@@ -134,7 +200,6 @@ export function ConfirmarEnderecoPacienteDialog({
                     className="w-full h-10 rounded border bg-background px-3 text-sm"
                     value={v[campo] ?? ""}
                     onChange={(e) => up(campo, e.target.value)}
-                    onBlur={campo === "logradouro" ? () => void buscarRua() : undefined}
                   />
                 </label>
               ))}
