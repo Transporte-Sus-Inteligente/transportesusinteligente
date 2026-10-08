@@ -152,6 +152,11 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
     const endereco = textoLocalEmbarque(r.local_embarque, enderecoResidencial);
     const bairroPonto = bairroLocalEmbarque(r.local_embarque);
     const bairroEmbarque = bairroPonto || (r.bairro || "").toUpperCase();
+    const referenciaEmbarque =
+      !bairroPonto ? (r.ponto_referencia_embarque || "").trim().toUpperCase() : "";
+    const enderecoComReferencia = referenciaEmbarque
+      ? `${endereco}${endereco ? " — " : ""}REF.: ${referenciaEmbarque}`
+      : endereco;
     const especial = temAtencaoOperacional(r) ? " *" : "";
     const sufixoAcomp = acomp.length > 0 ? ` (+${acomp.length})` : "";
     return [
@@ -159,12 +164,12 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
       `${(r.nome_paciente || "").toUpperCase()}${sufixoAcomp}${especial}`,
       acomp.length > 0 ? "S" : "N",
       String(1 + acomp.length),
-      endereco,
+      enderecoComReferencia,
       bairroEmbarque,
       (r.horario_procedimento || "").slice(0, 5),
       (r.horario_saida || "").slice(0, 5),
       (r.procedimento || "").toUpperCase(),
-      formatarTelefone((r.telefone || "").replace(/\D/g, "")),
+      formatarTelefone((r.telefone_viagem || r.telefone || "").replace(/\D/g, "")),
       (r.unidade_destino || "").toUpperCase(),
       (r.municipio_destino || "").toUpperCase(),
     ];
@@ -311,7 +316,7 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
           "NOME DO PACIENTE",
           "AC",
           "QTD",
-          "ENDEREÇO DE EMBARQUE",
+          "ENDEREÇO DE EMBARQUE / REFERÊNCIA",
           "BAIRRO",
           "ATEND.",
           "H. SAÍDA",

@@ -23,6 +23,7 @@ import { Save, Plus, Trash2, Search, UserPlus, Check, AlertTriangle, Truck, MapP
 import { UnidadeCombobox, MunicipioCombobox } from "@/components/UnidadeCombobox";
 import { ImportarAgendamentosDialog } from "@/components/ImportarAgendamentosDialog";
 import { LOCAL_EMBARQUE_LABEL, type LocalEmbarque } from "@/lib/localEmbarque";
+import { ConfirmarEnderecoPacienteDialog } from "@/components/ConfirmarEnderecoPacienteDialog";
 import { useQueryClient } from "@tanstack/react-query";
 
 const optStr = (s: unknown) => (typeof s === "string" && s ? s : undefined);
@@ -69,6 +70,8 @@ type LinhaAgenda = {
   local_embarque: LocalEmbarque | "";
   observacoes: string;
   observacoes_transporte: string;
+  telefone_viagem: string;
+  ponto_referencia_embarque: string;
 };
 
 function novaLinha(): LinhaAgenda {
@@ -85,6 +88,8 @@ function novaLinha(): LinhaAgenda {
     local_embarque: "",
     observacoes: "",
     observacoes_transporte: "",
+    telefone_viagem: "",
+    ponto_referencia_embarque: "",
   };
 }
 
@@ -98,6 +103,7 @@ function NovoAgendamento() {
   const temContextoViagem = !!(search.viagem_data && search.viagem_veiculo && search.viagem_saida && search.viagem_retorno);
 
   const [paciente, setPaciente] = useState<Paciente | null>(null);
+  const [pacienteParaConfirmar, setPacienteParaConfirmar] = useState<Paciente | null>(null);
   const [modo, setModo] = useState<"unico" | "bloco">("unico");
   const [linhas, setLinhas] = useState<LinhaAgenda[]>(() => {
     const base = novaLinha();
@@ -271,6 +277,8 @@ function NovoAgendamento() {
           necessita_maqueiro: l.necessita_maqueiro,
           local_embarque: l.local_embarque || null,
           observacoes_comorbidades_transporte: l.observacoes_transporte.trim() || null,
+          telefone_viagem: l.telefone_viagem.trim() || null,
+          ponto_referencia_embarque: l.ponto_referencia_embarque.trim() || null,
           status: anexar || podeVerAcompDetalhes ? "Agendado" : "Aguardando logistica",
           paciente_id: paciente.id,
           ...(anexar ? {
@@ -322,6 +330,18 @@ function NovoAgendamento() {
           </div>
         }
       />
+      {pacienteParaConfirmar && (
+        <ConfirmarEnderecoPacienteDialog
+          paciente={pacienteParaConfirmar}
+          open
+          onClose={() => setPacienteParaConfirmar(null)}
+          onConfirm={(p) => {
+            setPaciente(p);
+            setPacienteParaConfirmar(null);
+          }}
+        />
+      )}
+
       <ImportarAgendamentosDialog 
         open={importOpen} 
         onOpenChange={setImportOpen} 
@@ -391,7 +411,7 @@ function NovoAgendamento() {
           <Section title="1. Buscar paciente">
             <div className="md:col-span-2">
               <BuscaPaciente
-                onSelect={(p) => setPaciente(p)}
+                onSelect={(p) => setPacienteParaConfirmar(p)}
                 onCriarNovo={(termo) => setNovoPaciente({ ...vazioPaciente(), nome: termo })}
               />
             </div>
@@ -501,6 +521,27 @@ function NovoAgendamento() {
                     />
                   </div>
                   <input className="inp md:col-span-3" placeholder="Observações desta data (opcional)" value={l.observacoes} onChange={(e) => updateLinha(l.id, { observacoes: e.target.value })} />
+                  <label className="md:col-span-3 block">
+                    <span className="block text-[11px] font-medium text-muted-foreground mb-1">Telefone para contato na viagem</span>
+                    <input
+                      className="inp"
+                      value={l.telefone_viagem}
+                      placeholder={paciente?.telefone || "Usar telefone do paciente"}
+                      onChange={(e) => updateLinha(l.id, { telefone_viagem: e.target.value })}
+                    />
+                    <span className="block text-[11px] text-muted-foreground mt-1">
+                      Se vazio, será usado o telefone principal do paciente.
+                    </span>
+                  </label>
+                  <label className="md:col-span-3 block">
+                    <span className="block text-[11px] font-medium text-muted-foreground mb-1">Ponto de referência</span>
+                    <input
+                      className="inp"
+                      value={l.ponto_referencia_embarque}
+                      placeholder="Ex.: casa ao lado da Igreja Batista"
+                      onChange={(e) => updateLinha(l.id, { ponto_referencia_embarque: e.target.value })}
+                    />
+                  </label>
                   <label className="md:col-span-3 block">
                     <span className="block text-[11px] font-medium text-muted-foreground mb-1">Necessidade de veículo</span>
                     <select
@@ -849,6 +890,8 @@ type BlocoComuns = {
   acompanhantes: 0 | 1 | 2 | 3;
   observacoes: string;
   observacoes_transporte: string;
+  telefone_viagem: string;
+  ponto_referencia_embarque: string;
 };
 
 function comunsVazio(): BlocoComuns {
@@ -863,6 +906,8 @@ function comunsVazio(): BlocoComuns {
     acompanhantes: 0,
     observacoes: "",
     observacoes_transporte: "",
+    telefone_viagem: "",
+    ponto_referencia_embarque: "",
   };
 }
 
@@ -1023,6 +1068,8 @@ function BlocoForm({
         restricao_veiculo: comuns.restricao_veiculo,
         necessita_maqueiro: comuns.necessita_maqueiro,
         observacoes_comorbidades_transporte: comuns.observacoes_transporte.trim() || null,
+        telefone_viagem: comuns.telefone_viagem.trim() || null,
+        ponto_referencia_embarque: comuns.ponto_referencia_embarque.trim() || null,
         local_embarque: comuns.local_embarque || null,
         status: podeVerAcompDetalhes ? "Agendado" : "Aguardando logistica",
         paciente_id: paciente.id,
@@ -1094,6 +1141,24 @@ function BlocoForm({
           <label className="md:col-span-2 inline-flex items-center gap-2 rounded-md border bg-muted/30 px-3 py-2 text-sm">
             <input type="checkbox" checked={comuns.necessita_maqueiro} onChange={(e) => up("necessita_maqueiro", e.target.checked)} />
             <span>Necessita <strong>maqueiro</strong> para embarque/desembarque</span>
+          </label>
+          <label className="md:col-span-2 block">
+            <span className="block text-[11px] font-medium text-muted-foreground mb-1">Telefone para contato na viagem</span>
+            <input
+              className="inp"
+              value={comuns.telefone_viagem}
+              placeholder={paciente.telefone || "Usar telefone do paciente"}
+              onChange={(e) => up("telefone_viagem", e.target.value)}
+            />
+          </label>
+          <label className="md:col-span-2 block">
+            <span className="block text-[11px] font-medium text-muted-foreground mb-1">Ponto de referência</span>
+            <input
+              className="inp"
+              value={comuns.ponto_referencia_embarque}
+              placeholder="Ex.: casa ao lado da Igreja Batista"
+              onChange={(e) => up("ponto_referencia_embarque", e.target.value)}
+            />
           </label>
           <label className="md:col-span-2 block">
             <span className="block text-[11px] font-medium text-muted-foreground mb-1">Observações comuns</span>

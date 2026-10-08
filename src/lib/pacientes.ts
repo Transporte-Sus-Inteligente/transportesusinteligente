@@ -73,6 +73,51 @@ export async function obterPaciente(id: string) {
   return data;
 }
 
+export async function atualizarEnderecoPaciente(
+  id: string,
+  endereco: Pick<PacienteUpdate, "cep" | "logradouro" | "numero" | "complemento" | "bairro" | "cidade" | "estado">,
+): Promise<Paciente> {
+  const { data: userData } = await supabase.auth.getUser();
+
+  const { data: anterior, error: erroAnterior } = await supabase
+    .from("pacientes")
+    .select("cep, logradouro, numero, complemento, bairro, cidade, estado")
+    .eq("id", id)
+    .single();
+
+  if (erroAnterior) throw erroAnterior;
+
+  const { data, error } = await supabase
+    .from("pacientes")
+    .update(endereco)
+    .eq("id", id)
+    .select()
+    .single();
+
+  if (error) throw error;
+
+  const historico = Object.keys(endereco)
+    .filter((campo) => (anterior as Record<string, unknown>)[campo] !== (endereco as Record<string, unknown>)[campo])
+    .map((campo) => ({
+      paciente_id: id,
+      campo,
+      valor_anterior: String((anterior as Record<string, unknown>)[campo] ?? ""),
+      valor_novo: String((endereco as Record<string, unknown>)[campo] ?? ""),
+      motivo: "Confirmação/correção de endereço antes de nova marcação",
+      criado_por_user_id: userData.user?.id ?? null,
+    }));
+
+  if (historico.length > 0) {
+    const { error: erroHistorico } = await supabase
+      .from("paciente_enderecos_historico")
+      .insert(historico);
+
+    if (erroHistorico) throw erroHistorico;
+  }
+
+  return data;
+}
+
 export async function upsertPaciente(input: PacienteInsert & { id?: string }): Promise<Paciente> {
   const cpf = normalizarCPF(input.cpf);
   if (!validarCPF(cpf)) throw new Error("CPF inválido.");
