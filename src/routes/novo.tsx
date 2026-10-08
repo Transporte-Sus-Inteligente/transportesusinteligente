@@ -23,6 +23,7 @@ import { Save, Plus, Trash2, Search, UserPlus, Check, AlertTriangle, Truck, MapP
 import { UnidadeCombobox, MunicipioCombobox } from "@/components/UnidadeCombobox";
 import { ImportarAgendamentosDialog } from "@/components/ImportarAgendamentosDialog";
 import { LOCAL_EMBARQUE_LABEL, type LocalEmbarque } from "@/lib/localEmbarque";
+import { buscarLogradourosCep } from "@/lib/ceps.functions";
 import { ConfirmarEnderecoPacienteDialog } from "@/components/ConfirmarEnderecoPacienteDialog";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -738,6 +739,13 @@ function BuscaPaciente({ onSelect, onCriarNovo }: { onSelect: (p: Paciente) => v
 function CadastroRapidoPaciente({ value, onClose, onSaved }: { value: PacienteInsert; onClose: () => void; onSaved: (p: Paciente) => void }) {
   const [v, setV] = useState(value);
   const [saving, setSaving] = useState(false);
+  const [sugestoesLogradouro, setSugestoesLogradouro] = useState<Array<{
+    cep: string | null;
+    logradouro: string | null;
+    bairro: string | null;
+    municipio: string | null;
+    uf: string | null;
+  }>>([]);
   const { buscarEndereco, loading: buscandoCep } = useEnderecoAutoFill();
 
   function up<K extends keyof PacienteInsert>(k: K, val: PacienteInsert[K]) {
@@ -765,6 +773,45 @@ function CadastroRapidoPaciente({ value, onClose, onSaved }: { value: PacienteIn
       return () => clearTimeout(timer);
     }
   }, [v.cep]);
+
+  useEffect(() => {
+    const termo = String(v.logradouro ?? "").trim();
+
+    if (termo.length < 3) {
+      setSugestoesLogradouro([]);
+      return;
+    }
+
+    const timer = window.setTimeout(async () => {
+      try {
+        const rows = await buscarLogradourosCep({
+          data: {
+            logradouro: termo,
+            municipio: v.cidade || null,
+          },
+        });
+        setSugestoesLogradouro(rows);
+      } catch (error) {
+        console.error("Erro ao buscar CEP pelo logradouro:", error);
+        setSugestoesLogradouro([]);
+      }
+    }, 350);
+
+    return () => window.clearTimeout(timer);
+  }, [v.logradouro, v.cidade]);
+
+  function selecionarSugestaoLogradouro(s: (typeof sugestoesLogradouro)[number]) {
+    setV((atual) => ({
+      ...atual,
+      cep: s.cep,
+      logradouro: s.logradouro,
+      bairro: s.bairro,
+      cidade: s.municipio,
+      estado: s.uf,
+    }));
+    setSugestoesLogradouro([]);
+  }
+
   async function salvar(e: React.FormEvent) {
     e.preventDefault();
     const cepDigits = String(v.cep ?? "").replace(/\D/g, "");
@@ -809,7 +856,34 @@ function CadastroRapidoPaciente({ value, onClose, onSaved }: { value: PacienteIn
               onChange={(e) => up("cep", e.target.value.replace(/\D/g, "").slice(0, 8))}
             />
           </L>
-          <L label="Logradouro" full><input className="cinp" value={v.logradouro ?? ""} onChange={(e) => up("logradouro", e.target.value)} /></L>
+          <L label="Logradouro" full>
+            <>
+              <input
+                className="cinp"
+                value={v.logradouro ?? ""}
+                onChange={(e) => up("logradouro", e.target.value)}
+              />
+              {sugestoesLogradouro.length > 0 && (
+                <div className="mt-1 rounded-lg border bg-card overflow-hidden">
+                  {sugestoesLogradouro.map((s, i) => (
+                    <button
+                      key={`${s.cep}-${i}`}
+                      type="button"
+                      onClick={() => selecionarSugestaoLogradouro(s)}
+                      className="w-full text-left px-3 py-2 border-t first:border-t-0 hover:bg-muted"
+                    >
+                      <div className="text-sm font-medium">
+                        {s.logradouro || "Logradouro"}
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        {s.bairro || "—"} · {s.municipio || "—"} · CEP {s.cep || "—"}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </>
+          </L>
           <L label="Número"><input className="cinp" value={v.numero ?? ""} onChange={(e) => up("numero", e.target.value)} /></L>
           <L label="Complemento"><input className="cinp" value={v.complemento ?? ""} onChange={(e) => up("complemento", e.target.value)} /></L>
           <L label="Bairro"><input className="cinp" value={v.bairro ?? ""} onChange={(e) => up("bairro", e.target.value)} /></L>
