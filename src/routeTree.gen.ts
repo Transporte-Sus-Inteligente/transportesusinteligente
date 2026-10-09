@@ -9,132 +9,47 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as VeiculosRouteImport } from './routes/veiculos'
-import { Route as UnidadesRouteImport } from './routes/unidades'
-import { Route as SignupRouteImport } from './routes/signup'
-import { Route as RelatorioRouteImport } from './routes/relatorio'
-import { Route as PendenteRouteImport } from './routes/pendente'
-import { Route as PacientesRouteImport } from './routes/pacientes'
-import { Route as NovoRouteImport } from './routes/novo'
-import { Route as MunicipalRouteImport } from './routes/municipal'
-import { Route as MotoristasRouteImport } from './routes/motoristas'
-import { Route as LoginRouteImport } from './routes/login'
-import { Route as HistoricoUtilizacaoRouteImport } from './routes/historico-utilizacao'
-import { Route as HemodialiseRouteImport } from './routes/hemodialise'
-import { Route as DiariasRouteImport } from './routes/diarias'
-import { Route as CepsRouteImport } from './routes/ceps'
-import { Route as BaseRouteImport } from './routes/base'
-import { Route as AtendimentoRouteImport } from './routes/atendimento'
-import { Route as AgendarGuiadoRouteImport } from './routes/agendar-guiado'
-import { Route as AgendadosDoDiaRouteImport } from './routes/agendados-do-dia'
-import { Route as AgendaRouteImport } from './routes/agenda'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as ViagensIndexRouteImport } from './routes/viagens.index'
-import { Route as MunicipalIndexRouteImport } from './routes/municipal.index'
-import { Route as HemodialiseIndexRouteImport } from './routes/hemodialise.index'
-import { Route as VoucherIdRouteImport } from './routes/voucher.$id'
-import { Route as MunicipalViagensRouteImport } from './routes/municipal.viagens'
-import { Route as MunicipalRelatoriosRouteImport } from './routes/municipal.relatorios'
-import { Route as MunicipalNovoRouteImport } from './routes/municipal.novo'
-import { Route as HemodialiseTransportesRouteImport } from './routes/hemodialise.transportes'
-import { Route as HemodialiseRelatoriosRouteImport } from './routes/hemodialise.relatorios'
-import { Route as HemodialiseGerarRouteImport } from './routes/hemodialise.gerar'
-import { Route as ContaSenhaRouteImport } from './routes/conta.senha'
-import { Route as AdminUsuariosRouteImport } from './routes/admin.usuarios'
+import { Route as AgendaRouteImport } from './routes/agenda'
+import { Route as AgendadosDoDiaRouteImport } from './routes/agendados-do-dia'
+import { Route as AgendarGuiadoRouteImport } from './routes/agendar-guiado'
+import { Route as AtendimentoRouteImport } from './routes/atendimento'
+import { Route as BaseRouteImport } from './routes/base'
+import { Route as CepsRouteImport } from './routes/ceps'
+import { Route as DiariasRouteImport } from './routes/diarias'
+import { Route as HemodialiseRouteImport } from './routes/hemodialise'
+import { Route as HistoricoUtilizacaoRouteImport } from './routes/historico-utilizacao'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as MotoristasRouteImport } from './routes/motoristas'
+import { Route as MunicipalRouteImport } from './routes/municipal'
+import { Route as NovoRouteImport } from './routes/novo'
+import { Route as PacientesRouteImport } from './routes/pacientes'
+import { Route as PendenteRouteImport } from './routes/pendente'
+import { Route as RelatorioRouteImport } from './routes/relatorio'
+import { Route as SignupRouteImport } from './routes/signup'
+import { Route as UnidadesRouteImport } from './routes/unidades'
+import { Route as VeiculosRouteImport } from './routes/veiculos'
 import { Route as AdminProfissionaisRouteImport } from './routes/admin.profissionais'
+import { Route as AdminUsuariosRouteImport } from './routes/admin.usuarios'
+import { Route as ContaSenhaRouteImport } from './routes/conta.senha'
+import { Route as HemodialiseIndexRouteImport } from './routes/hemodialise.index'
+import { Route as HemodialiseGerarRouteImport } from './routes/hemodialise.gerar'
+import { Route as HemodialiseRelatoriosRouteImport } from './routes/hemodialise.relatorios'
+import { Route as HemodialiseTransportesRouteImport } from './routes/hemodialise.transportes'
+import { Route as MunicipalIndexRouteImport } from './routes/municipal.index'
+import { Route as MunicipalNovoRouteImport } from './routes/municipal.novo'
+import { Route as MunicipalRelatoriosRouteImport } from './routes/municipal.relatorios'
+import { Route as MunicipalViagensRouteImport } from './routes/municipal.viagens'
+import { Route as ViagensIndexRouteImport } from './routes/viagens.index'
+import { Route as VoucherIdRouteImport } from './routes/voucher.$id'
 import { Route as HemodialisePacientesIndexRouteImport } from './routes/hemodialise.pacientes.index'
-import { Route as ViagensDataVeiculoIdRouteImport } from './routes/viagens.$data.$veiculoId'
-import { Route as HemodialisePacientesNovoRouteImport } from './routes/hemodialise.pacientes.novo'
 import { Route as HemodialisePacientesIdRouteImport } from './routes/hemodialise.pacientes.$id'
+import { Route as HemodialisePacientesNovoRouteImport } from './routes/hemodialise.pacientes.novo'
+import { Route as ViagensDataVeiculoIdRouteImport } from './routes/viagens.$data.$veiculoId'
 
-const VeiculosRoute = VeiculosRouteImport.update({
-  id: '/veiculos',
-  path: '/veiculos',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const UnidadesRoute = UnidadesRouteImport.update({
-  id: '/unidades',
-  path: '/unidades',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SignupRoute = SignupRouteImport.update({
-  id: '/signup',
-  path: '/signup',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RelatorioRoute = RelatorioRouteImport.update({
-  id: '/relatorio',
-  path: '/relatorio',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PendenteRoute = PendenteRouteImport.update({
-  id: '/pendente',
-  path: '/pendente',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PacientesRoute = PacientesRouteImport.update({
-  id: '/pacientes',
-  path: '/pacientes',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const NovoRoute = NovoRouteImport.update({
-  id: '/novo',
-  path: '/novo',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MunicipalRoute = MunicipalRouteImport.update({
-  id: '/municipal',
-  path: '/municipal',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MotoristasRoute = MotoristasRouteImport.update({
-  id: '/motoristas',
-  path: '/motoristas',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LoginRoute = LoginRouteImport.update({
-  id: '/login',
-  path: '/login',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const HistoricoUtilizacaoRoute = HistoricoUtilizacaoRouteImport.update({
-  id: '/historico-utilizacao',
-  path: '/historico-utilizacao',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const HemodialiseRoute = HemodialiseRouteImport.update({
-  id: '/hemodialise',
-  path: '/hemodialise',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DiariasRoute = DiariasRouteImport.update({
-  id: '/diarias',
-  path: '/diarias',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CepsRoute = CepsRouteImport.update({
-  id: '/ceps',
-  path: '/ceps',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BaseRoute = BaseRouteImport.update({
-  id: '/base',
-  path: '/base',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AtendimentoRoute = AtendimentoRouteImport.update({
-  id: '/atendimento',
-  path: '/atendimento',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AgendarGuiadoRoute = AgendarGuiadoRouteImport.update({
-  id: '/agendar-guiado',
-  path: '/agendar-guiado',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AgendadosDoDiaRoute = AgendadosDoDiaRouteImport.update({
-  id: '/agendados-do-dia',
-  path: '/agendados-do-dia',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AgendaRoute = AgendaRouteImport.update({
@@ -142,64 +57,99 @@ const AgendaRoute = AgendaRouteImport.update({
   path: '/agenda',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const AgendadosDoDiaRoute = AgendadosDoDiaRouteImport.update({
+  id: '/agendados-do-dia',
+  path: '/agendados-do-dia',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ViagensIndexRoute = ViagensIndexRouteImport.update({
-  id: '/viagens/',
-  path: '/viagens/',
+const AgendarGuiadoRoute = AgendarGuiadoRouteImport.update({
+  id: '/agendar-guiado',
+  path: '/agendar-guiado',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MunicipalIndexRoute = MunicipalIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => MunicipalRoute,
-} as any)
-const HemodialiseIndexRoute = HemodialiseIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => HemodialiseRoute,
-} as any)
-const VoucherIdRoute = VoucherIdRouteImport.update({
-  id: '/voucher/$id',
-  path: '/voucher/$id',
+const AtendimentoRoute = AtendimentoRouteImport.update({
+  id: '/atendimento',
+  path: '/atendimento',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MunicipalViagensRoute = MunicipalViagensRouteImport.update({
-  id: '/viagens',
-  path: '/viagens',
-  getParentRoute: () => MunicipalRoute,
+const BaseRoute = BaseRouteImport.update({
+  id: '/base',
+  path: '/base',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const MunicipalRelatoriosRoute = MunicipalRelatoriosRouteImport.update({
-  id: '/relatorios',
-  path: '/relatorios',
-  getParentRoute: () => MunicipalRoute,
+const CepsRoute = CepsRouteImport.update({
+  id: '/ceps',
+  path: '/ceps',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const MunicipalNovoRoute = MunicipalNovoRouteImport.update({
+const DiariasRoute = DiariasRouteImport.update({
+  id: '/diarias',
+  path: '/diarias',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HemodialiseRoute = HemodialiseRouteImport.update({
+  id: '/hemodialise',
+  path: '/hemodialise',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HistoricoUtilizacaoRoute = HistoricoUtilizacaoRouteImport.update({
+  id: '/historico-utilizacao',
+  path: '/historico-utilizacao',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MotoristasRoute = MotoristasRouteImport.update({
+  id: '/motoristas',
+  path: '/motoristas',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MunicipalRoute = MunicipalRouteImport.update({
+  id: '/municipal',
+  path: '/municipal',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NovoRoute = NovoRouteImport.update({
   id: '/novo',
   path: '/novo',
-  getParentRoute: () => MunicipalRoute,
+  getParentRoute: () => rootRouteImport,
 } as any)
-const HemodialiseTransportesRoute = HemodialiseTransportesRouteImport.update({
-  id: '/transportes',
-  path: '/transportes',
-  getParentRoute: () => HemodialiseRoute,
+const PacientesRoute = PacientesRouteImport.update({
+  id: '/pacientes',
+  path: '/pacientes',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const HemodialiseRelatoriosRoute = HemodialiseRelatoriosRouteImport.update({
-  id: '/relatorios',
-  path: '/relatorios',
-  getParentRoute: () => HemodialiseRoute,
+const PendenteRoute = PendenteRouteImport.update({
+  id: '/pendente',
+  path: '/pendente',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const HemodialiseGerarRoute = HemodialiseGerarRouteImport.update({
-  id: '/gerar',
-  path: '/gerar',
-  getParentRoute: () => HemodialiseRoute,
+const RelatorioRoute = RelatorioRouteImport.update({
+  id: '/relatorio',
+  path: '/relatorio',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const ContaSenhaRoute = ContaSenhaRouteImport.update({
-  id: '/conta/senha',
-  path: '/conta/senha',
+const SignupRoute = SignupRouteImport.update({
+  id: '/signup',
+  path: '/signup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UnidadesRoute = UnidadesRouteImport.update({
+  id: '/unidades',
+  path: '/unidades',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VeiculosRoute = VeiculosRouteImport.update({
+  id: '/veiculos',
+  path: '/veiculos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminProfissionaisRoute = AdminProfissionaisRouteImport.update({
+  id: '/admin/profissionais',
+  path: '/admin/profissionais',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminUsuariosRoute = AdminUsuariosRouteImport.update({
@@ -207,9 +157,59 @@ const AdminUsuariosRoute = AdminUsuariosRouteImport.update({
   path: '/admin/usuarios',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminProfissionaisRoute = AdminProfissionaisRouteImport.update({
-  id: '/admin/profissionais',
-  path: '/admin/profissionais',
+const ContaSenhaRoute = ContaSenhaRouteImport.update({
+  id: '/conta/senha',
+  path: '/conta/senha',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HemodialiseIndexRoute = HemodialiseIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => HemodialiseRoute,
+} as any)
+const HemodialiseGerarRoute = HemodialiseGerarRouteImport.update({
+  id: '/gerar',
+  path: '/gerar',
+  getParentRoute: () => HemodialiseRoute,
+} as any)
+const HemodialiseRelatoriosRoute = HemodialiseRelatoriosRouteImport.update({
+  id: '/relatorios',
+  path: '/relatorios',
+  getParentRoute: () => HemodialiseRoute,
+} as any)
+const HemodialiseTransportesRoute = HemodialiseTransportesRouteImport.update({
+  id: '/transportes',
+  path: '/transportes',
+  getParentRoute: () => HemodialiseRoute,
+} as any)
+const MunicipalIndexRoute = MunicipalIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => MunicipalRoute,
+} as any)
+const MunicipalNovoRoute = MunicipalNovoRouteImport.update({
+  id: '/novo',
+  path: '/novo',
+  getParentRoute: () => MunicipalRoute,
+} as any)
+const MunicipalRelatoriosRoute = MunicipalRelatoriosRouteImport.update({
+  id: '/relatorios',
+  path: '/relatorios',
+  getParentRoute: () => MunicipalRoute,
+} as any)
+const MunicipalViagensRoute = MunicipalViagensRouteImport.update({
+  id: '/viagens',
+  path: '/viagens',
+  getParentRoute: () => MunicipalRoute,
+} as any)
+const ViagensIndexRoute = ViagensIndexRouteImport.update({
+  id: '/viagens/',
+  path: '/viagens/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VoucherIdRoute = VoucherIdRouteImport.update({
+  id: '/voucher/$id',
+  path: '/voucher/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HemodialisePacientesIndexRoute =
@@ -218,10 +218,10 @@ const HemodialisePacientesIndexRoute =
     path: '/pacientes/',
     getParentRoute: () => HemodialiseRoute,
   } as any)
-const ViagensDataVeiculoIdRoute = ViagensDataVeiculoIdRouteImport.update({
-  id: '/viagens/$data/$veiculoId',
-  path: '/viagens/$data/$veiculoId',
-  getParentRoute: () => rootRouteImport,
+const HemodialisePacientesIdRoute = HemodialisePacientesIdRouteImport.update({
+  id: '/pacientes/$id',
+  path: '/pacientes/$id',
+  getParentRoute: () => HemodialiseRoute,
 } as any)
 const HemodialisePacientesNovoRoute =
   HemodialisePacientesNovoRouteImport.update({
@@ -229,10 +229,10 @@ const HemodialisePacientesNovoRoute =
     path: '/pacientes/novo',
     getParentRoute: () => HemodialiseRoute,
   } as any)
-const HemodialisePacientesIdRoute = HemodialisePacientesIdRouteImport.update({
-  id: '/pacientes/$id',
-  path: '/pacientes/$id',
-  getParentRoute: () => HemodialiseRoute,
+const ViagensDataVeiculoIdRoute = ViagensDataVeiculoIdRouteImport.update({
+  id: '/viagens/$data/$veiculoId',
+  path: '/viagens/$data/$veiculoId',
+  getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -500,130 +500,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/veiculos': {
-      id: '/veiculos'
-      path: '/veiculos'
-      fullPath: '/veiculos'
-      preLoaderRoute: typeof VeiculosRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/unidades': {
-      id: '/unidades'
-      path: '/unidades'
-      fullPath: '/unidades'
-      preLoaderRoute: typeof UnidadesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/signup': {
-      id: '/signup'
-      path: '/signup'
-      fullPath: '/signup'
-      preLoaderRoute: typeof SignupRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/relatorio': {
-      id: '/relatorio'
-      path: '/relatorio'
-      fullPath: '/relatorio'
-      preLoaderRoute: typeof RelatorioRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/pendente': {
-      id: '/pendente'
-      path: '/pendente'
-      fullPath: '/pendente'
-      preLoaderRoute: typeof PendenteRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/pacientes': {
-      id: '/pacientes'
-      path: '/pacientes'
-      fullPath: '/pacientes'
-      preLoaderRoute: typeof PacientesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/novo': {
-      id: '/novo'
-      path: '/novo'
-      fullPath: '/novo'
-      preLoaderRoute: typeof NovoRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/municipal': {
-      id: '/municipal'
-      path: '/municipal'
-      fullPath: '/municipal'
-      preLoaderRoute: typeof MunicipalRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/motoristas': {
-      id: '/motoristas'
-      path: '/motoristas'
-      fullPath: '/motoristas'
-      preLoaderRoute: typeof MotoristasRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/login': {
-      id: '/login'
-      path: '/login'
-      fullPath: '/login'
-      preLoaderRoute: typeof LoginRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/historico-utilizacao': {
-      id: '/historico-utilizacao'
-      path: '/historico-utilizacao'
-      fullPath: '/historico-utilizacao'
-      preLoaderRoute: typeof HistoricoUtilizacaoRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/hemodialise': {
-      id: '/hemodialise'
-      path: '/hemodialise'
-      fullPath: '/hemodialise'
-      preLoaderRoute: typeof HemodialiseRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/diarias': {
-      id: '/diarias'
-      path: '/diarias'
-      fullPath: '/diarias'
-      preLoaderRoute: typeof DiariasRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/ceps': {
-      id: '/ceps'
-      path: '/ceps'
-      fullPath: '/ceps'
-      preLoaderRoute: typeof CepsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/base': {
-      id: '/base'
-      path: '/base'
-      fullPath: '/base'
-      preLoaderRoute: typeof BaseRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/atendimento': {
-      id: '/atendimento'
-      path: '/atendimento'
-      fullPath: '/atendimento'
-      preLoaderRoute: typeof AtendimentoRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/agendar-guiado': {
-      id: '/agendar-guiado'
-      path: '/agendar-guiado'
-      fullPath: '/agendar-guiado'
-      preLoaderRoute: typeof AgendarGuiadoRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/agendados-do-dia': {
-      id: '/agendados-do-dia'
-      path: '/agendados-do-dia'
-      fullPath: '/agendados-do-dia'
-      preLoaderRoute: typeof AgendadosDoDiaRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/agenda': {
@@ -633,95 +514,130 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AgendaRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/agendados-do-dia': {
+      id: '/agendados-do-dia'
+      path: '/agendados-do-dia'
+      fullPath: '/agendados-do-dia'
+      preLoaderRoute: typeof AgendadosDoDiaRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/viagens/': {
-      id: '/viagens/'
-      path: '/viagens'
-      fullPath: '/viagens/'
-      preLoaderRoute: typeof ViagensIndexRouteImport
+    '/agendar-guiado': {
+      id: '/agendar-guiado'
+      path: '/agendar-guiado'
+      fullPath: '/agendar-guiado'
+      preLoaderRoute: typeof AgendarGuiadoRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/municipal/': {
-      id: '/municipal/'
-      path: '/'
-      fullPath: '/municipal/'
-      preLoaderRoute: typeof MunicipalIndexRouteImport
-      parentRoute: typeof MunicipalRoute
-    }
-    '/hemodialise/': {
-      id: '/hemodialise/'
-      path: '/'
-      fullPath: '/hemodialise/'
-      preLoaderRoute: typeof HemodialiseIndexRouteImport
-      parentRoute: typeof HemodialiseRoute
-    }
-    '/voucher/$id': {
-      id: '/voucher/$id'
-      path: '/voucher/$id'
-      fullPath: '/voucher/$id'
-      preLoaderRoute: typeof VoucherIdRouteImport
+    '/atendimento': {
+      id: '/atendimento'
+      path: '/atendimento'
+      fullPath: '/atendimento'
+      preLoaderRoute: typeof AtendimentoRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/municipal/viagens': {
-      id: '/municipal/viagens'
-      path: '/viagens'
-      fullPath: '/municipal/viagens'
-      preLoaderRoute: typeof MunicipalViagensRouteImport
-      parentRoute: typeof MunicipalRoute
+    '/base': {
+      id: '/base'
+      path: '/base'
+      fullPath: '/base'
+      preLoaderRoute: typeof BaseRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/municipal/relatorios': {
-      id: '/municipal/relatorios'
-      path: '/relatorios'
-      fullPath: '/municipal/relatorios'
-      preLoaderRoute: typeof MunicipalRelatoriosRouteImport
-      parentRoute: typeof MunicipalRoute
+    '/ceps': {
+      id: '/ceps'
+      path: '/ceps'
+      fullPath: '/ceps'
+      preLoaderRoute: typeof CepsRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/municipal/novo': {
-      id: '/municipal/novo'
+    '/diarias': {
+      id: '/diarias'
+      path: '/diarias'
+      fullPath: '/diarias'
+      preLoaderRoute: typeof DiariasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hemodialise': {
+      id: '/hemodialise'
+      path: '/hemodialise'
+      fullPath: '/hemodialise'
+      preLoaderRoute: typeof HemodialiseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/historico-utilizacao': {
+      id: '/historico-utilizacao'
+      path: '/historico-utilizacao'
+      fullPath: '/historico-utilizacao'
+      preLoaderRoute: typeof HistoricoUtilizacaoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/motoristas': {
+      id: '/motoristas'
+      path: '/motoristas'
+      fullPath: '/motoristas'
+      preLoaderRoute: typeof MotoristasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/municipal': {
+      id: '/municipal'
+      path: '/municipal'
+      fullPath: '/municipal'
+      preLoaderRoute: typeof MunicipalRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/novo': {
+      id: '/novo'
       path: '/novo'
-      fullPath: '/municipal/novo'
-      preLoaderRoute: typeof MunicipalNovoRouteImport
-      parentRoute: typeof MunicipalRoute
-    }
-    '/hemodialise/transportes': {
-      id: '/hemodialise/transportes'
-      path: '/transportes'
-      fullPath: '/hemodialise/transportes'
-      preLoaderRoute: typeof HemodialiseTransportesRouteImport
-      parentRoute: typeof HemodialiseRoute
-    }
-    '/hemodialise/relatorios': {
-      id: '/hemodialise/relatorios'
-      path: '/relatorios'
-      fullPath: '/hemodialise/relatorios'
-      preLoaderRoute: typeof HemodialiseRelatoriosRouteImport
-      parentRoute: typeof HemodialiseRoute
-    }
-    '/hemodialise/gerar': {
-      id: '/hemodialise/gerar'
-      path: '/gerar'
-      fullPath: '/hemodialise/gerar'
-      preLoaderRoute: typeof HemodialiseGerarRouteImport
-      parentRoute: typeof HemodialiseRoute
-    }
-    '/conta/senha': {
-      id: '/conta/senha'
-      path: '/conta/senha'
-      fullPath: '/conta/senha'
-      preLoaderRoute: typeof ContaSenhaRouteImport
+      fullPath: '/novo'
+      preLoaderRoute: typeof NovoRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin/usuarios': {
-      id: '/admin/usuarios'
-      path: '/admin/usuarios'
-      fullPath: '/admin/usuarios'
-      preLoaderRoute: typeof AdminUsuariosRouteImport
+    '/pacientes': {
+      id: '/pacientes'
+      path: '/pacientes'
+      fullPath: '/pacientes'
+      preLoaderRoute: typeof PacientesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pendente': {
+      id: '/pendente'
+      path: '/pendente'
+      fullPath: '/pendente'
+      preLoaderRoute: typeof PendenteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/relatorio': {
+      id: '/relatorio'
+      path: '/relatorio'
+      fullPath: '/relatorio'
+      preLoaderRoute: typeof RelatorioRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/signup': {
+      id: '/signup'
+      path: '/signup'
+      fullPath: '/signup'
+      preLoaderRoute: typeof SignupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/unidades': {
+      id: '/unidades'
+      path: '/unidades'
+      fullPath: '/unidades'
+      preLoaderRoute: typeof UnidadesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/veiculos': {
+      id: '/veiculos'
+      path: '/veiculos'
+      fullPath: '/veiculos'
+      preLoaderRoute: typeof VeiculosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/profissionais': {
@@ -731,25 +647,95 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminProfissionaisRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/usuarios': {
+      id: '/admin/usuarios'
+      path: '/admin/usuarios'
+      fullPath: '/admin/usuarios'
+      preLoaderRoute: typeof AdminUsuariosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/conta/senha': {
+      id: '/conta/senha'
+      path: '/conta/senha'
+      fullPath: '/conta/senha'
+      preLoaderRoute: typeof ContaSenhaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hemodialise/': {
+      id: '/hemodialise/'
+      path: '/'
+      fullPath: '/hemodialise/'
+      preLoaderRoute: typeof HemodialiseIndexRouteImport
+      parentRoute: typeof HemodialiseRoute
+    }
+    '/hemodialise/gerar': {
+      id: '/hemodialise/gerar'
+      path: '/gerar'
+      fullPath: '/hemodialise/gerar'
+      preLoaderRoute: typeof HemodialiseGerarRouteImport
+      parentRoute: typeof HemodialiseRoute
+    }
+    '/hemodialise/relatorios': {
+      id: '/hemodialise/relatorios'
+      path: '/relatorios'
+      fullPath: '/hemodialise/relatorios'
+      preLoaderRoute: typeof HemodialiseRelatoriosRouteImport
+      parentRoute: typeof HemodialiseRoute
+    }
+    '/hemodialise/transportes': {
+      id: '/hemodialise/transportes'
+      path: '/transportes'
+      fullPath: '/hemodialise/transportes'
+      preLoaderRoute: typeof HemodialiseTransportesRouteImport
+      parentRoute: typeof HemodialiseRoute
+    }
+    '/municipal/': {
+      id: '/municipal/'
+      path: '/'
+      fullPath: '/municipal/'
+      preLoaderRoute: typeof MunicipalIndexRouteImport
+      parentRoute: typeof MunicipalRoute
+    }
+    '/municipal/novo': {
+      id: '/municipal/novo'
+      path: '/novo'
+      fullPath: '/municipal/novo'
+      preLoaderRoute: typeof MunicipalNovoRouteImport
+      parentRoute: typeof MunicipalRoute
+    }
+    '/municipal/relatorios': {
+      id: '/municipal/relatorios'
+      path: '/relatorios'
+      fullPath: '/municipal/relatorios'
+      preLoaderRoute: typeof MunicipalRelatoriosRouteImport
+      parentRoute: typeof MunicipalRoute
+    }
+    '/municipal/viagens': {
+      id: '/municipal/viagens'
+      path: '/viagens'
+      fullPath: '/municipal/viagens'
+      preLoaderRoute: typeof MunicipalViagensRouteImport
+      parentRoute: typeof MunicipalRoute
+    }
+    '/viagens/': {
+      id: '/viagens/'
+      path: '/viagens'
+      fullPath: '/viagens/'
+      preLoaderRoute: typeof ViagensIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/voucher/$id': {
+      id: '/voucher/$id'
+      path: '/voucher/$id'
+      fullPath: '/voucher/$id'
+      preLoaderRoute: typeof VoucherIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/hemodialise/pacientes/': {
       id: '/hemodialise/pacientes/'
       path: '/pacientes'
       fullPath: '/hemodialise/pacientes/'
       preLoaderRoute: typeof HemodialisePacientesIndexRouteImport
-      parentRoute: typeof HemodialiseRoute
-    }
-    '/viagens/$data/$veiculoId': {
-      id: '/viagens/$data/$veiculoId'
-      path: '/viagens/$data/$veiculoId'
-      fullPath: '/viagens/$data/$veiculoId'
-      preLoaderRoute: typeof ViagensDataVeiculoIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/hemodialise/pacientes/novo': {
-      id: '/hemodialise/pacientes/novo'
-      path: '/pacientes/novo'
-      fullPath: '/hemodialise/pacientes/novo'
-      preLoaderRoute: typeof HemodialisePacientesNovoRouteImport
       parentRoute: typeof HemodialiseRoute
     }
     '/hemodialise/pacientes/$id': {
@@ -758,6 +744,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/hemodialise/pacientes/$id'
       preLoaderRoute: typeof HemodialisePacientesIdRouteImport
       parentRoute: typeof HemodialiseRoute
+    }
+    '/hemodialise/pacientes/novo': {
+      id: '/hemodialise/pacientes/novo'
+      path: '/pacientes/novo'
+      fullPath: '/hemodialise/pacientes/novo'
+      preLoaderRoute: typeof HemodialisePacientesNovoRouteImport
+      parentRoute: typeof HemodialiseRoute
+    }
+    '/viagens/$data/$veiculoId': {
+      id: '/viagens/$data/$veiculoId'
+      path: '/viagens/$data/$veiculoId'
+      fullPath: '/viagens/$data/$veiculoId'
+      preLoaderRoute: typeof ViagensDataVeiculoIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
   }
 }
