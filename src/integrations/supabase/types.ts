@@ -93,8 +93,6 @@ export type Database = {
           restricao_veiculo: string
           status: Database["public"]["Enums"]["agendamento_status"]
           telefone: string
-          telefone_viagem: string | null
-          ponto_referencia_embarque: string | null
           tipo_atendimento_municipal: string | null
           tipo_transporte: string
           unidade_destino: string
@@ -159,8 +157,6 @@ export type Database = {
           restricao_veiculo?: string
           status?: Database["public"]["Enums"]["agendamento_status"]
           telefone: string
-          telefone_viagem?: string | null
-          ponto_referencia_embarque?: string | null
           tipo_atendimento_municipal?: string | null
           tipo_transporte?: string
           unidade_destino: string
@@ -225,8 +221,6 @@ export type Database = {
           restricao_veiculo?: string
           status?: Database["public"]["Enums"]["agendamento_status"]
           telefone?: string
-          telefone_viagem?: string | null
-          ponto_referencia_embarque?: string | null
           tipo_atendimento_municipal?: string | null
           tipo_transporte?: string
           unidade_destino?: string
