@@ -9,6 +9,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatarCEP, normNome } from "./unidades";
 import { bairroLocalEmbarque, textoLocalEmbarque } from "./localEmbarque";
 
+// Campos opcionais de viagem podem existir antes da atualização dos tipos gerados.
+type PacienteFolhaSaida = Viagem["pacientes"][number] & {
+  telefone_viagem?: string | null;
+  ponto_referencia_embarque?: string | null;
+};
 
 /**
  * Folha de Saída do Motorista (PDF) — SMS Barra do Piraí
@@ -141,7 +146,7 @@ export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
   const temEspecial = pacientes.some(temAtencaoOperacional);
 
   // ------------------- Montagem das linhas (uma linha por agendamento) -------------------
-  const bodyAll: string[][] = pacientes.map((r, i) => {
+  const bodyAll: string[][] = pacientes.map((r: PacienteFolhaSaida, i) => {
     const acomp = getAcompanhantes(r);
     const enderecoResidencial = [r.logradouro, r.numero, r.complemento]
       .filter(Boolean)
