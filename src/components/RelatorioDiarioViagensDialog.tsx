@@ -59,13 +59,13 @@ export function RelatorioDiarioViagensDialog({ dataInicial, onClose }: Props) {
             <Eye className="h-4 w-4" /> {visualizar ? "Ocultar" : "Visualizar"}
           </button>
           <button
-            onClick={() => gerarRelatorioDiarioPDF(rel)}
+            onClick={() => gerarRelatorioDaMesaPDF(rel)}
             className="inline-flex items-center gap-2 h-9 px-3 rounded border text-sm font-semibold hover:bg-muted"
           >
             <FileDown className="h-4 w-4" /> Baixar PDF
           </button>
           <button
-            onClick={() => gerarRelatorioDiarioExcel(rel)}
+            onClick={() => gerarRelatorioDaMesaExcel(rel)}
             className="inline-flex items-center gap-2 h-9 px-3 rounded bg-success text-success-foreground text-sm font-semibold hover:opacity-90"
           >
             <Download className="h-4 w-4" /> Baixar Excel
