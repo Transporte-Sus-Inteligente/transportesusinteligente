@@ -321,6 +321,7 @@ export type LinhaRelatorioMesa = {
   paciente: string;
   horarioSaida: string;
   localEmbarque: string;
+  telefone: string;
 };
 
 export type GrupoRelatorioMesa = {
@@ -386,6 +387,10 @@ export function montarRelatorioDaMesa(data: string, viagens: Viagem[]): Relatori
         paciente: up(paciente.nome_paciente) || "—",
         horarioSaida,
         localEmbarque: localEmbarqueDaMesa(paciente),
+        telefone:
+          String((paciente as typeof paciente & { telefone_viagem?: string | null }).telefone_viagem ?? "").trim() ||
+          String(paciente.telefone ?? "").trim() ||
+          "—",
       });
     }
   }
@@ -463,11 +468,12 @@ export function gerarRelatorioDaMesaPDF(rel: RelatorioMesa) {
       startY: y + 19,
       // Reserva o topo das páginas de continuação para repetir a identificação do grupo.
       margin: { top: 48, left: margin, right: margin, bottom: margin },
-      head: [["PACIENTE", "HORÁRIO DE SAÍDA", "LOCAL DE EMBARQUE", "REGISTRO DO ATENDENTE"]],
+      head: [["PACIENTE", "HORÁRIO DE SAÍDA", "LOCAL DE EMBARQUE", "TELEFONE", "REGISTRO DO ATENDENTE"]],
       body: grupo.pacientes.map((p) => [
         p.paciente,
         p.horarioSaida,
         p.localEmbarque,
+        p.telefone,
         "",
       ]),
       rowPageBreak: "avoid",
@@ -483,10 +489,11 @@ export function gerarRelatorioDaMesaPDF(rel: RelatorioMesa) {
       },
       headStyles: { fillColor: [230, 230, 230], textColor: 20, fontStyle: "bold" },
       columnStyles: {
-        0: { cellWidth: 43 },
-        1: { cellWidth: 20, halign: "center" },
-        2: { cellWidth: 75 },
-        3: { cellWidth: 52 },
+        0: { cellWidth: 42 },
+        1: { cellWidth: 18, halign: "center" },
+        2: { cellWidth: 62 },
+        3: { cellWidth: 30 },
+        4: { cellWidth: 38 },
       },
       didDrawPage: () => {
         cabecalhoRelatorioMesa(doc, rel.data);
