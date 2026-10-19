@@ -328,6 +328,7 @@ export type GrupoRelatorioMesa = {
   motorista: string;
   veiculo: string;
   placa: string;
+  destino: string;
   horarioInicial: string;
   pacientes: LinhaRelatorioMesa[];
 };
@@ -349,7 +350,7 @@ function localEmbarqueDaMesa(p: Viagem["pacientes"][number]): string {
 }
 
 export function montarRelatorioDaMesa(data: string, viagens: Viagem[]): RelatorioMesa {
-  const grupos = new Map<string, GrupoRelatorioMesa & { ids: Set<string> }>();
+  const grupos = new Map<string, GrupoRelatorioMesa & { ids: Set<string>; destinos: Set<string> }>();
 
   for (const viagem of viagens) {
     const motorista = motoristaDaViagem(viagem);
@@ -363,14 +364,19 @@ export function montarRelatorioDaMesa(data: string, viagens: Viagem[]): Relatori
         motorista,
         veiculo: up(viagem.veiculo_nome) || "—",
         placa: up(viagem.veiculo_placa) || "—",
+        destino: "",
         horarioInicial: "",
         pacientes: [],
         ids: new Set<string>(),
+        destinos: new Set<string>(),
       };
       grupos.set(idGrupo, grupo);
     }
 
     for (const paciente of viagem.pacientes) {
+      const destino = up(paciente.municipio_destino);
+      if (destino) grupo.destinos.add(destino);
+
       if (grupo.ids.has(paciente.id)) continue;
       grupo.ids.add(paciente.id);
 
@@ -384,7 +390,8 @@ export function montarRelatorioDaMesa(data: string, viagens: Viagem[]): Relatori
     }
   }
 
-  const resultado = [...grupos.values()].map(({ ids: _ids, ...grupo }) => {
+  const resultado = [...grupos.values()].map(({ ids: _ids, destinos, ...grupo }) => {
+    grupo.destino = [...destinos].join(" / ") || "—";
     grupo.pacientes.sort(
       (a, b) =>
         a.horarioSaida.localeCompare(b.horarioSaida) ||
@@ -433,7 +440,7 @@ export function gerarRelatorioDaMesaPDF(rel: RelatorioMesa) {
   }
 
   for (const grupo of rel.grupos) {
-    if (y + 30 > pageHeight - margin) {
+    if (y + 35 > pageHeight - margin) {
       doc.addPage();
       cabecalhoRelatorioMesa(doc, rel.data);
       y = 27;
@@ -444,9 +451,10 @@ export function gerarRelatorioDaMesaPDF(rel: RelatorioMesa) {
     doc.text(`MOTORISTA: ${grupo.motorista}`, margin, y);
     doc.text(`VEÍCULO: ${grupo.veiculo}`, margin, y + 5);
     doc.text(`PLACA: ${grupo.placa}`, margin, y + 10);
+    doc.text(`DESTINO: ${grupo.destino}`, margin, y + 15);
 
     autoTable(doc, {
-      startY: y + 14,
+      startY: y + 19,
       margin: { top: 27, left: margin, right: margin, bottom: margin },
       head: [["PACIENTE", "HORÁRIO DE SAÍDA", "LOCAL DE EMBARQUE", "REGISTRO DO ATENDENTE"]],
       body: grupo.pacientes.map((p) => [
@@ -486,6 +494,7 @@ export function gerarRelatorioDaMesaExcel(rel: RelatorioMesa) {
     "MOTORISTA",
     "VEÍCULO",
     "PLACA",
+    "DESTINO",
     "PACIENTE",
     "HORÁRIO DE SAÍDA",
     "LOCAL DE EMBARQUE",
@@ -499,6 +508,7 @@ export function gerarRelatorioDaMesaExcel(rel: RelatorioMesa) {
         grupo.motorista,
         grupo.veiculo,
         grupo.placa,
+        grupo.destino,
         paciente.paciente,
         paciente.horarioSaida,
         paciente.localEmbarque,
@@ -507,10 +517,10 @@ export function gerarRelatorioDaMesaExcel(rel: RelatorioMesa) {
     }
   });
 
-  if (rel.grupos.length === 0) aoa.push(["", "", "", "", "", "", ""]);
+  if (rel.grupos.length === 0) aoa.push(["", "", "", "", "", "", "", ""]);
 
   const ws = XLSX.utils.aoa_to_sheet(aoa);
-  ws["!cols"] = [28, 28, 14, 34, 20, 52, 48].map((wch) => ({ wch }));
+  ws["!cols"] = [28, 28, 14, 30, 34, 20, 52, 48].map((wch) => ({ wch }));
   ws["!freeze"] = { xSplit: 0, ySplit: 1 };
   ws["!autofilter"] = {
     ref: XLSX.utils.encode_range({
