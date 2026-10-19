@@ -339,6 +339,15 @@ export type RelatorioMesa = {
   grupos: GrupoRelatorioMesa[];
 };
 
+function formatarTelefoneMesa(valor: string): string {
+  const digitos = valor.replace(/\D/g, "");
+  if (digitos.length === 11) return `(${digitos.slice(0, 2)}) ${digitos.slice(2, 7)}-${digitos.slice(7)}`;
+  if (digitos.length === 10) return `(${digitos.slice(0, 2)}) ${digitos.slice(2, 6)}-${digitos.slice(6)}`;
+  if (digitos.length === 9) return `${digitos.slice(0, 5)}-${digitos.slice(5)}`;
+  if (digitos.length === 8) return `${digitos.slice(0, 4)}-${digitos.slice(4)}`;
+  return valor;
+}
+
 function localEmbarqueDaMesa(p: Viagem["pacientes"][number]): string {
   const local = String(p.local_embarque ?? "").trim().toLowerCase();
 
@@ -387,10 +396,13 @@ export function montarRelatorioDaMesa(data: string, viagens: Viagem[]): Relatori
         paciente: up(paciente.nome_paciente) || "—",
         horarioSaida,
         localEmbarque: localEmbarqueDaMesa(paciente),
-        telefone:
-          String((paciente as typeof paciente & { telefone_viagem?: string | null }).telefone_viagem ?? "").trim() ||
-          String(paciente.telefone ?? "").trim() ||
-          "—",
+        telefone: formatarTelefoneMesa(
+          String(
+            (paciente as typeof paciente & { telefone_viagem?: string | null }).telefone_viagem ||
+              paciente.telefone ||
+              "",
+          ).trim(),
+        ),
       });
     }
   }

@@ -160,6 +160,8 @@ export async function agruparViagens(rows: Agendamento[], veiculos: Veiculo[]): 
         nome_paciente: p.nome,
         cpf: p.cpf,
         telefone: p.telefone || "",
+        telefone_viagem:
+          (a as Agendamento & { telefone_viagem?: string | null }).telefone_viagem ?? null,
         logradouro: p.logradouro,
         numero: p.numero,
         complemento: p.complemento,
