@@ -440,22 +440,28 @@ export function gerarRelatorioDaMesaPDF(rel: RelatorioMesa) {
   }
 
   for (const grupo of rel.grupos) {
-    if (y + 35 > pageHeight - margin) {
+    // Reserve espaço para os dados do grupo, o cabeçalho da tabela e linhas de pacientes.
+    if (y + 50 > pageHeight - margin) {
       doc.addPage();
       cabecalhoRelatorioMesa(doc, rel.data);
       y = 27;
     }
 
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(9);
-    doc.text(`MOTORISTA: ${grupo.motorista}`, margin, y);
-    doc.text(`VEÍCULO: ${grupo.veiculo}`, margin, y + 5);
-    doc.text(`PLACA: ${grupo.placa}`, margin, y + 10);
-    doc.text(`DESTINO: ${grupo.destino}`, margin, y + 15);
+    const desenharIdentificacaoGrupo = (topo: number) => {
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(9);
+      doc.text(`MOTORISTA: ${grupo.motorista}`, margin, topo);
+      doc.text(`VEÍCULO: ${grupo.veiculo}`, margin, topo + 5);
+      doc.text(`PLACA: ${grupo.placa}`, margin, topo + 10);
+      doc.text(`DESTINO: ${grupo.destino}`, margin, topo + 15);
+    };
+
+    desenharIdentificacaoGrupo(y);
 
     autoTable(doc, {
       startY: y + 19,
-      margin: { top: 27, left: margin, right: margin, bottom: margin },
+      // Reserva o topo das páginas de continuação para repetir a identificação do grupo.
+      margin: { top: 48, left: margin, right: margin, bottom: margin },
       head: [["PACIENTE", "HORÁRIO DE SAÍDA", "LOCAL DE EMBARQUE", "REGISTRO DO ATENDENTE"]],
       body: grupo.pacientes.map((p) => [
         p.paciente,
@@ -463,6 +469,7 @@ export function gerarRelatorioDaMesaPDF(rel: RelatorioMesa) {
         p.localEmbarque,
         "",
       ]),
+      rowPageBreak: "avoid",
       styles: {
         fontSize: 8,
         cellPadding: 2,
@@ -480,7 +487,12 @@ export function gerarRelatorioDaMesaPDF(rel: RelatorioMesa) {
         2: { cellWidth: 88 },
         3: { cellWidth: 112 },
       },
-      didDrawPage: () => cabecalhoRelatorioMesa(doc, rel.data),
+      didDrawPage: (hookData) => {
+        cabecalhoRelatorioMesa(doc, rel.data);
+        if (hookData.pageNumber > 1) {
+          desenharIdentificacaoGrupo(27);
+        }
+      },
     });
 
     y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 7;
