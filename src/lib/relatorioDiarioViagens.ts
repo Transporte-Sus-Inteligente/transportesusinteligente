@@ -426,8 +426,8 @@ function cabecalhoRelatorioMesa(doc: jsPDF, data: string) {
 }
 
 export function gerarRelatorioDaMesaPDF(rel: RelatorioMesa) {
-  const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
-  const margin = 12;
+  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  const margin = 10;
   const pageHeight = doc.internal.pageSize.getHeight();
 
   cabecalhoRelatorioMesa(doc, rel.data);
@@ -440,7 +440,7 @@ export function gerarRelatorioDaMesaPDF(rel: RelatorioMesa) {
   }
 
   for (const grupo of rel.grupos) {
-    // Reserve espaço para os dados do grupo, o cabeçalho da tabela e linhas de pacientes.
+    // Reserva espaço para a identificação, o cabeçalho da tabela e linhas de pacientes.
     if (y + 50 > pageHeight - margin) {
       doc.addPage();
       cabecalhoRelatorioMesa(doc, rel.data);
@@ -458,6 +458,7 @@ export function gerarRelatorioDaMesaPDF(rel: RelatorioMesa) {
 
     desenharIdentificacaoGrupo(y);
 
+    const paginaInicialTabela = doc.getNumberOfPages();
     autoTable(doc, {
       startY: y + 19,
       // Reserva o topo das páginas de continuação para repetir a identificação do grupo.
@@ -482,14 +483,14 @@ export function gerarRelatorioDaMesaPDF(rel: RelatorioMesa) {
       },
       headStyles: { fillColor: [230, 230, 230], textColor: 20, fontStyle: "bold" },
       columnStyles: {
-        0: { cellWidth: 46 },
-        1: { cellWidth: 24, halign: "center" },
-        2: { cellWidth: 88 },
-        3: { cellWidth: 112 },
+        0: { cellWidth: 43 },
+        1: { cellWidth: 20, halign: "center" },
+        2: { cellWidth: 75 },
+        3: { cellWidth: 52 },
       },
-      didDrawPage: (hookData) => {
+      didDrawPage: () => {
         cabecalhoRelatorioMesa(doc, rel.data);
-        if (hookData.pageNumber > 1) {
+        if (doc.getNumberOfPages() > paginaInicialTabela) {
           desenharIdentificacaoGrupo(27);
         }
       },
