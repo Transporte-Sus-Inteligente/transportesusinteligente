@@ -90,6 +90,7 @@ export function RelatorioDiarioViagensDialog({ dataInicial, onClose }: Props) {
                   <p><strong>Motorista:</strong> {grupo.motorista}</p>
                   <p><strong>Veículo:</strong> {grupo.veiculo}</p>
                   <p><strong>Placa:</strong> {grupo.placa}</p>
+                  <p><strong>Destino:</strong> {grupo.destino}</p>
                 </div>
                 <div className="overflow-auto">
                   <table className="w-full min-w-[720px] text-xs">
