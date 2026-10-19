@@ -6,6 +6,11 @@ import { getAcompanhantes } from "./agendamentos";
 import { motoristaEhObrigatorio, type Veiculo } from "./veiculos";
 import { hhmm, rotuloMotorista, type UtilizacaoExtra } from "./utilizacoesExtras";
 import type { Viagem } from "./viagens";
+import {
+  TEXTO_EMBARQUE_LEGADO,
+  TEXTO_EMBARQUE_POLO,
+  TEXTO_EMBARQUE_PRACA,
+} from "./localEmbarque";
 
 // ============================================================
 // RELATÓRIO DIÁRIO DE VIAGENS (gerencial, uma linha por viagem)
@@ -307,4 +312,214 @@ export function gerarRelatorioDiarioExcel(rel: RelatorioDiarioViagens) {
   XLSX.utils.book_append_sheet(wb, wsResumo, "Resumo");
 
   XLSX.writeFile(wb, nomeArquivo(rel.data, "xlsx"));
+}
+
+// ---------------- Relatório da Mesa ----------------
+
+export type LinhaRelatorioMesa = {
+  id: string;
+  paciente: string;
+  horarioSaida: string;
+  localEmbarque: string;
+};
+
+export type GrupoRelatorioMesa = {
+  id: string;
+  motorista: string;
+  veiculo: string;
+  placa: string;
+  horarioInicial: string;
+  pacientes: LinhaRelatorioMesa[];
+};
+
+export type RelatorioMesa = {
+  data: string;
+  grupos: GrupoRelatorioMesa[];
+};
+
+function localEmbarqueDaMesa(p: Viagem["pacientes"][number]): string {
+  const local = String(p.local_embarque ?? "").trim().toLowerCase();
+
+  if (local === "praca") return TEXTO_EMBARQUE_PRACA;
+  if (local === "polo") return TEXTO_EMBARQUE_POLO;
+  if (local === "praca_polo") return TEXTO_EMBARQUE_LEGADO;
+
+  const endereco = [p.logradouro, p.numero].filter(Boolean).join(", ");
+  return endereco ? `RESIDÊNCIA - ${up(endereco)}` : "RESIDÊNCIA";
+}
+
+export function montarRelatorioDaMesa(data: string, viagens: Viagem[]): RelatorioMesa {
+  const grupos = new Map<string, GrupoRelatorioMesa & { ids: Set<string> }>();
+
+  for (const viagem of viagens) {
+    const motorista = motoristaDaViagem(viagem);
+    const chaveMotorista = viagem.motorista_ref || motorista;
+    const idGrupo = `${viagem.veiculo_id}|${chaveMotorista}`;
+    let grupo = grupos.get(idGrupo);
+
+    if (!grupo) {
+      grupo = {
+        id: idGrupo,
+        motorista,
+        veiculo: up(viagem.veiculo_nome) || "—",
+        placa: up(viagem.veiculo_placa) || "—",
+        horarioInicial: "",
+        pacientes: [],
+        ids: new Set<string>(),
+      };
+      grupos.set(idGrupo, grupo);
+    }
+
+    for (const paciente of viagem.pacientes) {
+      if (grupo.ids.has(paciente.id)) continue;
+      grupo.ids.add(paciente.id);
+
+      const horarioSaida = hhmm(paciente.horario_saida || viagem.horario_saida);
+      grupo.pacientes.push({
+        id: paciente.id,
+        paciente: up(paciente.nome_paciente) || "—",
+        horarioSaida,
+        localEmbarque: localEmbarqueDaMesa(paciente),
+      });
+    }
+  }
+
+  const resultado = [...grupos.values()].map(({ ids: _ids, ...grupo }) => {
+    grupo.pacientes.sort(
+      (a, b) =>
+        a.horarioSaida.localeCompare(b.horarioSaida) ||
+        a.paciente.localeCompare(b.paciente, "pt-BR"),
+    );
+    grupo.horarioInicial = grupo.pacientes[0]?.horarioSaida ?? "";
+    return grupo;
+  });
+
+  resultado.sort(
+    (a, b) =>
+      a.horarioInicial.localeCompare(b.horarioInicial) ||
+      a.motorista.localeCompare(b.motorista, "pt-BR") ||
+      a.veiculo.localeCompare(b.veiculo, "pt-BR"),
+  );
+
+  return { data, grupos: resultado };
+}
+
+function nomeArquivoMesa(data: string, ext: string) {
+  const [y, m, d] = data.split("-");
+  return `Relatorio_da_Mesa_${d}-${m}-${y}.${ext}`;
+}
+
+function cabecalhoRelatorioMesa(doc: jsPDF, data: string) {
+  const pageWidth = doc.internal.pageSize.getWidth();
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(14);
+  doc.text("RELATÓRIO DA MESA", pageWidth / 2, 11, { align: "center" });
+  doc.setFontSize(10);
+  doc.text(`DATA: ${formatarDataBR(data)}`, pageWidth / 2, 18, { align: "center" });
+}
+
+export function gerarRelatorioDaMesaPDF(rel: RelatorioMesa) {
+  const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+  const margin = 12;
+  const pageHeight = doc.internal.pageSize.getHeight();
+
+  cabecalhoRelatorioMesa(doc, rel.data);
+  let y = 27;
+
+  if (rel.grupos.length === 0) {
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
+    doc.text("Nenhum paciente associado a viagens nesta data.", margin, y);
+  }
+
+  for (const grupo of rel.grupos) {
+    if (y + 30 > pageHeight - margin) {
+      doc.addPage();
+      cabecalhoRelatorioMesa(doc, rel.data);
+      y = 27;
+    }
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9);
+    doc.text(`MOTORISTA: ${grupo.motorista}`, margin, y);
+    doc.text(`VEÍCULO: ${grupo.veiculo}`, margin, y + 5);
+    doc.text(`PLACA: ${grupo.placa}`, margin, y + 10);
+
+    autoTable(doc, {
+      startY: y + 14,
+      margin: { top: 27, left: margin, right: margin, bottom: margin },
+      head: [["PACIENTE", "HORÁRIO DE SAÍDA", "LOCAL DE EMBARQUE", "REGISTRO DO ATENDENTE"]],
+      body: grupo.pacientes.map((p) => [
+        p.paciente,
+        p.horarioSaida,
+        p.localEmbarque,
+        "",
+      ]),
+      styles: {
+        fontSize: 8,
+        cellPadding: 2,
+        minCellHeight: 10,
+        overflow: "linebreak",
+        textColor: 20,
+        lineColor: 120,
+        lineWidth: 0.1,
+        valign: "middle",
+      },
+      headStyles: { fillColor: [230, 230, 230], textColor: 20, fontStyle: "bold" },
+      columnStyles: {
+        0: { cellWidth: 46 },
+        1: { cellWidth: 24, halign: "center" },
+        2: { cellWidth: 88 },
+        3: { cellWidth: 112 },
+      },
+      didDrawPage: () => cabecalhoRelatorioMesa(doc, rel.data),
+    });
+
+    y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 7;
+  }
+
+  doc.save(nomeArquivoMesa(rel.data, "pdf"));
+}
+
+export function gerarRelatorioDaMesaExcel(rel: RelatorioMesa) {
+  const aoa: (string | number)[][] = [[
+    "MOTORISTA",
+    "VEÍCULO",
+    "PLACA",
+    "PACIENTE",
+    "HORÁRIO DE SAÍDA",
+    "LOCAL DE EMBARQUE",
+    "REGISTRO DO ATENDENTE",
+  ]];
+
+  rel.grupos.forEach((grupo, grupoIndex) => {
+    if (grupoIndex > 0) aoa.push(["", "", "", "", "", "", ""]);
+    for (const paciente of grupo.pacientes) {
+      aoa.push([
+        grupo.motorista,
+        grupo.veiculo,
+        grupo.placa,
+        paciente.paciente,
+        paciente.horarioSaida,
+        paciente.localEmbarque,
+        "",
+      ]);
+    }
+  });
+
+  if (rel.grupos.length === 0) aoa.push(["", "", "", "", "", "", ""]);
+
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws["!cols"] = [28, 28, 14, 34, 20, 52, 48].map((wch) => ({ wch }));
+  ws["!freeze"] = { xSplit: 0, ySplit: 1 };
+  ws["!autofilter"] = {
+    ref: XLSX.utils.encode_range({
+      s: { r: 0, c: 0 },
+      e: { r: Math.max(1, aoa.length - 1), c: 6 },
+    }),
+  };
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Relatório da Mesa");
+  XLSX.writeFile(wb, nomeArquivoMesa(rel.data, "xlsx"));
 }

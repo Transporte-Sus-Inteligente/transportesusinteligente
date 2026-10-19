@@ -3,13 +3,12 @@ import { useQuery } from "@tanstack/react-query";
 import { X, FileDown, Download, Eye } from "lucide-react";
 import { listarAgendamentos } from "@/lib/agendamentos";
 import { listarVeiculos } from "@/lib/veiculos";
-import { listarUtilizacoesExtras } from "@/lib/utilizacoesExtras";
 import { agruparViagens } from "@/lib/viagens";
 import { formatarDataBR } from "@/lib/exporters";
 import {
-  montarRelatorioDiario,
-  gerarRelatorioDiarioPDF,
-  gerarRelatorioDiarioExcel,
+  montarRelatorioDaMesa,
+  gerarRelatorioDaMesaPDF,
+  gerarRelatorioDaMesaExcel,
 } from "@/lib/relatorioDiarioViagens";
 
 type Props = {
@@ -24,26 +23,21 @@ export function RelatorioDiarioViagensDialog({ dataInicial, onClose }: Props) {
 
   const { data: rows = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
   const { data: veiculos = [] } = useQuery({ queryKey: ["veiculos"], queryFn: listarVeiculos });
-  const { data: extras = [] } = useQuery({
-    queryKey: ["utilizacoes-extras", data],
-    queryFn: () => listarUtilizacoesExtras({ data, incluirCanceladas: true }),
-  });
   const { data: viagens = [] } = useQuery({
     queryKey: ["viagens-agrupadas", data, rows, veiculos],
     queryFn: () => agruparViagens(rows.filter((r) => r.data_viagem === data), veiculos),
     enabled: rows.length > 0 && veiculos.length > 0,
   });
 
-  const rel = montarRelatorioDiario(data, viagens, extras, veiculos);
-  const r = rel.resumo;
+  const rel = montarRelatorioDaMesa(data, viagens);
 
   return (
     <div className="fixed inset-0 z-50 bg-black/50 flex items-start justify-center p-4 overflow-auto">
       <div className="bg-card rounded-xl border shadow-lg w-full max-w-6xl my-6">
         <div className="flex items-center justify-between px-5 py-3 border-b">
           <div>
-            <h2 className="font-semibold">Relatório Diário de Viagens</h2>
-            <p className="text-xs text-muted-foreground">Visão gerencial de todas as viagens e utilizações da frota do dia.</p>
+            <h2 className="font-semibold">Relatório da Mesa</h2>
+            <p className="text-xs text-muted-foreground">Relação de pacientes por motorista e veículo para registro dos atendentes.</p>
           </div>
           <button onClick={onClose} className="p-1 rounded hover:bg-muted" aria-label="Fechar">
             <X className="h-4 w-4" />
@@ -79,95 +73,47 @@ export function RelatorioDiarioViagensDialog({ dataInicial, onClose }: Props) {
         </div>
 
         {visualizar && (
-          <div className="p-5 space-y-6 text-sm">
+          <div className="p-5 space-y-5 text-sm">
             <p className="text-xs uppercase tracking-widest text-muted-foreground">
               Data: <strong className="text-foreground">{formatarDataBR(data)}</strong>
             </p>
 
-            <div className="overflow-auto rounded-lg border">
-              <table className="w-full text-xs">
-                <thead className="bg-muted/60">
-                  <tr>
-                    {["Nº", "Saída", "Retorno", "Veículo", "Placa", "Motorista", "Destino", "Unidades", "Pac.", "Pass.", "Situação", "Observação"].map((h) => (
-                      <th key={h} className="text-left px-2 py-1.5 border-b font-semibold whitespace-nowrap">{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rel.linhas.length === 0 && (
-                    <tr><td colSpan={12} className="px-2 py-6 text-center text-muted-foreground">Nenhuma viagem programada nesta data.</td></tr>
-                  )}
-                  {rel.linhas.map((l) => (
-                    <tr key={l.numero} className="border-b last:border-0">
-                      <td className="px-2 py-1.5 font-mono">{l.numero}</td>
-                      <td className="px-2 py-1.5 font-mono">{l.saida}</td>
-                      <td className="px-2 py-1.5 font-mono">{l.retorno}</td>
-                      <td className="px-2 py-1.5">{l.veiculo}</td>
-                      <td className="px-2 py-1.5 font-mono">{l.placa}</td>
-                      <td className="px-2 py-1.5 font-medium">{l.motorista}</td>
-                      <td className="px-2 py-1.5">{l.destino}</td>
-                      <td className="px-2 py-1.5">{l.unidades}</td>
-                      <td className="px-2 py-1.5 text-right tabular-nums">{l.pacientes}</td>
-                      <td className="px-2 py-1.5 text-right tabular-nums">{l.passageiros}</td>
-                      <td className="px-2 py-1.5">{l.situacao}</td>
-                      <td className="px-2 py-1.5 text-muted-foreground">{l.observacao}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            {rel.grupos.length === 0 && (
+              <p className="rounded-lg border p-6 text-center text-muted-foreground">
+                Nenhum paciente associado a viagens nesta data.
+              </p>
+            )}
 
-            {rel.extras.length > 0 && (
-              <div>
-                <h3 className="font-semibold text-sm mb-2">Outras utilizações da frota</h3>
-                <div className="overflow-auto rounded-lg border">
-                  <table className="w-full text-xs">
+            {rel.grupos.map((grupo) => (
+              <section key={grupo.id} className="overflow-hidden rounded-lg border">
+                <div className="grid gap-1 border-b bg-muted/30 px-3 py-2 text-xs sm:grid-cols-3">
+                  <p><strong>Motorista:</strong> {grupo.motorista}</p>
+                  <p><strong>Veículo:</strong> {grupo.veiculo}</p>
+                  <p><strong>Placa:</strong> {grupo.placa}</p>
+                </div>
+                <div className="overflow-auto">
+                  <table className="w-full min-w-[720px] text-xs">
                     <thead className="bg-muted/60">
                       <tr>
-                        {["Saída", "Retorno", "Veículo", "Motorista", "Finalidade", "Destino", "Situação"].map((h) => (
-                          <th key={h} className="text-left px-2 py-1.5 border-b font-semibold whitespace-nowrap">{h}</th>
+                        {["Paciente", "Horário de saída", "Local de embarque", "Registro do atendente"].map((h) => (
+                          <th key={h} className="whitespace-nowrap border-b px-2 py-2 text-left font-semibold">{h}</th>
                         ))}
                       </tr>
                     </thead>
                     <tbody>
-                      {rel.extras.map((e, i) => (
-                        <tr key={`${e.veiculo}-${e.saida}-${i}`} className="border-b last:border-0">
-                          <td className="px-2 py-1.5 font-mono">{e.saida}</td>
-                          <td className="px-2 py-1.5 font-mono">{e.retorno}</td>
-                          <td className="px-2 py-1.5">{e.veiculo}</td>
-                          <td className="px-2 py-1.5">{e.motorista}</td>
-                          <td className="px-2 py-1.5">{e.finalidade}</td>
-                          <td className="px-2 py-1.5">{e.destino}</td>
-                          <td className="px-2 py-1.5">{e.situacao}</td>
+                      {grupo.pacientes.map((paciente) => (
+                        <tr key={paciente.id} className="border-b last:border-0">
+                          <td className="px-2 py-2 font-medium">{paciente.paciente}</td>
+                          <td className="px-2 py-2 font-mono">{paciente.horarioSaida}</td>
+                          <td className="px-2 py-2">{paciente.localEmbarque}</td>
+                          <td className="h-9 px-2 py-2" aria-label="Espaço para registro do atendente"></td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
-              </div>
-            )}
-
-            <div>
-              <h3 className="font-semibold text-sm mb-2">Resumo do dia</h3>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
-                {[
-                  ["Total de viagens", r.totalViagens],
-                  ["Veículos utilizados", r.veiculosUtilizados],
-                  ["Pacientes", r.totalPacientes],
-                  ["Passageiros", r.totalPassageiros],
-                  ["Motorista nominal", r.viagensMotoristaNominal],
-                  ["Plantão", r.viagensPlantao],
-                  ["Motorista externo", r.viagensMotoristaExterno],
-                  ["Utilizações extras", r.utilizacoesExtras],
-                  ["Total de utilizações da frota", r.totalUtilizacoesFrota],
-                ].map(([label, valor]) => (
-                  <div key={String(label)} className="rounded border p-2">
-                    <div className="text-muted-foreground">{label}</div>
-                    <div className="font-bold text-base">{valor}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
+              </section>
+            ))}
           </div>
         )}
       </div>

@@ -152,9 +152,9 @@ function ViagensPage() {
             <button
               onClick={() => setRelatorioDia(true)}
               className="inline-flex items-center gap-2 h-9 px-3 rounded border text-sm font-semibold"
-              title="Relação gerencial de todas as viagens do dia (PDF/Excel)"
+              title="Relação de pacientes por motorista e veículo para registro dos atendentes (PDF/Excel)"
             >
-              <FileText className="h-4 w-4" /> Relatório do Dia
+              <FileText className="h-4 w-4" /> Relatório da Mesa
             </button>
 
           </div>
