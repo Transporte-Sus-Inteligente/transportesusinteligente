@@ -1,6 +1,6 @@
-# Hotfix de salvamento
+# Hotfix de registro de retorno
 
-- [x] Confirmar colunas no banco real, sem alterações de estrutura.
-- [x] Retirar campos ausentes dos dois payloads e da tela /novo.
-- [x] Validar dois salvamentos pela tela, gravação e permanência após recarregar.
-- [x] Verificar compilação e encerrar sem outras alterações.
+- [ ] Diagnosticar a falha da ocorrência aberta do ONIX D81, sem alterar estrutura ou permissões.
+- [ ] Corrigir somente a ação de retorno e testar as regras afetadas.
+- [ ] Validar salvamento, reabertura, permanência após F5 e disponibilidade na tela.
+- [ ] Conferir os erros de compilação e encerrar.
