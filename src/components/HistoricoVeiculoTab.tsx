@@ -20,13 +20,14 @@ import {
 import { 
   listarIntercorrencias, 
   registrarIntercorrencia, 
-  registrarRetorno,
   getDisponibilidadeVeiculo,
   getHistoricoVeiculo,
   type VeiculoIntercorrencia
 } from "@/lib/historicoOperacional";
 import { listarUtilizacoesExtras, rotuloMotorista, hhmm } from "@/lib/utilizacoesExtras";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { RegistrarRetornoDialog } from "@/components/RegistrarRetornoDialog";
 
 function UtilizacoesExtrasVeiculo({ veiculoId }: { veiculoId: string }) {
   const { data: extras = [], isLoading } = useQuery({
@@ -80,6 +81,7 @@ function UtilizacoesExtrasVeiculo({ veiculoId }: { veiculoId: string }) {
 export function HistoricoVeiculoTab({ veiculoId, veiculoNome }: { veiculoId: string; veiculoNome: string }) {
   const qc = useQueryClient();
   const [showIntercorrenciaDialog, setShowIntercorrenciaDialog] = useState(false);
+  const [retornoId, setRetornoId] = useState<string | null>(null);
   
   // Filtros
   const [inicio, setInicio] = useState(format(startOfMonth(new Date()), "yyyy-MM-dd"));
@@ -117,21 +119,6 @@ export function HistoricoVeiculoTab({ veiculoId, veiculoNome }: { veiculoId: str
     }
   };
 
-  async function handleFinalizar(id: string) {
-    const data_retorno = new Date().toISOString().slice(0, 10);
-    const hora_retorno = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-    const obs = prompt("Observações do retorno:");
-    
-    try {
-      await registrarRetorno(id, { data_retorno, hora_retorno, observacao_retorno: obs });
-      toast.success("Veículo liberado!");
-      qc.invalidateQueries({ queryKey: ["veiculo-intercorrencias", veiculoId] });
-      qc.invalidateQueries({ queryKey: ["veiculos"] });
-    } catch (e) {
-      toast.error("Erro ao registrar retorno");
-    }
-  }
-
   return (
     <div className="space-y-6">
       {/* Status de Disponibilidade */}
@@ -153,12 +140,12 @@ export function HistoricoVeiculoTab({ veiculoId, veiculoNome }: { veiculoId: str
           </div>
         </div>
         {!disponibilidade.disponivel && (
-          <button 
-            onClick={() => handleFinalizar(disponibilidade.intercorrenciaId!)}
+          <Button
+            onClick={() => { if (disponibilidade.intercorrenciaId) setRetornoId(disponibilidade.intercorrenciaId); }}
             className="h-8 px-3 rounded bg-primary text-primary-foreground text-xs font-semibold"
           >
             Registrar Retorno
-          </button>
+          </Button>
         )}
         {disponibilidade.disponivel && (
           <button 
@@ -322,6 +309,18 @@ export function HistoricoVeiculoTab({ veiculoId, veiculoNome }: { veiculoId: str
 
         <UtilizacoesExtrasVeiculo veiculoId={veiculoId} />
       </div>
+
+      {retornoId && (
+        <RegistrarRetornoDialog
+          intercorrenciaId={retornoId}
+          onClose={() => setRetornoId(null)}
+          onSaved={() => {
+            qc.invalidateQueries({ queryKey: ["veiculo-intercorrencias"] });
+            qc.invalidateQueries({ queryKey: ["veiculos"] });
+            setRetornoId(null);
+          }}
+        />
+      )}
 
       {showIntercorrenciaDialog && (
         <NovaIntercorrenciaDialog 
