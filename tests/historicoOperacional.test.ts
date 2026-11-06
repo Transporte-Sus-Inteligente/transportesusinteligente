@@ -20,10 +20,10 @@ const query = {
 mock.module("@/integrations/supabase/client", () => ({ supabase: {
   from: () => query, auth: { getUser: async () => ({ data: { user: { id: "operador" } }, error: null }) },
 } }));
-mock.module("./viagens", () => ({ agruparViagens: async () => [] }));
-mock.module("./veiculos", () => ({ listarVeiculos: async () => [] }));
-mock.module("./agendamentos", () => ({ listarAgendamentosPorTipo: async () => [] }));
-const { registrarRetorno, getDisponibilidadeVeiculo } = await import("./historicoOperacional");
+mock.module("@/lib/viagens", () => ({ agruparViagens: async () => [] }));
+mock.module("@/lib/veiculos", () => ({ listarVeiculos: async () => [] }));
+mock.module("@/lib/agendamentos", () => ({ listarAgendamentosPorTipo: async () => [] }));
+const { registrarRetorno, getDisponibilidadeVeiculo } = await import("@/lib/historicoOperacional");
 
 beforeEach(() => { updatedPayload = undefined; updating = false; readError = null; filters.length = 0; });
 describe("retorno de intercorrência", () => {
