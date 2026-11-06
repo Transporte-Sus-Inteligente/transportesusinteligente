@@ -161,29 +161,32 @@ export async function registrarIntercorrencia(input: Database["public"]["Tables"
   return data;
 }
 
-export async function registrarRetorno(id: string, patch: Partial<VeiculoIntercorrencia>) {
-  if (patch.data_retorno) {
-    const { data: inter } = await supabase
+export async function registrarRetorno(id: string, patch: Pick<VeiculoIntercorrencia, "data_retorno" | "hora_retorno"> & Partial<Pick<VeiculoIntercorrencia, "observacao_retorno">>) {
+  if (!id || !patch.data_retorno || !patch.hora_retorno) {
+    throw new Error("Informe a data e a hora do retorno.");
+  }
+    const { data: inter, error: readError } = await supabase
       .from("veiculo_intercorrencias")
       .select("data_parada")
       .eq("id", id)
+      .is("data_retorno", null)
       .single();
-    
+    if (readError) throw readError;
     if (inter && patch.data_retorno < inter.data_parada) {
       throw new Error("A data de retorno não pode ser anterior à data de parada.");
     }
-  }
-
-  const { data: userData } = await supabase.auth.getUser();
-  const updatePayload: any = { ...patch };
-  if (userData.user?.id) {
-    updatePayload.encerrado_por_user_id = userData.user.id;
-  }
+  // O banco atual possui apenas estes campos de retorno; updated_at é atualizado pelo trigger existente.
+  const updatePayload = {
+    data_retorno: patch.data_retorno,
+    hora_retorno: patch.hora_retorno,
+    observacao_retorno: patch.observacao_retorno ?? null,
+  };
 
   const { data, error } = await supabase
     .from("veiculo_intercorrencias")
     .update(updatePayload)
     .eq("id", id)
+    .is("data_retorno", null)
     .select()
     .single();
   if (error) throw error;
