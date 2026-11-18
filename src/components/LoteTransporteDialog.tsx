@@ -5,6 +5,7 @@ import { X, Save, Truck, AlertTriangle } from "lucide-react";
 import {
   atualizarAgendamento,
   getAcompanhantes,
+  listarRecursosUtilizadosNasDatas,
   type Agendamento,
 } from "@/lib/agendamentos";
 import {
@@ -24,7 +25,7 @@ import { MunicipioCombobox } from "@/components/UnidadeCombobox";
 import { resumirAlertasDoLote, temAtencaoOperacional, getObservacaoTransporte, getComorbidades } from "@/lib/alertasOperacionais";
 import { HeartPulse, Stethoscope, AlertCircle } from "lucide-react";
 
-function VeiculoOption({ v }: { v: Veiculo }) {
+function VeiculoOption({ v, utilizado }: { v: Veiculo; utilizado: boolean }) {
   const { data: intercorrencias = [] } = useQuery({
     queryKey: ["veiculo-intercorrencias", v.id],
     queryFn: () => listarIntercorrencias(v.id),
@@ -33,7 +34,7 @@ function VeiculoOption({ v }: { v: Veiculo }) {
   const disp = getDisponibilidadeVeiculo(intercorrencias);
   return (
     <option value={v.id} disabled={!v.ativo || !disp.disponivel}>
-      {v.nome} · {v.placa} ({v.capacidade} passageiros){!v.ativo ? " [INATIVO]" : !disp.disponivel ? ` [${disp.status}]` : ""}
+      {utilizado ? "● JÁ UTILIZADO — " : ""}{v.nome} · {v.placa} ({v.capacidade} passageiros){!v.ativo ? " [INATIVO]" : !disp.disponivel ? ` [${disp.status}]` : ""}
     </option>
   );
 }
@@ -53,6 +54,17 @@ type Props = {
 export function LoteTransporteDialog({ pacientes, onClose, onDone }: Props) {
   const { data: veiculos = [] } = useQuery({ queryKey: ["veiculos"], queryFn: listarVeiculos });
   const { data: motoristas = [] } = useQuery({ queryKey: ["motoristas"], queryFn: listarMotoristas });
+
+  // Datas organizadas (somente referência visual de "JÁ UTILIZADO").
+  const datasLote = useMemo(
+    () => Array.from(new Set(pacientes.map((p) => p.data_viagem).filter(Boolean))).sort(),
+    [pacientes],
+  );
+  const { data: utilizados } = useQuery({
+    queryKey: ["recursos-utilizados", datasLote],
+    queryFn: () => listarRecursosUtilizadosNasDatas(datasLote),
+    staleTime: 30000,
+  });
 
   const [veiculoId, setVeiculoId] = useState("");
   const [motoristaId, setMotoristaId] = useState("");
@@ -314,7 +326,7 @@ export function LoteTransporteDialog({ pacientes, onClose, onDone }: Props) {
             >
               <option value="">— Selecione —</option>
               {veiculos.map((v) => (
-                <VeiculoOption key={v.id} v={v} />
+                <VeiculoOption key={v.id} v={v} utilizado={!!utilizados?.veiculos.has(v.id)} />
               ))}
             </select>
           </label>
@@ -333,6 +345,7 @@ export function LoteTransporteDialog({ pacientes, onClose, onDone }: Props) {
                   .filter((m) => m.ativo)
                   .map((m) => (
                     <option key={m.id} value={m.id}>
+                      {utilizados?.motoristas.has(m.id) ? "● JÁ UTILIZADO — " : ""}
                       {m.nome}
                       {m.telefone ? ` · ${m.telefone}` : ""}
                     </option>

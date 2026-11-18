@@ -1016,3 +1016,27 @@ export async function confirmarAgendamentosEmLote(ids: string[]): Promise<Result
 
   return { solicitados: ids.length, confirmados: alterados.length, naoAlterados };
 }
+
+/**
+ * Referência visual (somente leitura): veículos e motoristas que já participam
+ * de algum agendamento ativo (não cancelado) nas datas informadas.
+ * Não interfere em capacidade, disponibilidade ou conflito.
+ */
+export async function listarRecursosUtilizadosNasDatas(
+  datas: string[],
+): Promise<{ veiculos: Set<string>; motoristas: Set<string> }> {
+  const veiculos = new Set<string>();
+  const motoristas = new Set<string>();
+  if (datas.length === 0) return { veiculos, motoristas };
+  const { data, error } = await supabase
+    .from("agendamentos")
+    .select("veiculo_id, motorista_id, status")
+    .in("data_viagem", datas)
+    .neq("status", "Cancelado");
+  if (error) throw error;
+  for (const r of data ?? []) {
+    if (r.veiculo_id) veiculos.add(r.veiculo_id);
+    if (r.motorista_id) motoristas.add(r.motorista_id);
+  }
+  return { veiculos, motoristas };
+}
