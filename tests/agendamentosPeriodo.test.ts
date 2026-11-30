@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 
 let filters: Array<[string, unknown]> = [];
 let ranges: Array<[number, number]> = [];
@@ -23,6 +23,42 @@ const { listarAgendamentosNoPeriodo, chaveAgendamentosPeriodo } = await import("
 beforeEach(() => { filters = []; ranges = []; rows = []; failure = null; });
 
 describe("consulta restrita ao período sem mudar critérios", () => {
+  it("consulta Base no dia selecionado sem excluir outros tipos ou cancelados dos leitores", async () => {
+    rows = [
+      { id: "a", tipo_transporte: "intermunicipal", status: "Confirmado" },
+      { id: "b", tipo_transporte: "municipal", status: "Cancelado" },
+    ];
+    const result = await listarAgendamentosNoPeriodo("2026-11-30", "2026-11-30", "todos");
+    expect(filters).toEqual([["gte:data_viagem", "2026-11-30"], ["lte:data_viagem", "2026-11-30"]]);
+    expect(result.map((r) => r.id)).toEqual(["a", "b"]);
+    expect(chaveAgendamentosPeriodo("base", "2026-11-30", "2026-11-30", "todos"))
+      .toEqual(["agendamentos", "base", "todos", "2026-11-30", "2026-11-30"]);
+    expect(chaveAgendamentosPeriodo("base", "2026-11-30", "2026-11-30", "todos"))
+      .not.toEqual(chaveAgendamentosPeriodo("base", "2026-12-01", "2026-12-01", "todos"));
+  });
+
+  it("atualiza a consulta diária ativa após invalidação operacional de alocação e retirada", async () => {
+    const client = new QueryClient();
+    const key = chaveAgendamentosPeriodo("base", "2026-11-30", "2026-11-30", "todos");
+    const observer = new QueryObserver(client, {
+      queryKey: key,
+      queryFn: () => listarAgendamentosNoPeriodo("2026-11-30", "2026-11-30", "todos"),
+    });
+    const unsubscribe = observer.subscribe(() => {});
+    try {
+      await observer.refetch();
+      rows = [{ id: "a", veiculo_id: "veiculo", motorista_id: "motorista" }];
+      await client.invalidateQueries({ queryKey: ["agendamentos"] });
+      expect(client.getQueryData<Array<{ veiculo_id: string | null }>>(key)?.[0]?.veiculo_id).toBe("veiculo");
+      rows = [{ id: "a", veiculo_id: null, motorista_id: null }];
+      await client.invalidateQueries({ queryKey: ["agendamentos"] });
+      expect(client.getQueryData<Array<{ veiculo_id: string | null }>>(key)?.[0]?.veiculo_id).toBeNull();
+    } finally {
+      unsubscribe();
+      client.clear();
+    }
+  });
+
   it("filtra Dashboard com limites inclusivos e mantém todos os tipos e status", async () => {
     rows = [{ id: "cancelado", status: "Cancelado", tipo_transporte: "municipal" }];
     const result = await listarAgendamentosNoPeriodo("2026-11-01", "2026-11-30", "todos");

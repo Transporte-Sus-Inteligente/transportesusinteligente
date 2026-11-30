@@ -1,3 +1,9 @@
+# Etapa 3 — consulta diária da Base
+
+- [x] Preservar versão estável e medir a Base antes da alteração (457a30a7c2fa0317cac79bd4d7a132698b917bcf; arquivo em /tmp/etapa3-estavel-457a30a.tar).
+- [x] Reutilizar leitor por período somente na Base, preservando todos os tipos para indicadores/capacidade, histórico sob demanda e exportação independente.
+- [x] Comparar desempenho, abas, filtros, seleção, datas e Excel: 21,22 s → 6,13 s; 8.618 → 76 registros; Excel idêntico. Não gravar registros reais nem publicar. Alocação/retirada verificadas somente em teste simulado, sem ambiente isolado disponível; calendário de datas já falhava antes e permaneceu fora do escopo.
+
 # Etapa 2 — consultas por período
 
 - [x] Preservar versão estável separada e medir somente Dashboard e Diárias.

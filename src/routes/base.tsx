@@ -11,6 +11,7 @@ import {
   ajustarQuantidadeAcompanhantes,
   retirarDaViagem, retirarDaViagemEmLote,
 } from "@/lib/agendamentos";
+import { chaveAgendamentosPeriodo, listarAgendamentosNoPeriodo } from "@/lib/agendamentosPeriodo";
 import {
   listarVeiculos, calcularOcupacao, lugaresDeAgendamento, detectarConflitoHorario,
   getRestricaoVeiculo, classificarVeiculoParaRestricao, restricaoEhPrioridade,
@@ -96,6 +97,10 @@ export const Route = createFileRoute("/base")({
     meta: [
       { title: "Base de Dados — Transporte de Pacientes" },
       { name: "description", content: "Tabela completa com todos os agendamentos registrados." },
+      { property: "og:title", content: "Base de Dados — Transporte de Pacientes" },
+      { property: "og:description", content: "Organização diária dos agendamentos e da logística de transporte de pacientes." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: BaseDados,
@@ -117,7 +122,6 @@ function BaseDados() {
   // Somente Admin/Logística executam operações logísticas (frota, motorista, retirada de viagem).
   const { isAdmin: baseIsAdmin, isLogistica: baseIsLogistica } = useAuth();
   const podeLogistica = baseIsAdmin || baseIsLogistica;
-  const { data: rows = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
 
   // Data selecionada persistida na URL (?data=yyyy-MM-dd) — recarregar/compartilhar mantém o dia.
   const search = Route.useSearch();
@@ -129,6 +133,12 @@ function BaseDados() {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   };
   const data = search.data ?? amanhaISO();
+  // Todos os tipos do dia: contadores e capacidade não podem perder outros transportes.
+  // O filtro de tipo continua local, como antes; a chave identifica seu universo "todos".
+  const { data: rows = [] } = useQuery({
+    queryKey: chaveAgendamentosPeriodo("base", data, data, "todos"),
+    queryFn: () => listarAgendamentosNoPeriodo(data, data, "todos"),
+  });
   const setData = (d: string) => {
     navigate({ to: ".", search: (prev) => ({ ...prev, data: d }) });
   };
@@ -819,7 +829,17 @@ function EditDialog({ row, onClose, rows }: { row: Agendamento; onClose: () => v
       
       // Validação de capacidade se a quantidade de passageiros aumentou e já há viagem
       if (novaLista.length > acompAtuais.length && row.veiculo_id && row.veiculo_placa) {
-        const agendamentosDaViagem = rows.filter(r => 
+        let rowsDaData = rows;
+        // O histórico pode abrir um agendamento de outro dia: consultar seu universo completo.
+        if (row.data_viagem !== rows[0]?.data_viagem) {
+          try {
+            rowsDaData = await listarAgendamentosNoPeriodo(row.data_viagem, row.data_viagem, "todos");
+          } catch (e) {
+            toast.error((e as Error).message);
+            return;
+          }
+        }
+        const agendamentosDaViagem = rowsDaData.filter(r =>
           r.veiculo_id === row.veiculo_id && 
           r.data_viagem === row.data_viagem && 
           r.status !== "Cancelado"
@@ -1564,16 +1584,23 @@ function DateNavigator({ data, onDateChange, agendamentos }: {
 }) {
   const [calendarOpen, setCalendarOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  // A lista histórica de datas só é necessária ao abrir este controle, nunca na abertura da Base.
+  const { data: historico = [] } = useQuery({
+    queryKey: ["agendamentos", "base", "datas", "todos"],
+    queryFn: listarAgendamentos,
+    enabled: calendarOpen,
+  });
 
   // Datas únicas que possuem agendamentos
   const datasComAgendamentos = useMemo(() => {
-    const set = new Set(agendamentos.map(a => a.data_viagem));
+    const set = new Set(historico.map(a => a.data_viagem));
     return Array.from(set).sort();
-  }, [agendamentos]);
+  }, [historico]);
 
   // Resumo para uma data específica
   const getResumoData = (d: string) => {
-    const list = agendamentos.filter(a => a.data_viagem === d && a.status !== "Cancelado");
+    const source = d === data ? agendamentos : historico;
+    const list = source.filter(a => a.data_viagem === d && a.status !== "Cancelado");
     const pax = list.reduce((s, a) => s + lugaresDeAgendamento(a), 0);
     const alocados = list.filter(a => a.veiculo_id || a.veiculo_placa).length;
     const pendentes = list.length - alocados;

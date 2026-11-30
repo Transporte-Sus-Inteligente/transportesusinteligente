@@ -4,7 +4,7 @@ import type { Agendamento } from "./agendamentos";
 export type TipoTransportePeriodo = "intermunicipal" | "municipal" | "hemodialise" | "todos";
 
 export function chaveAgendamentosPeriodo(
-  tela: "dashboard" | "diarias",
+  tela: "dashboard" | "diarias" | "base",
   inicio: string,
   fim: string,
   tipo: TipoTransportePeriodo,
