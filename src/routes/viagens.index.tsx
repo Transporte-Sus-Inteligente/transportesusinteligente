@@ -8,7 +8,9 @@ import { EditarViagemDialog } from "@/components/EditarViagemDialog";
 
 import { listarVeiculos, detectarConflitoHorario, lugaresDeAgendamento } from "@/lib/veiculos";
 import { listarMotoristas } from "@/lib/motoristas";
-import { agruparViagens, ocupacaoDaViagem, type Viagem } from "@/lib/viagens";
+import { ocupacaoDaViagem, type Viagem } from "@/lib/viagens";
+import { listarAgendamentosNoPeriodo } from "@/lib/agendamentosPeriodo";
+import { agruparViagensRelatorio } from "@/lib/viagensRelatorio";
 import { PageHeader } from "@/components/AppShell";
 import { Truck, FileText, Plus, UserPlus, X, Save, AlertTriangle, Users, Pencil, Briefcase, UserCheck, Ban, ClipboardCheck, Printer } from "lucide-react";
 import { UtilizacaoExtraDialog } from "@/components/UtilizacaoExtraDialog";
@@ -37,6 +39,10 @@ export const Route = createFileRoute("/viagens/")({
     meta: [
       { title: "Viagens — Transporte de Pacientes" },
       { name: "description", content: "Gestão operacional de viagens: criar viagem, anexar pacientes e acompanhar vagas." },
+      { property: "og:title", content: "Viagens — Transporte de Pacientes" },
+      { property: "og:description", content: "Gestão operacional de viagens, pacientes e vagas do transporte municipal de saúde." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: ViagensPage,
@@ -67,7 +73,10 @@ function ViagensPage() {
   const [filtroTipoUso, setFiltroTipoUso] = useState<"todos" | "pacientes" | "extra">("todos");
   const [filtroTipoExtra, setFiltroTipoExtra] = useState("");
 
-  const { data: rows = [] } = useQuery({ queryKey: ["agendamentos"], queryFn: listarAgendamentos });
+  const { data: rows = [] } = useQuery({
+    queryKey: ["agendamentos", "relatorios-viagem", "intermunicipal", data, data],
+    queryFn: () => listarAgendamentosNoPeriodo(data, data, "intermunicipal"),
+  });
   const { data: veiculos = [] } = useQuery({ queryKey: ["veiculos"], queryFn: listarVeiculos });
 
   const { data: extras = [] } = useQuery({
@@ -76,8 +85,8 @@ function ViagensPage() {
   });
 
   const { data: viagens = [] } = useQuery({
-    queryKey: ["viagens-agrupadas", data, rows, veiculos],
-    queryFn: () => agruparViagens(rows.filter((r) => r.data_viagem === data), veiculos),
+    queryKey: ["viagens-agrupadas", "relatorios-viagem", data, rows, veiculos],
+    queryFn: () => agruparViagensRelatorio(rows.filter((r) => r.data_viagem === data), veiculos),
     enabled: rows.length > 0 && veiculos.length > 0,
   });
 

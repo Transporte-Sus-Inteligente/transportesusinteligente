@@ -1,3 +1,9 @@
+# Relatórios por Viagem — otimização pontual
+
+- [x] Preservar versão df7dc328c208666fb3e6205222ec7b94f5b2065c (/tmp/viagens-estavel-df7dc32.tar) e medir /viagens com data real e documentos.
+- [x] Restringir somente leitura principal ao dia/intermunicipal e agrupar pacientes em lote local, preservando leitores de segurança e Mesa.
+- [x] Comparar agrupamentos/vagas em duas datas e documentos: tela idêntica, Folhas individual/conjunto 1/24 páginas e conteúdo igual exceto emissão; Mesa PDF/Excel iguais. 10 testes aprovados. 26,83 s → 4,50 s; 8.628 → 145 registros (amanhã + data selecionada); 24 → 1 consultas de pacientes. Sem gravações ou publicação; salvamentos não validados em ambiente isolado. Upload termina incompleto.
+
 # Etapa 3 — consulta diária da Base
 
 - [x] Corrigir exclusivamente o escopo da Base para intermunicipal (inclusive edição histórica); equivalência com leitor original, indicadores/seleção, ocupação e conflitos em tipos mistos confirmada; disponibilidade preservada (13 testes aprovados). Abertura: 5,68 s; consulta real limitada a 30/11/2026 e intermunicipal, sem gravações ou publicação.
