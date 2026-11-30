@@ -133,11 +133,10 @@ function BaseDados() {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   };
   const data = search.data ?? amanhaISO();
-  // Todos os tipos do dia: contadores e capacidade não podem perder outros transportes.
-  // O filtro de tipo continua local, como antes; a chave identifica seu universo "todos".
+  // Preserva o universo intermunicipal original, limitando somente a data no banco.
   const { data: rows = [] } = useQuery({
-    queryKey: chaveAgendamentosPeriodo("base", data, data, "todos"),
-    queryFn: () => listarAgendamentosNoPeriodo(data, data, "todos"),
+    queryKey: chaveAgendamentosPeriodo("base", data, data, "intermunicipal"),
+    queryFn: () => listarAgendamentosNoPeriodo(data, data, "intermunicipal"),
   });
   const setData = (d: string) => {
     navigate({ to: ".", search: (prev) => ({ ...prev, data: d }) });
@@ -833,7 +832,7 @@ function EditDialog({ row, onClose, rows }: { row: Agendamento; onClose: () => v
         // O histórico pode abrir um agendamento de outro dia: consultar seu universo completo.
         if (row.data_viagem !== rows[0]?.data_viagem) {
           try {
-            rowsDaData = await listarAgendamentosNoPeriodo(row.data_viagem, row.data_viagem, "todos");
+            rowsDaData = await listarAgendamentosNoPeriodo(row.data_viagem, row.data_viagem, "intermunicipal");
           } catch (e) {
             toast.error((e as Error).message);
             return;
