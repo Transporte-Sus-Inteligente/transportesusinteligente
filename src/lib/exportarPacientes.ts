@@ -1,5 +1,4 @@
 import { supabase } from "@/integrations/supabase/client";
-import * as XLSX from "xlsx";
 import type { Paciente } from "@/lib/pacientes";
 
 const PAGE_SIZE = 1000;
@@ -94,6 +93,7 @@ export type ResultadoExportacaoPacientes = {
 export async function exportarTodosPacientesExcel(
   onProgress?: (carregados: number, total: number) => void,
 ): Promise<ResultadoExportacaoPacientes> {
+  const XLSX = await import("xlsx");
   const totalBanco = await contarPacientes();
   const pacientes = await buscarTodosPacientes(onProgress);
 

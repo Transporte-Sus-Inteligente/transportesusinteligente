@@ -1,6 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
-import * as XLSX from "xlsx";
 import { normalizarCPF, validarCPF } from "@/lib/pacientes";
 import { getUsuarioAtual } from "@/lib/agendamentos";
 import { normNome } from "@/lib/unidades";
@@ -109,6 +108,7 @@ export type LinhaValidada = {
 };
 
 export async function baixarModeloImportacao() {
+  const XLSX = await import("xlsx");
   const headers = CAMPOS_SISTEMA.map(c => c.label);
   const exemplo = [
     "João da Silva", "123.456.789-01", "700000000000000", "(24) 99999-0000", "15/03/1970",
@@ -137,7 +137,7 @@ export async function baixarModeloImportacao() {
   XLSX.writeFile(wb, "modelo_importacao_transporte.xlsx");
 }
 
-function parseExcelDate(v: any): string | null {
+function parseExcelDate(v: unknown, XLSX: typeof import("xlsx")): string | null {
   if (!v) return null;
   if (v instanceof Date) return v.toISOString().split('T')[0];
   if (typeof v === 'number') {
@@ -247,6 +247,7 @@ export async function processarArquivoImportacao(
   file: File, 
   mapping: Record<string, string>
 ): Promise<LinhaValidada[]> {
+  const XLSX = await import("xlsx");
   const buf = await file.arrayBuffer();
   const wb = XLSX.read(buf, { type: "array", cellDates: true });
   const ws = wb.Sheets[wb.SheetNames[0]];
@@ -268,7 +269,7 @@ export async function processarArquivoImportacao(
         cpf,
         cns: String(get("cns")).trim() || undefined,
         telefone: String(get("telefone")).trim() || undefined,
-        data_nascimento: parseExcelDate(get("data_nascimento")) || undefined,
+        data_nascimento: parseExcelDate(get("data_nascimento"), XLSX) || undefined,
         cep: String(get("cep")).trim() || undefined,
         logradouro: String(get("logradouro")).trim() || undefined,
         numero: String(get("numero")).trim() || undefined,
@@ -278,7 +279,7 @@ export async function processarArquivoImportacao(
         comorbidades: String(get("comorbidades_paciente")).trim() || undefined,
       },
       agendamento: {
-        data_viagem: parseExcelDate(get("data_viagem")) || "",
+        data_viagem: parseExcelDate(get("data_viagem"), XLSX) || "",
         horario_procedimento: parseExcelTime(get("horario_procedimento")) || "",
         acompanhantes: Number(get("quantidade_acompanhantes")) || 0,
         procedimento: String(get("procedimento")).trim(),
@@ -450,7 +451,8 @@ export async function executarImportacaoFinal(linhas: LinhaValidada[]) {
   return { criados, pacientesNovos, erros };
 }
 
-export function gerarRelatorioFinal(linhas: LinhaValidada[], resultado: any) {
+export async function gerarRelatorioFinal(linhas: LinhaValidada[], resultado: any) {
+  const XLSX = await import("xlsx");
   const data = linhas.map(l => ({
     Linha: l.linhaOrigem,
     Paciente: l.paciente.nome,

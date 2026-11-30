@@ -1,3 +1,4 @@
+import { carregarPDF } from "@/lib/carregarPDF";
 /**
  * Etapa L.3 — Relatórios exclusivos do Transporte Municipal.
  *
@@ -6,9 +7,6 @@
  * Todas as entradas devem ter `tipo_transporte = 'municipal'`.
  */
 
-import * as XLSX from "xlsx";
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
 import { getAcompanhantes, type Agendamento } from "./agendamentos";
 import {
   TIPO_ATENDIMENTO_MUNICIPAL_LABEL,
@@ -39,7 +37,8 @@ export type FiltrosMunicipais = {
   cpf?: string;
 };
 
-export function exportarExcelMunicipal(rows: Agendamento[], nome = "relatorio-municipal") {
+export async function exportarExcelMunicipal(rows: Agendamento[], nome = "relatorio-municipal") {
+  const XLSX = await import("xlsx");
   const data = rows.map((r) => {
     const acomp = getAcompanhantes(r);
     return {
@@ -66,7 +65,8 @@ export function exportarExcelMunicipal(rows: Agendamento[], nome = "relatorio-mu
   XLSX.writeFile(wb, `${nome}-${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
 
-export function gerarPDFMunicipal(rows: Agendamento[], filtros: FiltrosMunicipais) {
+export async function gerarPDFMunicipal(rows: Agendamento[], filtros: FiltrosMunicipais) {
+  const { jsPDF, autoTable } = await carregarPDF();
   const doc = new jsPDF({ orientation: "landscape" });
   const pageWidth = doc.internal.pageSize.getWidth();
 

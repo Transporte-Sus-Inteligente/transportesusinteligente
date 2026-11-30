@@ -5,7 +5,6 @@ import {
   CheckCircle2, AlertCircle, Loader2, Save, Trash2, Info
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import * as XLSX from "xlsx";
 import { 
   identificarDuplicidades1008, 
   executarLimpezaDuplicidades, 
@@ -64,7 +63,8 @@ export function LimpezaDuplicidadesDialog({ open, onOpenChange }: {
     }
   }
 
-  function exportarPrevia() {
+  async function exportarPrevia() {
+  const XLSX = await import("xlsx");
     const ws = XLSX.utils.json_to_sheet(duplicidades.map(d => ({
       "Paciente": d.nome_paciente,
       "CPF": d.cpf,

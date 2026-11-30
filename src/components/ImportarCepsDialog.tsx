@@ -2,7 +2,6 @@ import { useState, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { FileSpreadsheet, Upload, Check, AlertCircle, Loader2 } from "lucide-react";
-import * as XLSX from "xlsx";
 import { toast } from "sonner";
 import { importarBaseCeps, corrigirPacientesPorCeps } from "@/lib/ceps.functions";
 
@@ -33,6 +32,7 @@ export function ImportarCepsDialog({ open, onOpenChange, onSuccess }: ImportarCe
     setLoading(true);
 
     try {
+      const XLSX = await import("xlsx");
       const reader = new FileReader();
       reader.onload = (evt) => {
         const bstr = evt.target?.result;

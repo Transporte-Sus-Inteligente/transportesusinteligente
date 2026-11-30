@@ -1,3 +1,4 @@
+import { carregarPDF } from "@/lib/carregarPDF";
 import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -6,8 +7,6 @@ import { getAcompanhantes, listarAgendamentosPorTipo, type Agendamento } from "@
 import { PageHeader } from "@/components/AppShell";
 import { DateRangeFilter, formatRangeBR } from "@/components/DateRangeFilter";
 import { exportarExcel, formatarDataBR } from "@/lib/exporters";
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
 import { runBackupAndDiagnostic } from "@/lib/backupDiagnostico";
 import { toast } from "sonner";
 import { executarResetAgendamentos } from "@/lib/resetAgendamentos";
@@ -128,7 +127,8 @@ function Dashboard() {
 
   const isHoje = inicio === today && fim === today;
 
-  function exportPDFAnalitico() {
+  async function exportPDFAnalitico() {
+  const { jsPDF, autoTable } = await carregarPDF();
     const doc = new jsPDF();
     doc.setFontSize(14);
     doc.text("Secretaria Municipal de Saúde · Barra do Piraí", 14, 15);

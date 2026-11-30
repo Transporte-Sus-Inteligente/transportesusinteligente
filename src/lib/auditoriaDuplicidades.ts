@@ -1,7 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { getAcompanhantes, type Agendamento } from "./agendamentos";
-import * as XLSX from "xlsx";
-import { formatarDataBR } from "./exporters";
+import { formatarDataBR } from "@/lib/formatarData";
 
 /**
  * Módulo especializado na exportação de auditoria para identificação de duplicidades.
@@ -9,6 +8,7 @@ import { formatarDataBR } from "./exporters";
  */
 
 export async function exportarAuditoriaDuplicidades() {
+  const XLSX = await import("xlsx");
   // 1. Buscar TODOS os pacientes que têm pelo menos um agendamento
   // O requisito pede "todos os pacientes que possuam pelo menos um agendamento no banco".
   

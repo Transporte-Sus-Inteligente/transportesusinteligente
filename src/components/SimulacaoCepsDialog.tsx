@@ -22,7 +22,6 @@ import {
 import { type RespostaSimulacao, type ResultadoSimulacao } from "@/lib/cepsAtualizacaoLote";
 import { formatarCEP } from "@/lib/cep";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import * as XLSX from "xlsx";
 
 interface SimulacaoCepsDialogProps {
   open: boolean;
@@ -39,7 +38,8 @@ export function SimulacaoCepsDialog({ open, onOpenChange, data }: SimulacaoCepsD
 
   const filtrar = (status: string) => resultados.filter((r: ResultadoSimulacao) => r.resultado === status);
 
-  const downloadExcel = () => {
+  const downloadExcel = async () => {
+  const XLSX = await import("xlsx");
     const wb = XLSX.utils.book_new();
 
     // 1. Resumo

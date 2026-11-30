@@ -1,3 +1,10 @@
+# Etapa 1 — carregamento sob demanda das exportações
+
+- [x] Registrar versão estável e medir carregamento anterior sem alterar dados.
+- [x] Adiar apenas XLSX, jsPDF e AutoTable e separar a formatação de datas.
+- [x] Verificar aberturas e downloads na prévia e comparar documentos; transferência inicial não mudou na prévia instrumentada.
+- [x] Entregar relatório e procedimento de restauração, sem publicação automática.
+
 # Hotfix de registro de retorno
 
 - [x] Diagnosticar a falha da ocorrência aberta do ONIX D81, sem alterar estrutura ou permissões.

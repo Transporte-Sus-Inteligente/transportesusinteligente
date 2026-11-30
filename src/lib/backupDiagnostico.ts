@@ -1,6 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
 import { saveAs } from "file-saver";
-import * as XLSX from "xlsx";
 import { toast } from "sonner";
 import { Database } from "@/integrations/supabase/types";
 
@@ -69,6 +68,7 @@ function normalize(str: string) {
 }
 
 export const runBackupAndDiagnostic = async (onProgress?: (status: BackupStatus) => void) => {
+  const XLSX = await import("xlsx");
   const status: BackupStatus = {
     pacientes: 0,
     agendamentos: 0,

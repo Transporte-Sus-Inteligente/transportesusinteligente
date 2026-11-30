@@ -1,6 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
-import * as XLSX from "xlsx";
 
 export type Paciente = Database["public"]["Tables"]["pacientes"]["Row"];
 export type PacienteInsert = Database["public"]["Tables"]["pacientes"]["Insert"];
@@ -203,7 +202,7 @@ function resolveHeader(h: string): keyof PacienteInsert | "ddd" | null {
   return null;
 }
 
-function parseDateBR(v: unknown): string | null {
+function parseDateBR(v: unknown, XLSX: typeof import("xlsx")): string | null {
   if (v == null || v === "") return null;
   if (v instanceof Date) {
     const y = v.getFullYear();
@@ -285,6 +284,7 @@ const CAMPOS_ATUALIZAVEIS: (keyof PacienteInsert)[] = [
 ];
 
 export async function importarPlanilhaPacientes(file: File): Promise<RelatorioImportacao> {
+  const XLSX = await import("xlsx");
   const buf = await file.arrayBuffer();
   const wb = XLSX.read(buf, { type: "array", cellDates: true });
   const ws = wb.Sheets[wb.SheetNames[0]];
@@ -313,7 +313,7 @@ export async function importarPlanilhaPacientes(file: File): Promise<RelatorioIm
       if (key === "ddd") { ddd = String(v).replace(/\D/g, "").slice(0, 2); continue; }
       if (key === "telefone") { telefoneRaw = v; continue; }
       if (key === "data_nascimento") {
-        const d = parseDateBR(v);
+        const d = parseDateBR(v, XLSX);
         if (d) dados.data_nascimento = d;
       } else if (key === "cns") {
         const c = normalizarCNS(v);
@@ -405,7 +405,8 @@ export async function importarPlanilhaPacientes(file: File): Promise<RelatorioIm
   return rel;
 }
 
-export function baixarModeloPlanilhaPacientes() {
+export async function baixarModeloPlanilhaPacientes() {
+  const XLSX = await import("xlsx");
   const headers = [
     "Nome", "CPF", "CNS", "Data de Nascimento", "Telefone",
     "CEP", "Logradouro", "Número", "Complemento", "Bairro", "Cidade", "Estado",

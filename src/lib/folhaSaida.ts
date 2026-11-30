@@ -1,6 +1,6 @@
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
-import { formatarDataBR } from "./exporters";
+import { carregarPDF } from "@/lib/carregarPDF";
+import type jsPDF from "jspdf";
+import { formatarDataBR } from "@/lib/formatarData";
 import { getAcompanhantes } from "./agendamentos";
 import { type Viagem } from "./viagens";
 import { motoristaEhObrigatorio } from "./veiculos";
@@ -123,6 +123,7 @@ async function unidadesDaViagem(viagem: Viagem): Promise<EnderecoUnidade[]> {
 }
 
 export async function gerarFolhaSaidaPDF(viagem: Viagem, docExistente?: jsPDF) {
+  const { jsPDF, autoTable } = await carregarPDF();
   const doc = docExistente || new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
 
   const unidades = await unidadesDaViagem(viagem);
@@ -514,6 +515,7 @@ function desenharEnderecosUnidades(doc: jsPDF, unidades: EnderecoUnidade[], y: n
  * Ordena por horário de saída crescente.
  */
 export async function gerarFolhasSaidaConjuntoPDF(viagens: Viagem[], dataRef?: string) {
+  const { jsPDF, autoTable } = await carregarPDF();
   const lista = [...viagens].sort((a, b) =>
     (a.horario_saida || "").localeCompare(b.horario_saida || ""),
   );

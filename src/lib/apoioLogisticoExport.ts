@@ -1,12 +1,10 @@
+import { carregarPDF } from "@/lib/carregarPDF";
 /**
  * Exportações do Relatório de Apoio Logístico (PDF e Excel).
  * Somente leitura: recebe os dados já calculados e apenas formata.
  * Não contém propostas de viagens, frota recomendada nem estimativas.
  */
-import * as XLSX from "xlsx";
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
-import { formatarDataBR } from "./exporters";
+import { formatarDataBR } from "@/lib/formatarData";
 import { getAcompanhantes, type Agendamento } from "./agendamentos";
 import { lugaresDeAgendamento, getRestricaoVeiculo, RESTRICAO_VEICULO_LABEL } from "./veiculos";
 import { temMaqueiro, temCuidadosEspeciais, temComorbidade } from "./alertasOperacionais";
@@ -175,7 +173,8 @@ function linhasHorarioUnidade(grupos: GrupoMunicipio[]) {
   return out;
 }
 
-export function exportarApoioPDF(pacote: PacoteApoio) {
+export async function exportarApoioPDF(pacote: PacoteApoio) {
+  const { jsPDF, autoTable } = await carregarPDF();
   const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
   const largura = doc.internal.pageSize.getWidth();
 
@@ -364,7 +363,8 @@ export function exportarApoioPDF(pacote: PacoteApoio) {
   doc.save(`apoio-logistico-${pacote.dataISO || "geral"}.pdf`);
 }
 
-export function exportarApoioExcel(pacote: PacoteApoio) {
+export async function exportarApoioExcel(pacote: PacoteApoio) {
+  const XLSX = await import("xlsx");
   const wb = XLSX.utils.book_new();
 
   const resumo = [

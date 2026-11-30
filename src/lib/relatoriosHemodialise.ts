@@ -1,3 +1,4 @@
+import { carregarPDF } from "@/lib/carregarPDF";
 /**
  * Etapa M.6 — Relatórios exclusivos do Transporte de Hemodiálise.
  *
@@ -5,9 +6,6 @@
  * Todas as entradas devem ter `tipo_transporte = 'hemodialise'`.
  */
 
-import * as XLSX from "xlsx";
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
 import { getAcompanhantes, type Agendamento } from "./agendamentos";
 
 export type FiltrosHemodialise = {
@@ -57,12 +55,13 @@ export type KPIsHemodialise = {
   clinicas: number;
 };
 
-export function exportarExcelHemodialise(
+export async function exportarExcelHemodialise(
   rows: Agendamento[],
   filtros: FiltrosHemodialise,
   kpis: KPIsHemodialise,
   nome = "relatorio-hemodialise",
 ) {
+  const XLSX = await import("xlsx");
   const wb = XLSX.utils.book_new();
 
   // Aba 1: Filtros
@@ -121,11 +120,12 @@ export function exportarExcelHemodialise(
   XLSX.writeFile(wb, `${nome}-${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
 
-export function gerarPDFHemodialise(
+export async function gerarPDFHemodialise(
   rows: Agendamento[],
   filtros: FiltrosHemodialise,
   kpis: KPIsHemodialise,
 ) {
+  const { jsPDF, autoTable } = await carregarPDF();
   const doc = new jsPDF({ orientation: "landscape" });
   const pageWidth = doc.internal.pageSize.getWidth();
 

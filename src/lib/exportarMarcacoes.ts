@@ -1,4 +1,3 @@
-import * as XLSX from "xlsx";
 import { getAcompanhantes, listarAgendamentosPorTipo, type Agendamento } from "./agendamentos";
 
 /**
@@ -50,6 +49,7 @@ function horaMin(v?: string | null): number {
 }
 
 export async function exportarMarcacoesAntesLogistica() {
+  const XLSX = await import("xlsx");
   const hoje = hojeISO();
 
   // Busca diretamente no banco, sem depender da página, filtros ou cache da /base.

@@ -1,7 +1,7 @@
-import { jsPDF } from "jspdf";
-import autoTable from "jspdf-autotable";
+import { carregarPDF } from "@/lib/carregarPDF";
+import type jsPDF from "jspdf";
 import { type Viagem } from "@/lib/viagens";
-import { formatarDataBR } from "@/lib/exporters";
+import { formatarDataBR } from "@/lib/formatarData";
 import { getAcompanhantes } from "@/lib/agendamentos";
 import logoAsset from "@/assets/logo-barra-do-pirai.png.asset.json";
 
@@ -37,6 +37,7 @@ async function carregarLogo(): Promise<string | null> {
  */
 
 export async function gerarFolhaDiariaPDF(viagem: Viagem, valorDiaria: number | null): Promise<jsPDF> {
+  const { jsPDF } = await carregarPDF();
   const doc = new jsPDF({
     orientation: "portrait",
     unit: "mm",

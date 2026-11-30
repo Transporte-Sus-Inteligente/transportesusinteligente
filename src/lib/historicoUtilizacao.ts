@@ -1,12 +1,10 @@
-import * as XLSX from "xlsx";
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
+import { carregarPDF } from "@/lib/carregarPDF";
 import { listarAgendamentosPorTipo } from "@/lib/agendamentos";
 import { listarVeiculos } from "@/lib/veiculos";
 import { listarMotoristas } from "@/lib/motoristas";
 import { agruparViagens } from "@/lib/viagens";
 import { listarUtilizacoesExtras, hhmm } from "@/lib/utilizacoesExtras";
-import { formatarDataBR } from "@/lib/exporters";
+import { formatarDataBR } from "@/lib/formatarData";
 
 /**
  * Histórico operacional de utilização de veículos e motoristas.
@@ -107,7 +105,8 @@ function dataExcel(iso: string): Date {
   return new Date(y, (m ?? 1) - 1, d ?? 1);
 }
 
-export function exportarHistoricoExcel(linhas: LinhaHistorico[], f: FiltrosHistorico) {
+export async function exportarHistoricoExcel(linhas: LinhaHistorico[], f: FiltrosHistorico) {
+  const XLSX = await import("xlsx");
   const header = ["DATA", "HORÁRIO", "LOCAL / DESTINO", "VEÍCULO", "MOTORISTA"];
   const aoa: (string | Date)[][] = [
     header,
@@ -126,11 +125,12 @@ export function exportarHistoricoExcel(linhas: LinhaHistorico[], f: FiltrosHisto
   XLSX.writeFile(wb, `historico-utilizacao-${f.inicio}_a_${f.fim}.xlsx`);
 }
 
-export function exportarHistoricoPDF(
+export async function exportarHistoricoPDF(
   linhas: LinhaHistorico[],
   f: FiltrosHistorico,
   rotulos?: { veiculo?: string | null; motorista?: string | null },
 ) {
+  const { jsPDF, autoTable } = await carregarPDF();
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
   doc.setFontSize(14);
   doc.text("HISTÓRICO DE UTILIZAÇÃO", 14, 14);

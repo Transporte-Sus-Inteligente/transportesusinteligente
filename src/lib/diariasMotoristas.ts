@@ -1,9 +1,9 @@
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
+import { carregarPDF } from "@/lib/carregarPDF";
+import type jsPDF from "jspdf";
 import type { Agendamento } from "@/lib/agendamentos";
 import type { Motorista } from "@/lib/motoristas";
 import type { Veiculo } from "@/lib/veiculos";
-import { formatarDataBR } from "@/lib/exporters";
+import { formatarDataBR } from "@/lib/formatarData";
 
 export type DiariaMotorista = {
   chave: string;
@@ -79,7 +79,7 @@ export function agruparDiariasMotoristas(
   );
 }
 
-function desenharFolha(doc: jsPDF, diaria: DiariaMotorista, valor: number) {
+function desenharFolha(doc: jsPDF, diaria: DiariaMotorista, valor: number, autoTable: typeof import("jspdf-autotable").default) {
   const pageWidth = doc.internal.pageSize.getWidth();
   const margin = 15;
   const width = pageWidth - margin * 2;
@@ -227,21 +227,23 @@ function desenharFolha(doc: jsPDF, diaria: DiariaMotorista, valor: number) {
   doc.setTextColor(0);
 }
 
-export function gerarFolhaDiariaMotorista(diaria: DiariaMotorista, valor: number) {
+export async function gerarFolhaDiariaMotorista(diaria: DiariaMotorista, valor: number) {
+  const { jsPDF, autoTable } = await carregarPDF();
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-  desenharFolha(doc, diaria, valor);
+  desenharFolha(doc, diaria, valor, autoTable);
   doc.save(`folha-diaria-${diaria.data}-${diaria.placa}.pdf`);
 }
 
-export function gerarFolhasDiariasMotoristas(
+export async function gerarFolhasDiariasMotoristas(
   diarias: Array<{ diaria: DiariaMotorista; valor: number }>,
 ) {
   if (diarias.length === 0) return;
+  const { jsPDF, autoTable } = await carregarPDF();
 
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   diarias.forEach(({ diaria, valor }, index) => {
     if (index > 0) doc.addPage("a4", "portrait");
-    desenharFolha(doc, diaria, valor);
+    desenharFolha(doc, diaria, valor, autoTable);
   });
 
   const data = diarias[0].diaria.data;

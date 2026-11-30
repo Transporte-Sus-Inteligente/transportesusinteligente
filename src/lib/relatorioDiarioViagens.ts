@@ -1,7 +1,6 @@
-import * as XLSX from "xlsx";
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
-import { formatarDataBR } from "./exporters";
+import { carregarPDF } from "@/lib/carregarPDF";
+import type jsPDF from "jspdf";
+import { formatarDataBR } from "@/lib/formatarData";
 import { getAcompanhantes } from "./agendamentos";
 import { motoristaEhObrigatorio, type Veiculo } from "./veiculos";
 import { hhmm, rotuloMotorista, type UtilizacaoExtra } from "./utilizacoesExtras";
@@ -167,7 +166,8 @@ function nomeArquivo(data: string, ext: string) {
 
 // ---------------- PDF (A4 paisagem) ----------------
 
-export function gerarRelatorioDiarioPDF(rel: RelatorioDiarioViagens) {
+export async function gerarRelatorioDiarioPDF(rel: RelatorioDiarioViagens) {
+  const { jsPDF, autoTable } = await carregarPDF();
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
   const pageWidth = doc.internal.pageSize.getWidth();
   const margin = 10;
@@ -256,7 +256,8 @@ export function gerarRelatorioDiarioPDF(rel: RelatorioDiarioViagens) {
 
 // ---------------- Excel ----------------
 
-export function gerarRelatorioDiarioExcel(rel: RelatorioDiarioViagens) {
+export async function gerarRelatorioDiarioExcel(rel: RelatorioDiarioViagens) {
+  const XLSX = await import("xlsx");
   const wb = XLSX.utils.book_new();
 
   const viagens = rel.linhas.map((l) => ({
@@ -442,7 +443,8 @@ function cabecalhoRelatorioMesa(doc: jsPDF, data: string) {
   doc.text(`DATA: ${formatarDataBR(data)}`, pageWidth / 2, 18, { align: "center" });
 }
 
-export function gerarRelatorioDaMesaPDF(rel: RelatorioMesa) {
+export async function gerarRelatorioDaMesaPDF(rel: RelatorioMesa) {
+  const { jsPDF, autoTable } = await carregarPDF();
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const margin = 10;
   const pageHeight = doc.internal.pageSize.getHeight();
@@ -521,7 +523,8 @@ export function gerarRelatorioDaMesaPDF(rel: RelatorioMesa) {
   doc.save(nomeArquivoMesa(rel.data, "pdf"));
 }
 
-export function gerarRelatorioDaMesaExcel(rel: RelatorioMesa) {
+export async function gerarRelatorioDaMesaExcel(rel: RelatorioMesa) {
+  const XLSX = await import("xlsx");
   const aoa: (string | number)[][] = [[
     "MOTORISTA",
     "VEÍCULO",

@@ -1,13 +1,10 @@
-import * as XLSX from "xlsx";
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
+import { carregarPDF } from "@/lib/carregarPDF";
+import type jsPDF from "jspdf";
 import { getAcompanhantes, type Agendamento } from "./agendamentos";
 import type { Veiculo } from "./veiculos";
 
-export function formatarDataBR(iso: string) {
-  const [y, m, d] = iso.split("-");
-  return `${d}/${m}/${y}`;
-}
+import { formatarDataBR } from "./formatarData";
+export { formatarDataBR } from "./formatarData";
 
 function acompString(r: Agendamento) {
   const list = getAcompanhantes(r);
@@ -18,7 +15,8 @@ function acompString(r: Agendamento) {
   }).join(" | ");
 }
 
-export function exportarExcel(rows: Agendamento[], nome = "agendamentos", veiculos: Veiculo[] = []) {
+export async function exportarExcel(rows: Agendamento[], nome = "agendamentos", veiculos: Veiculo[] = []) {
+  const XLSX = await import("xlsx");
   const vMap = new Map(veiculos.map((v) => [v.id, v]));
   // Calcula ocupação por veículo + data
   const ocup = new Map<string, { ocupados: number; capacidade: number }>();
@@ -86,7 +84,8 @@ export function exportarExcel(rows: Agendamento[], nome = "agendamentos", veicul
 }
 
 /** Planilha de Viagem: uma aba por veículo, com pacientes, acompanhantes e bloco de assinatura. */
-export function exportarPlanilhaViagem(rows: Agendamento[], veiculos: Veiculo[], dataISO: string) {
+export async function exportarPlanilhaViagem(rows: Agendamento[], veiculos: Veiculo[], dataISO: string) {
+  const XLSX = await import("xlsx");
   const wb = XLSX.utils.book_new();
   const vMap = new Map(veiculos.map((v) => [v.id, v]));
   const porVeiculo = new Map<string, Agendamento[]>();
@@ -147,7 +146,8 @@ export function exportarPlanilhaViagem(rows: Agendamento[], veiculos: Veiculo[],
   XLSX.writeFile(wb, `planilha-viagem-${dataISO}.xlsx`);
 }
 
-export function gerarRelatorioPDF(rows: Agendamento[], inicio: string, fim?: string) {
+export async function gerarRelatorioPDF(rows: Agendamento[], inicio: string, fim?: string) {
+  const { jsPDF, autoTable } = await carregarPDF();
   const dataRef = inicio;
   const periodoLabel = !fim || fim === inicio ? formatarDataBR(inicio) : `${formatarDataBR(inicio)} a ${formatarDataBR(fim)}`;
   const doc = new jsPDF({ orientation: "landscape" });
@@ -228,7 +228,8 @@ export function gerarRelatorioPDF(rows: Agendamento[], inicio: string, fim?: str
 import type { Viagem } from "./viagens";
 import { ordemSugeridaRota, agruparParadasRota } from "./proximidade";
 
-export function gerarRelatorioViagemPDF(viagem: Viagem) {
+export async function gerarRelatorioViagemPDF(viagem: Viagem) {
+  const { jsPDF, autoTable } = await carregarPDF();
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const pageWidth = doc.internal.pageSize.getWidth();
 
@@ -438,7 +439,8 @@ function cabecalhoViagemCompacto(doc: jsPDF, viagem: Viagem, titulo: string) {
   doc.setFont("helvetica", "bold"); doc.text("PACIENTES:", col2X, 31); doc.setFont("helvetica", "normal"); doc.text(String(viagem.total_pacientes), col2X + 22, 31);
 }
 
-export function gerarRelatorioCompactoPDF(viagem: Viagem) {
+export async function gerarRelatorioCompactoPDF(viagem: Viagem) {
+  const { jsPDF, autoTable } = await carregarPDF();
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
   const pageWidth = doc.internal.pageSize.getWidth();
 
@@ -484,7 +486,8 @@ export function gerarRelatorioCompactoPDF(viagem: Viagem) {
 // R.1 — LISTA DE EMBARQUE (para o motorista; com acompanhantes e espaços em branco)
 // ============================================================================
 
-export function gerarListaEmbarquePDF(viagem: Viagem) {
+export async function gerarListaEmbarquePDF(viagem: Viagem) {
+  const { jsPDF, autoTable } = await carregarPDF();
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
   const pageWidth = doc.internal.pageSize.getWidth();
 

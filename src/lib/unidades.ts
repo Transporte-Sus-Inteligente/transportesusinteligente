@@ -1,6 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
-import * as XLSX from "xlsx";
+import type * as XLSX from "xlsx";
 
 export type Unidade = Database["public"]["Tables"]["unidades_saude"]["Row"];
 export type UnidadeInsert = Database["public"]["Tables"]["unidades_saude"]["Insert"];
@@ -193,6 +193,7 @@ function mapearLinha(row: Record<string, unknown>): Partial<UnidadeInsert> {
 }
 
 export async function importarPlanilhaUnidades(file: File): Promise<RelatorioImportacaoUnidades> {
+  const XLSX = await import("xlsx");
   const isCsv = /\.csv$/i.test(file.name) || file.type === "text/csv";
   let wb: XLSX.WorkBook;
   try {
@@ -286,7 +287,8 @@ export async function listarImportacoes(): Promise<ImportacaoUnidade[]> {
   return data ?? [];
 }
 
-export function gerarModeloPlanilhaUnidades() {
+export async function gerarModeloPlanilhaUnidades() {
+  const XLSX = await import("xlsx");
   const aoa = [
     ["nome", "endereco", "cep", "bairro", "municipio", "estado", "complemento", "referencia"],
     ["HOSPITAL MUNICIPAL EXEMPLO", "Rua das Flores, 123", "27130000", "CENTRO", "BARRA DO PIRAÍ", "RJ", "", ""],

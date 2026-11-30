@@ -15,7 +15,6 @@ import {
   type LinhaValidada
 } from "@/lib/importarAgendamentos";
 import { cn } from "@/lib/utils";
-import * as XLSX from "xlsx";
 
 type Step = "UPLOAD" | "MAPPING" | "PREVIEW" | "REPORT";
 
@@ -40,6 +39,7 @@ export function ImportarAgendamentosDialog({ open, onOpenChange, onImportado }: 
     if (!f) return;
     setLoading(true);
     try {
+      const XLSX = await import("xlsx");
       const buf = await f.arrayBuffer();
       const wb = XLSX.read(buf, { type: "array" });
       const ws = wb.Sheets[wb.SheetNames[0]];

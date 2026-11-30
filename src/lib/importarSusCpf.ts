@@ -1,4 +1,3 @@
-import * as XLSX from "xlsx";
 import { supabase } from "@/integrations/supabase/client";
 import type { Paciente, PacienteInsert } from "./pacientes";
 import { normalizarCPF, validarCPF } from "./pacientes";
@@ -57,7 +56,7 @@ function telefoneDigitos(v?: string | null): string {
   return String(v ?? "").replace(/\D/g, "");
 }
 
-function parseDataNasc(v: unknown): { data: string | null; erro?: string } {
+function parseDataNasc(v: unknown, XLSX: typeof import("xlsx")): { data: string | null; erro?: string } {
   if (v == null || v === "") return { data: null };
   if (v instanceof Date) {
     return validarData(v.getFullYear(), v.getMonth() + 1, v.getDate());
@@ -150,7 +149,7 @@ type LinhaBruta = {
   telRaw: string;
 };
 
-function lerPlanilha(buf: ArrayBuffer): LinhaBruta[] {
+function lerPlanilha(buf: ArrayBuffer, XLSX: typeof import("xlsx")): LinhaBruta[] {
   const wb = XLSX.read(buf, { type: "array", cellDates: true });
   const ws = wb.Sheets[wb.SheetNames[0]];
   const rows: unknown[][] = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "", raw: true, blankrows: false });
@@ -222,13 +221,13 @@ type Item = {
   conflitos: string[];
 };
 
-function processarLinha(l: LinhaBruta): Item {
+function processarLinha(l: LinhaBruta, XLSX: typeof import("xlsx")): Item {
   const cpfDig = normalizarCPF(l.cpfRaw);
   const cpfMarcadoInvalido = CPF_INVALIDO_TXT.test(l.cpfRaw.trim());
   const cpf = !cpfMarcadoInvalido && cpfDig.length === 11 && validarCPF(cpfDig) ? cpfDig : null;
   const sus = normalizarSUS(l.susRaw);
   const cep = normalizarCEP(l.cepRaw);
-  const { data, erro: dataErro } = parseDataNasc(l.dataRaw);
+  const { data, erro: dataErro } = parseDataNasc(l.dataRaw, XLSX);
   const tipoLog = l.tipoLogRaw ? l.tipoLogRaw + " " : "";
   const logradouro = (tipoLog + l.logradouroRaw).replace(/\s+/g, " ").trim();
   const numero = normalizarNumero(l.numeroRaw);
@@ -270,15 +269,16 @@ function mask(v: string | null, keep = 3): string {
 }
 
 export async function gerarPreviaSusCpf(file: File): Promise<PreviaSusCpf> {
+  const XLSX = await import("xlsx");
   const buf = await file.arrayBuffer();
-  const linhas = lerPlanilha(buf);
+  const linhas = lerPlanilha(buf, XLSX);
   const total = linhas.length;
 
   // Consolidação por CPF, depois por SUS
   const porChave = new Map<string, Item>();
   const semChave: Item[] = [];
   for (const l of linhas) {
-    const item = processarLinha(l);
+    const item = processarLinha(l, XLSX);
     const chave = item.cpf ? `cpf:${item.cpf}` : item.sus ? `sus:${item.sus}` : null;
     if (!chave) { semChave.push(item); continue; }
     const ex = porChave.get(chave);
@@ -439,7 +439,8 @@ export async function aplicarImportacaoSusCpf(prev: PreviaSusCpf): Promise<Relat
 }
 
 // ---- Exportar inconsistências ----
-export function baixarInconsistenciasSusCpf(prev: PreviaSusCpf) {
+export async function baixarInconsistenciasSusCpf(prev: PreviaSusCpf) {
+  const XLSX = await import("xlsx");
   const rows: Record<string, unknown>[] = [];
   const add = (l: LinhaPrevia, acao: string) => rows.push({
     Linha: l.linha,
