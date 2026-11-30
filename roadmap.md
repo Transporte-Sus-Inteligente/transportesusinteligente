@@ -1,3 +1,10 @@
+# Etapa 2 — consultas por período
+
+- [x] Preservar versão estável separada e medir somente Dashboard e Diárias.
+- [x] Filtrar Dashboard no banco e confirmar indicadores, períodos e documentos equivalentes (dia e mês).
+- [x] Após equivalência do Dashboard, aplicar e validar Diárias: datas, preferências e PDFs equivalentes.
+- [x] Entregar comparação objetiva, limitações e arquivos; não publicar. Restauração: ac37c789e70ec61f3902ba324980da593aaca620.
+
 # Etapa 1 — carregamento sob demanda das exportações
 
 - [x] Registrar versão estável e medir carregamento anterior sem alterar dados.

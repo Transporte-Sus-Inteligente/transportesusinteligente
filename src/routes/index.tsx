@@ -3,7 +3,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, useMemo } from "react";
-import { getAcompanhantes, listarAgendamentosPorTipo, type Agendamento } from "@/lib/agendamentos";
+import { getAcompanhantes, type Agendamento } from "@/lib/agendamentos";
+import { chaveAgendamentosPeriodo, listarAgendamentosNoPeriodo } from "@/lib/agendamentosPeriodo";
 import { PageHeader } from "@/components/AppShell";
 import { DateRangeFilter, formatRangeBR } from "@/components/DateRangeFilter";
 import { exportarExcel, formatarDataBR } from "@/lib/exporters";
@@ -32,6 +33,10 @@ export const Route = createFileRoute("/")({
     meta: [
       { title: "Dashboard — Transporte de Pacientes" },
       { name: "description", content: "Painel analítico do transporte de pacientes." },
+      { property: "og:title", content: "Dashboard — Transporte de Pacientes" },
+      { property: "og:description", content: "Painel analítico do transporte de pacientes." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Dashboard,
@@ -55,8 +60,8 @@ function Dashboard() {
   const [resetSimulacao, setResetSimulacao] = useState<any>(null);
 
   const { data: rows = [], isLoading } = useQuery({
-    queryKey: ["agendamentos"],
-    queryFn: () => listarAgendamentosPorTipo("todos"),
+    queryKey: chaveAgendamentosPeriodo("dashboard", inicio, fim, "todos"),
+    queryFn: () => listarAgendamentosNoPeriodo(inicio, fim, "todos"),
   });
 
   const handleBackup = async () => {

@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Calendar, FileText } from "lucide-react";
 import { toast } from "sonner";
-import { listarAgendamentos } from "@/lib/agendamentos";
+import { chaveAgendamentosPeriodo, listarAgendamentosNoPeriodo } from "@/lib/agendamentosPeriodo";
 import { listarMotoristas } from "@/lib/motoristas";
 import { listarVeiculos } from "@/lib/veiculos";
 import {
@@ -22,6 +22,10 @@ export const Route = createFileRoute("/diarias")({
     meta: [
       { title: "Diárias — Transporte de Pacientes" },
       { name: "description", content: "Preparação das diárias dos motoristas." },
+      { property: "og:title", content: "Diárias — Transporte de Pacientes" },
+      { property: "og:description", content: "Preparação das diárias dos motoristas." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: DiariasPage,
@@ -50,8 +54,8 @@ function DiariasPage() {
   });
 
   const { data: agendamentos = [], isLoading } = useQuery({
-    queryKey: ["agendamentos"],
-    queryFn: listarAgendamentos,
+    queryKey: chaveAgendamentosPeriodo("diarias", data, data, "intermunicipal"),
+    queryFn: () => listarAgendamentosNoPeriodo(data, data, "intermunicipal"),
   });
   const { data: motoristas = [] } = useQuery({
     queryKey: ["motoristas"],
